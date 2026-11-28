@@ -866,11 +866,14 @@ function hazards(w, ev) {
     const p = s.p;
     if (p.y > L.H + 1 || p.y < -3) return respawn(w, ev, 'fell');
     const x0 = Math.floor(p.x), x1 = Math.floor(p.x + P.W), y0 = Math.floor(p.y), y1 = Math.floor(p.y + P.H);
+    const onDuck = p.grounded && L.byId[p.ground]?.type === 'duck';
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
         const t = tileAt(L, tx, ty);
         if (t === TILE.SPIKES && playerOver(p, tx + 0.1, ty + 0.5, 0.8, 0.5)) return respawn(w, ev, 'spikes');
         if (t === TILE.SPIKES_DOWN && playerOver(p, tx + 0.1, ty, 0.8, 0.5)) return respawn(w, ev, 'spikes');
-        if (t === TILE.FISH && playerOver(p, tx, ty + 0.5, 1, 0.5)) return respawn(w, ev, 'fish');
+        // The fish bite when you fall in: not while you stand on a rubber duck (until it goes under, however
+        // it bobs and sinks), and not as you jump up out of one.
+        if (t === TILE.FISH && !onDuck && p.vy * p.g >= 0 && playerOver(p, tx, ty + 0.5, 1, 0.5)) return respawn(w, ev, 'fish');
     }
 }
 
