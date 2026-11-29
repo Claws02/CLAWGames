@@ -505,6 +505,22 @@ const FLOOR = [
     ok(sunk > 0 && !(w3.s.sink.dk >= sunk), `…hop off and it bobs back up (${sunk.toFixed(2)} → ${(w3.s.sink.dk || 0).toFixed(2)})`);
 }
 
+// 26b. Over a snappy-fish pond: standing on a duck keeps you out of the fish until it goes under, even as it
+//      bobs and sinks, and you can jump up out of a sinking one
+{
+    const map = FLOOR.map((r, y) => (y >= 7 && y <= 9 ? '#####' + 'F'.repeat(20) + '#####' : y === 6 ? '#....S.......................#' : r));
+    const dk = { type: 'duck', id: 'dk', x: 5, y: 7.25, w: 2, to: [20, 7.25], period: 4800, sink: true };
+    const w = compile(lvl(map, [dk]));
+    const ev = run(w, NO_INPUT, 60);
+    ok(!ev.some(e => e.type === 'death') && w.s.p.ground === 'dk' && (w.s.sink.dk || 0) > 0.2, `on a wobbly duck over the fish you're safe while it sinks (${(w.s.sink.dk || 0).toFixed(2)} tiles down after 1 s)`);
+    const ev2 = run(w, i => I({ j: i < 12 }), 40);
+    ok(!ev2.some(e => e.type === 'death'), '…and you can jump up out of it before it goes under');
+    const w2 = compile(lvl(map, [dk]));
+    const ev3 = run(w2, NO_INPUT, 240);
+    ok(ev3.some(e => e.type === 'death'), 'stay until it goes under and the fish get you');
+}
+
+
 // 27. Warp toy boxes: land on one, pop out of its twin (even upside down, on the ceiling)
 {
     const map = FLOOR.map((r, y) => (y === 9 ? '#S.......................#...G' : r)).map(r => r.slice(0, 30));

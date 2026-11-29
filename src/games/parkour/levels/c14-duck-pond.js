@@ -2,10 +2,13 @@
 // ponds on their own, rocking on the waves; stand on one to ride. Wobbly ducks (with a !) sink while
 // you stand on them and bob back up when you hop off. The ponds are full of snappy fish: don't fall in.
 //   A  ride the duck across the first pond (coin 1: jump from it, mid-pond)
-//   B  hop duck to duck; don't stay on the wobbly one (coin 2 above it)
-//   C  ride under the hanging spikes without jumping; the jack-in-the-box up to the high ledge
-//   D  jump off, fire the sticky hand at the hook (coin 3 low in the swing), let go onto the wobbly duck,
-//      hop to the toy chest
+//   B  hop duck to duck; don't stay on the wobbly one (coin 2 above it). The three ducks keep time
+//      together: the wobbly one reaches each neighbour just as it arrives
+//   C  walk onto the duck and ride under the hanging spikes without jumping; they stop 3 short of the
+//      bank, so jump off once you're out from under them; the jack-in-the-box (against the wall) up to
+//      the high ledge
+//   D  jump off, fire the sticky hand at the hook (high: it catches anywhere in a jump; coin 3 low in the
+//      swing), let go onto the island (flag 4), wait for the wobbly duck, ride it and hop to the toy chest
 export default {
     id: 'c14', order: 14, name: 'Duck Pond', theme: 'pond', icon: '🦆',
     brief: 'Ride the rubber ducks across the ponds. Wobbly ducks sink if you stay on them!',
@@ -25,12 +28,12 @@ export default {
         '#...................................................................................######...........................#',
         '#...................................................................................######...........................#',
         '#...................................................................................######...........................#',
-        '#..............................................................vvvvvvvvvvvvvvv......######...........................#',
+        '#..............................................................vvvvvvvvvvvv.........######...........................#',
         '#...................................................................................######...........................#',
         '#.S.................................................................................######........................G..#',
-        '########FFFFFFFFFFFFFF######FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF#####FFFFFFFFFFFFFFF############FFFFFFFFFFFFFFFFFFFFF#######',
-        '########FFFFFFFFFFFFFF######FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF#####FFFFFFFFFFFFFFF############FFFFFFFFFFFFFFFFFFFFF#######',
-        '########FFFFFFFFFFFFFF######FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF#####FFFFFFFFFFFFFFF############FFFFFFFFFFFFFFFFFFFFF#######',
+        '########FFFFFFFFFFFFFF######FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF#####FFFFFFFFFFFFFFF############FFFFFFFFF####FFFFFFFF#######',
+        '########FFFFFFFFFFFFFF######FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF#####FFFFFFFFFFFFFFF############FFFFFFFFF####FFFFFFFF#######',
+        '########FFFFFFFFFFFFFF######FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF#####FFFFFFFFFFFFFFF############FFFFFFFFF####FFFFFFFF#######',
         '######################################################################################################################',
         '######################################################################################################################',
         '######################################################################################################################',
@@ -41,22 +44,24 @@ export default {
         { type: 'sign', x: 4.5, y: 13.5, text: 'HOP ON THE DUCK' },
         { type: 'duck', id: 'd1', x: 8, y: 18.25, w: 3, to: [18, 18.25], period: 300 },
         { type: 'duck', id: 'd2', x: 28, y: 18.25, w: 2, to: [36, 18.25], period: 240 },
-        { type: 'duck', id: 'd3', x: 38, y: 18.25, w: 2, to: [46, 18.25], period: 200, sink: true },
-        { type: 'duck', id: 'd4', x: 48, y: 18.25, w: 2, to: [55, 18.25], period: 260 },
+        { type: 'duck', id: 'd3', x: 38, y: 18.25, w: 2, to: [46, 18.25], period: 240, phase: 120, sink: true },
+        { type: 'duck', id: 'd4', x: 48, y: 18.25, w: 2, to: [55, 18.25], period: 240 },
         { type: 'sign', x: 42.5, y: 12.5, text: 'WOBBLY DUCKS SINK: DON\'T STAY' },
         { type: 'duck', id: 'd5', x: 63, y: 18.25, w: 3, to: [74, 18.25], period: 300 },
         { type: 'sign', x: 70, y: 12.5, text: 'DON\'T JUMP UNDER THE SPIKES' },
-        { type: 'spring', id: 'jack', x: 82, y: 17, power: 1.1 },
-        { type: 'hook', id: 'h', x: 95, y: 9 },
-        { type: 'duck', id: 'd6', x: 99, y: 18.25, w: 2, to: [107, 18.25], period: 220, sink: true },
+        { type: 'spring', id: 'jack', x: 83, y: 17, power: 1.1 },
+        { type: 'hook', id: 'h', x: 95, y: 5.5 },
+        { type: 'duck', id: 'd6', x: 103, y: 18.25, w: 2, to: [108, 18.25], period: 140, sink: true },
+        { type: 'sign', x: 100.5, y: 14.5, text: 'WAIT FOR THE DUCK' },
         { type: 'coin', id: 'cA', x: 14.5, y: 14.4 },
         { type: 'coin', id: 'cB', x: 42, y: 15.4 },
         { type: 'coin', id: 'cC', x: 95, y: 13.6 },
         { type: 'flag', id: 'f1', x: 24, y: 17 },
         { type: 'flag', id: 'f2', x: 59, y: 17 },
         { type: 'flag', id: 'f3', x: 86, y: 9 },
+        { type: 'flag', id: 'f4', x: 100, y: 17 },
     ],
     par: { seconds: 40 },
     needs: ['d1', 'd3', 'd5', 'jack', 'h', 'd6'],
-    route: ['cA', 'f1', 'cB', 'f2', 'f3', 'cC'],
+    route: ['cA', 'f1', 'cB', 'f2', 'f3', 'cC', 'f4'],
 };
