@@ -20,7 +20,7 @@ import { DT, P, BOUNCE, SLIP, SWING, GRAV, TOYS, TILE, SOLID_TILES, TICK_TILES }
 
 const EPS = 1e-6;
 export const NO_INPUT = Object.freeze({ l: false, r: false, u: false, d: false, j: false });
-const TYPES = ['spring', 'cannon', 'fan', 'magnet', 'rope', 'mover', 'seesaw', 'lowg', 'flip', 'coin', 'flag', 'portal', 'sign', 'bumper', 'bubble', 'train', 'plane', 'pogo', 'rack', 'button', 'gate', 'hook', 'duck', 'warp'];
+const TYPES = ['spring', 'cannon', 'fan', 'magnet', 'rope', 'mover', 'seesaw', 'lowg', 'flip', 'coin', 'flag', 'portal', 'sign', 'bumper', 'bubble', 'train', 'plane', 'pogo', 'rack', 'button', 'gate', 'hook', 'duck', 'warp', 'slide', 'tube', 'wheel', 'hammer'];
 /** Things you ride on top of: toy cars, elevators, trains. */
 const isRide = d => !!d && (d.type === 'mover' || d.type === 'train' || d.type === 'duck');
 
@@ -67,6 +67,41 @@ export function compile(level) {
     }
     // Rubber duck boats ride like movers (and bob, and some sink).
     for (const dk of dev.duck) dev.mover.push(dk);
+    // A toy Ferris wheel: its seats are little platforms riding round a circle (a 24-sided loop, from a
+    // fixed table so every engine agrees), evenly spaced in time; they stay upright, so you stand on them.
+    for (const wh of dev.wheel) {
+        const n = Math.max(1, Math.round(wh.seats)), per = Math.max(2, Math.round(wh.period)), dir = wh.dir === -1 ? -1 : 1;
+        const pts = [];
+        for (let i = 0; i < 24; i++) { const u = RING[(dir > 0 ? i : 24 - i) % 24]; pts.push([wh.x + wh.r * u[0] - wh.w / 2, wh.y + wh.r * u[1]]); }
+        wh._seats = [];
+        for (let k = 0; k < n; k++) {
+            const seat = { type: 'train', id: `${wh.id}-${k + 1}`, seat: wh.id, path: pts, w: wh.w, phase: Math.round((k * per) / n) };
+            const seg = []; let len = 0;
+            for (let i = 0; i < pts.length; i++) {
+                const a = pts[i], b = pts[(i + 1) % pts.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.sqrt(dx * dx + dy * dy);
+                seg.push({ x: a[0], y: a[1], dx, dy, len: l }); len += l;
+            }
+            seat._seg = seg; seat._len = len; seat.period = per; seat.speed = len / (per * DT);
+            seat.x = pts[0][0]; seat.y = pts[0][1];
+            dev.mover.push(seat); byId[seat.id] = seat; wh._seats.push(seat);
+        }
+    }
+    // Playground slides: a straight chute from the top end down to `to`.
+    for (const sl of dev.slide) {
+        sl._dir = Math.sign(sl.to[0] - sl.x) || 1;
+        sl._x0 = Math.min(sl.x, sl.to[0]); sl._x1 = Math.max(sl.x, sl.to[0]);
+        sl._m = (sl.to[1] - sl.y) / ((sl.to[0] - sl.x) || 1);
+        sl._c = 1 / Math.sqrt(1 + sl._m * sl._m);              // how much of its length is across
+    }
+    // Marble tubes: their centre line, measured.
+    for (const tb of dev.tube) {
+        const seg = []; let len = 0;
+        for (let i = 0; i + 1 < tb.path.length; i++) {
+            const a = tb.path[i], b = tb.path[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.sqrt(dx * dx + dy * dy);
+            seg.push({ x: a[0], y: a[1], dx, dy, len: l }); len += l;
+        }
+        tb._seg = seg; tb._len = len || 1;
+    }
     // Warp toy boxes are solid boxes you land on.
     const boxes = dev.warp.length ? new Map() : null;
     for (const b of dev.warp) boxes.set(b.y * W + b.x, b);
@@ -89,7 +124,7 @@ export function compile(level) {
     // the solver keys states by the phase within it.
     let cycle = 1;
     const gcd = (a, b) => (b ? gcd(b, a % b) : a);
-    for (const d of [...dev.mover, ...dev.cannon.filter(c => c.aim.length > 1), ...(ticks.length ? [{ period: tick }] : [])]) {
+    for (const d of [...dev.mover, ...dev.hammer, ...dev.cannon.filter(c => c.aim.length > 1), ...(ticks.length ? [{ period: tick }] : [])]) {
         const per = Math.max(1, Math.round(d.period || 1));
         cycle = (cycle * per) / gcd(cycle, per);
         if (cycle > 100000) cycle = 100000;
@@ -118,6 +153,7 @@ function spawnPlayer(L, tx, ty, g) {
         coy: 0, buf: 0, prevJ: false, jumping: false,
         rope: null, ropeR: 0, cannon: null, cf: 0, regrab: 0, wet: false, lowg: false, bubble: null, bt: 0,
         wall: 0, wallSide: 0, wallT: 0, kick: 0, plane: null, fanV: 0, pogo: false, bounced: false, warpCool: 0,
+        tube: null, td: 0, tubeCool: 0,
         peak: g > 0 ? ty + 1 : -ty,      // the highest point since you left the ground (along gravity)
     };
 }
@@ -162,6 +198,31 @@ export function cannonAim(c, t) {
 }
 /** A seesaw's surface height at x (its pivot top is at y; slope m, y down). */
 export const seesawY = (sw, m, x) => sw.y + m * (x - sw.x);
+/** A slide's surface height at x. */
+export const slideY = (sl, x) => sl.y + sl._m * (x - sl.x);
+
+// A circle as 24 fixed points (cos, sin of every 15°, y down: the first is due right, then clockwise).
+const C15 = 0.9659258262890683, S15 = 0.25881904510252074, C30 = 0.8660254037844387, C45 = 0.7071067811865476;
+const Q = [[1, 0], [C15, S15], [C30, 0.5], [C45, C45], [0.5, C30], [S15, C15]];
+const RING = [...Q, ...Q.map(([c, s]) => [-s, c]), ...Q.map(([c, s]) => [-c, -s]), ...Q.map(([c, s]) => [s, -c])];
+// Sine and cosine for a hammer's swing (|a| < 1.6), as plain sums: the same on every engine.
+const sinP = a => { const a2 = a * a; return a * (1 - a2 / 6 * (1 - a2 / 20 * (1 - a2 / 42 * (1 - a2 / 72 * (1 - a2 / 110))))); };
+const cosP = a => { const a2 = a * a; return 1 - a2 / 2 * (1 - a2 / 12 * (1 - a2 / 30 * (1 - a2 / 56 * (1 - a2 / 90)))); };
+/** A swinging hammer at frame t: its swing angle (0 = hanging straight down) and where its head is. */
+export function hammerAt(h, t) {
+    const a = (h.amp || 0) * wave(t + (h.phase || 0), Math.max(2, h.period));
+    return { a, x: h.x + h.len * sinP(a), y: h.y + h.len * cosP(a) };
+}
+/** A point along a marble tube, d tiles from its mouth (the end once d passes its length). */
+export function tubeAt(tb, d) {
+    let r = Math.max(0, d);
+    for (const g of tb._seg) {
+        if (r <= g.len) { const u = g.len ? r / g.len : 0; return { x: g.x + g.dx * u, y: g.y + g.dy * u }; }
+        r -= g.len;
+    }
+    const last = tb.path[tb.path.length - 1];
+    return { x: last[0], y: last[1] };
+}
 
 // ── Queries ─────────────────────────────────────────────────────────────────
 export function tileAt(L, x, y) {
@@ -380,6 +441,26 @@ function inCannon(w, input, jEdge, ev) {
     }
 }
 
+/** Inside a marble tube: you zoom along it (nothing you press matters) and shoot out of its far end. */
+function inTube(w, ev) {
+    const { L } = w;
+    const p = w.s.p, tb = L.byId[p.tube];
+    p.td += TOYS.TUBE_SPEED * DT;
+    if (p.td < tb._len) {
+        const q = tubeAt(tb, p.td);
+        p.x = q.x - P.W / 2; p.y = q.y - P.H / 2; p.vx = 0; p.vy = 0;
+        return;
+    }
+    const g = tb._seg[tb._seg.length - 1], n = g.len || 1, ux = g.dx / n, uy = g.dy / n, v = TOYS.TUBE_OUT * (tb.power || 1);
+    const end = tb.path[tb.path.length - 1];
+    p.x = end[0] + ux * 0.4 - P.W / 2; p.y = end[1] + uy * 0.4 - P.H / 2;
+    p.vx = ux * v; p.vy = uy * v;
+    p.tube = null; p.tubeCool = TOYS.TUBE_COOL; p.regrab = 12;
+    p.grounded = false; p.coy = 0; p.jumping = false; p.buf = 0;
+    p.peak = p.g > 0 ? p.y + P.H : -p.y;
+    ev.push({ type: 'tube_out', id: tb.id });
+}
+
 function onRope(w, input, jEdge, ev) {
     const { L, s } = w;
     const p = s.p, R = L.byId[p.rope];
@@ -510,8 +591,10 @@ function movePlayer(w, input, ev, carry) {
     if (p.regrab > 0) p.regrab--;
     if (p.kick > 0) p.kick--;
     if (p.warpCool > 0) p.warpCool--;
+    if (p.tubeCool > 0) p.tubeCool--;
     p.bounced = false;
 
+    if (p.tube) return inTube(w, ev);
     if (p.cannon) return inCannon(w, input, jEdge, ev);
     if (p.rope) return onRope(w, input, jEdge, ev);
     if (p.bubble) return inBubble(w, input, jEdge, ev);
@@ -543,7 +626,13 @@ function movePlayer(w, input, ev, carry) {
         const drift = pushes(w, p, env.cx, env.cy, p.grounded);
         // ── Across ──
         const run = P.RUN * (env.water ? GRAV.WATER_RUN : 1);
-        if (p.grounded) {
+        const onSlide = p.grounded && L.byId[p.ground]?.type === 'slide' ? L.byId[p.ground] : null;
+        if (onSlide) {
+            // A slide: you can't stop on it. It speeds you up downhill (more on a steep one); ◀ ▶ only help or hold back a little.
+            const sl = onSlide, steep = Math.abs(sl._m) * sl._c;
+            const acc = (TOYS.SLIDE_ACC * (0.4 + steep) + dir * sl._dir * TOYS.SLIDE_PUSH) * sl._c;
+            p.vx = approach(p.vx, sl._dir * TOYS.SLIDE_MAX * sl._c, Math.max(1, acc) * DT);
+        } else if (p.grounded) {
             const gt = p.gtile;
             const belt = gt === TILE.BELT_L ? -SLIP.CONVEYOR : gt === TILE.BELT_R ? SLIP.CONVEYOR : 0;
             const ice = gt === TILE.ICE;
@@ -603,6 +692,11 @@ function movePlayer(w, input, ev, carry) {
 
     // ── Move across, stop at walls ──
     p.x += p.vx * DT;
+    // A Ferris wheel seat is a little gondola with sides: you can't walk off one, only jump off.
+    if (p.grounded && L.byId[p.ground]?.seat) {
+        const st = L.byId[p.ground], q = moverPos(st, s.t);
+        if (p.x < q.x) { p.x = q.x; p.vx = Math.max(0, p.vx); } else if (p.x + P.W > q.x + st.w) { p.x = q.x + st.w - P.W; p.vx = Math.min(0, p.vx); }
+    }
     {
         const y0 = Math.floor(p.y + EPS), y1 = Math.floor(p.y + P.H - EPS);
         if (p.vx > 0) {
@@ -662,6 +756,15 @@ function movePlayer(w, input, ev, carry) {
                     if (!land || surf <= land.y) land = { y: surf, ground: sw.id };
                 }
             }
+            for (const sl of L.dev.slide) {
+                const cx = p.x + P.W / 2;
+                if (cx < sl._x0 || cx > sl._x1) continue;
+                const surf = slideY(sl, cx), prevSurf = slideY(sl, Math.max(sl._x0, Math.min(sl._x1, cx - p.vx * DT)));
+                const riding = wasGrounded && wasGround === sl.id;
+                if ((riding || prevBottom <= prevSurf + 0.05) && bottom >= surf - (riding ? 0.6 : 0)) {
+                    if (!land || surf <= land.y) land = { y: surf, ground: sl.id };
+                }
+            }
         }
         if (land) {
             p.y = land.y - P.H; impact = p.vy; p.vy = 0;
@@ -669,6 +772,14 @@ function movePlayer(w, input, ev, carry) {
                 p.grounded = true; p.ground = land.ground; p.climb = false;
                 p.gtile = land.tip ? TILE.SPIKES : land.ground === 'tile' ? pickTile(land.y) : TILE.SOLID;
             } else p.jumping = false;
+        } else if (g > 0 && wasGrounded && L.byId[wasGround]?.type === 'slide') {
+            // Off the end of a slide: away you fly (flicked up if it has a lip); still over it, stay on it.
+            const sl = L.byId[wasGround], cx = p.x + P.W / 2;
+            if (cx >= sl._x0 && cx <= sl._x1) { p.y = slideY(sl, cx) - P.H; p.vy = 0; p.grounded = true; p.ground = sl.id; p.gtile = TILE.SOLID; }
+            else if ((cx - sl.to[0]) * sl._dir > 0) {
+                if (sl.lip) p.vy = Math.min(p.vy, -TOYS.SLIDE_LIP * sl.lip * Math.min(1, Math.abs(p.vx) / TOYS.SLIDE_MAX));
+                ev.push({ type: 'whee', id: sl.id });
+            }
         } else if (g > 0 && wasGrounded && L.byId[wasGround]?.type === 'seesaw') {
             // Walking off a tilting ruler downhill: stay on it if it's right under you.
             const sw = L.byId[wasGround], cx = p.x + P.W / 2;
@@ -757,8 +868,17 @@ function movePlayer(w, input, ev, carry) {
 function grabs(w, ev) {
     const { L, s } = w;
     const p = s.p;
-    if (p.rope || p.cannon || p.bubble || p.plane || p.regrab > 0) return;
+    if (p.rope || p.cannon || p.bubble || p.plane || p.tube || p.regrab > 0) return;
     const cx = p.x + P.W / 2, cy = p.y + P.H / 2;
+    if (p.tubeCool <= 0) for (const tb of L.dev.tube) {
+        // A marble tube's mouth: come close and in you go.
+        const m = tb.path[0], dx = cx - m[0], dy = cy - m[1];
+        if (dx * dx + dy * dy > TOYS.TUBE_GRAB * TOYS.TUBE_GRAB) continue;
+        p.tube = tb.id; p.td = 0; p.vx = 0; p.vy = 0;
+        p.grounded = false; p.coy = 0; p.jumping = false; p.climb = false; p.buf = 0; p.wall = 0; p.wallT = 0;
+        ev.push({ type: 'tube_in', id: tb.id });
+        return;
+    }
     for (const pl of L.dev.plane) {
         // A paper plane on its stand: touch it and you're riding it.
         if (s.planes[pl.id] || !playerOver(p, pl.x - 1, pl.y - 0.5, 2, 0.8)) continue;
@@ -812,7 +932,7 @@ function grabs(w, ev) {
 function bumpers(w, ev) {
     const { L, s } = w;
     const p = s.p;
-    if (p.cannon || !L.dev.bumper.length) return;
+    if (p.cannon || p.tube || !L.dev.bumper.length) return;
     const cx = p.x + P.W / 2, cy = p.y + P.H / 2;
     for (const b of L.dev.bumper) {
         const dx = cx - b.x, dy = cy - b.y;
@@ -830,6 +950,34 @@ function bumpers(w, ev) {
         p.peak = p.g > 0 ? p.y + P.H : -p.y;
         s.fired[b.id] = s.t;
         ev.push({ type: 'bump', id: b.id });
+        return;
+    }
+}
+
+/**
+ * Swinging hammers: the head bonks you the way it's swinging (away from it if it's at the end of
+ * its swing) and up. Never back to the flag by itself: the pit you're knocked into does that.
+ */
+function hammers(w, ev) {
+    const { L, s } = w;
+    const p = s.p;
+    if (p.cannon || p.tube || !L.dev.hammer.length) return;
+    const cx = p.x + P.W / 2, cy = p.y + P.H / 2;
+    for (const h of L.dev.hammer) {
+        if (h.id in s.fired && s.t - s.fired[h.id] < TOYS.HAMMER_COOL) continue;
+        const hd = hammerAt(h, s.t), r = h.r || TOYS.HAMMER_HEAD;
+        const nx = Math.max(p.x, Math.min(hd.x, p.x + P.W)), ny = Math.max(p.y, Math.min(hd.y, p.y + P.H));
+        if ((nx - hd.x) ** 2 + (ny - hd.y) ** 2 > r * r) continue;
+        const was = hammerAt(h, s.t - 1);
+        const swing = Math.abs(hd.x - was.x) > 0.01 ? Math.sign(hd.x - was.x) : Math.sign(cx - hd.x) || 1;
+        if (p.bubble) { ev.push({ type: 'pop', id: p.bubble, why: 'bonk' }); p.bubble = null; }
+        if (p.rope) p.rope = null;
+        if (p.plane) { s.planes[p.plane] = TOYS.PLANE_BACK; ev.push({ type: 'unplane', id: p.plane, why: 'bonk' }); p.plane = null; }
+        p.vx = swing * TOYS.HAMMER_BONK; p.vy = -p.g * TOYS.HAMMER_UP;
+        p.grounded = false; p.coy = 0; p.jumping = false; p.buf = 0; p.climb = false; p.regrab = 12;
+        p.peak = p.g > 0 ? p.y + P.H : -p.y;
+        s.fired[h.id] = s.t;
+        ev.push({ type: 'bonk', id: h.id });
         return;
     }
 }
@@ -865,6 +1013,7 @@ function hazards(w, ev) {
     const { L, s } = w;
     const p = s.p;
     if (p.y > L.H + 1 || p.y < -3) return respawn(w, ev, 'fell');
+    if (p.tube) return;                                   // safe inside a marble tube
     const x0 = Math.floor(p.x), x1 = Math.floor(p.x + P.W), y0 = Math.floor(p.y), y1 = Math.floor(p.y + P.H);
     const onDuck = p.grounded && L.byId[p.ground]?.type === 'duck';
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
@@ -901,6 +1050,7 @@ export function step(w, input = NO_INPUT) {
     movePlayer(w, input, ev, carry);
     grabs(w, ev);
     bumpers(w, ev);
+    hammers(w, ev);
     zones(w, ev);
     hazards(w, ev);
     if (!L.hub) checkGoal(w, ev);
@@ -933,6 +1083,12 @@ function timedKey(L, s, p) {
         else if (nearTrack) k += `,${m.id}~${Math.floor(((((s.t + (m.phase || 0)) % m.period) + m.period) % m.period) / Math.max(6, Math.round(m.period / 16)))}`;
     }
     for (const c of L.dev.cannon) if (c.aim.length > 1 && Math.abs(p.x - c.x) < 3 && Math.abs(p.y - c.y) < 3) k += `,${c.id}${ph(c, c.period)}`;
+    for (const h of L.dev.hammer) {
+        // A hammer's swing matters within reach of it (to 6 frames), a little way off coarser (you'll walk into it soon).
+        const dx = Math.abs(p.x + P.W / 2 - h.x), dy = p.y - h.y;
+        if (dx < h.len + 1.5 && dy > -2 && dy < h.len + 2) k += `,${h.id}${ph(h, h.period)}`;
+        else if (dx < h.len + 8 && dy > -3 && dy < h.len + 3) k += `,${h.id}~${Math.floor(((((s.t + (h.phase || 0)) % h.period) + h.period) % h.period) / Math.max(6, Math.round(h.period / 12)))}`;
+    }
     if (L.nearTick) {
         const cx = Math.floor(p.x + P.W / 2), cy = Math.floor(p.y + P.H / 2);
         if (cx >= 0 && cy >= 0 && cx < L.W && cy < L.H && L.nearTick[cy * L.W + cx]) k += `,k${Math.floor((s.t % L.tick) / 6)}`;
@@ -949,6 +1105,8 @@ export function hashState(w, withCoins = false) {
         `${Math.round(p.x * 6)},${Math.round(p.y * 6)},${Math.round(p.vx)},${Math.round(p.vy / 2)},${p.grounded ? 1 : 0}${p.g},${p.climb ? 1 : 0}`;
     if (p.rope) k += `,r${p.rope}${L.byId[p.rope].type === 'hook' ? ':' + Math.round(p.ropeR * 2) + (p.buf > 0 ? 'j' : '') : ''}`;
     if (p.warpCool > 0) k += ',W';
+    if (p.tube) k += `,u${p.tube}:${Math.floor(p.td * 2)}`;
+    else if (p.tubeCool > 0) k += ',U';
     for (const id in s.sink) { const d = L.byId[id], at = moverPos(d, s.t); if (Math.abs(at.x - p.x) < 8 && Math.abs(at.y - p.y) < 6) k += `,s${id}:${Math.round(s.sink[id] * 5)}`; }
     if (p.cannon) k += `,c${p.cannon}:${Math.min(p.cf, 13)}`;
     if (p.bubble) k += `,b${p.bubble}:${Math.floor(p.bt / 40)}`;

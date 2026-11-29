@@ -51,6 +51,14 @@ function dataLayer(level, errors, warnings, { hub = false } = {}) {
         for (const f of need) if (d[f] === undefined) errors.push(`device ${d.id || d.type}: missing '${f}'`);
         if (d.id) { if (ids.has(d.id)) errors.push(`device id '${d.id}' used twice`); ids.add(d.id); }
         const inside = (x, y) => x >= 0 && y >= 0 && x <= W && y <= map.length;
+        if (d.type === 'tube') {
+            if (!Array.isArray(d.path) || d.path.length < 2) errors.push(`device ${d.id || 'tube'}: path needs at least 2 points`);
+            else for (const q of d.path) if (!inside(q[0], q[1])) errors.push(`device ${d.id || 'tube'}: path point (${q}) is outside the map`);
+            continue;
+        }
+        if (d.type === 'slide' && (!Array.isArray(d.to) || !(d.to[1] > d.y) || d.to[0] === d.x)) errors.push(`device ${d.id || 'slide'}: 'to' must be the lower end, off to one side`);
+        if (d.type === 'wheel' && (!(d.r > 0) || !(d.seats >= 1) || !(d.period > 0) || !inside(d.x - d.r - d.w, d.y - d.r - 1) || !inside(d.x + d.r + d.w, d.y + d.r))) errors.push(`device ${d.id || 'wheel'}: needs r > 0, seats ≥ 1, a period, and its whole circle inside the map`);
+        if (d.type === 'hammer' && (!(d.len > 0) || !(d.amp > 0 && d.amp <= 1.5) || !(d.period > 0))) errors.push(`device ${d.id || 'hammer'}: needs len > 0, 0 < amp ≤ 1.5 (radians), a period`);
         if (d.type === 'train') {
             if (!Array.isArray(d.path) || d.path.length < 2) errors.push(`device ${d.id || 'train'}: path needs at least 2 points`);
             else for (const q of d.path) if (!inside(q[0], q[1])) errors.push(`device ${d.id || 'train'}: path point (${q}) is outside the map`);

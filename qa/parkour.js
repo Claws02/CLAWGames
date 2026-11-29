@@ -6,8 +6,8 @@
 //      ▲ GO at door 1 starts the course; ✕ in a course goes back to the Toy Box at that door
 //   3. every course, played by the checker's ★★★ route: the hero cheers, then COURSE CLEAR with ★★★,
 //      BACK TO THE TOY BOX lands at that course's door and opens the next one
-//   4. progress survives a reload (the card shows 16/16 · 48★); ✕ in the Toy Box leaves to SOLO;
-//      the jack-in-the-boxes take you up a shelf at a time to doors 5–8, 9–12 and 13–16
+//   4. progress survives a reload (the card shows 20/20 · 60★); ✕ in the Toy Box leaves to SOLO;
+//      the jack-in-the-boxes take you up a shelf at a time to doors 5–8, 9–12, 13–16 and 17–20
 //   no page errors throughout. The course checker is separate:
 //   node src/games/parkour/tools/check.mjs (+ tests/physics.test.mjs).
 //
@@ -46,13 +46,13 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); if 
     const sub0 = await openGame();
     ok(sub0 === 'not played yet', `SOLO lists Playroom Parkour ("${sub0}")`);
     const hub = await C(() => ({ full: !!document.querySelector('.ppk-full .ppk canvas'), doors: window.__ppkCampaign.game.world.L.dev.portal.length, hero: !!document.querySelector('.ppk') }));
-    ok(hub.full && hub.doors === 17, `the Toy Box opens full screen with ${hub.doors} doors`);
-    // The doors follow the way you walk: left to right on the floor and the third shelf, right to left on the
-    // second and the top shelf (the jacks drop you off at the right there).
+    ok(hub.full && hub.doors === 21, `the Toy Box opens full screen with ${hub.doors} doors`);
+    // The doors follow the way you walk: left to right on the floor, the third shelf and the top shelf, right to
+    // left on the second and fourth (the jacks drop you off at the right there).
     const order = await C(() => {
         const ps = window.__ppkCampaign.game.world.L.dev.portal.filter(p => p.to !== 'soon');
-        const floor = y => (y < 8 ? 4 : y < 16 ? 3 : y < 24 ? 2 : 1);
-        return [1, 2, 3, 4].map(f => ps.filter(p => floor(p.y) === f).sort((a, b) => a.x - b.x).map(p => +p.to.slice(1)));
+        const floor = y => (y < 8 ? 5 : y < 16 ? 4 : y < 24 ? 3 : y < 32 ? 2 : 1);
+        return [1, 2, 3, 4, 5].map(f => ps.filter(p => floor(p.y) === f).sort((a, b) => a.x - b.x).map(p => +p.to.slice(1)));
     });
     const zig = order.every((ids, i) => ids.join() === [...ids].sort((a, b) => (i % 2 ? b - a : a - b)).join());
     ok(zig, `the doors are numbered the way you walk past them (${order.map(o => o.join('→')).join(' | ')})`);
@@ -136,17 +136,17 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); if 
         allGood = allGood && good && atDoor && nextOpen;
     }
     const sum = await C(() => window.__ppkCampaign.progress.summary());
-    ok(sum.done === 16 && sum.stars === 48, `every course cleared with every star (${sum.done}/16, ${sum.stars}★)`);
+    ok(sum.done === 20 && sum.stars === 60, `every course cleared with every star (${sum.done}/20, ${sum.stars}★)`);
     await page.evaluate(() => { window.__ppkAutoplay = false; });
 
     // ── 4. Progress survives a reload; ✕ in the Toy Box leaves ──
     await page.evaluate(() => sessionStorage.setItem('ppk-keep', '1'));
     await page.reload(); await page.waitForFunction(() => !!window.__claw);
     const sub1 = await openGame();
-    ok(sub1 === '16/16 courses · 48★', `progress kept after a reload ("${sub1}")`);
+    ok(sub1 === '20/20 courses · 60★', `progress kept after a reload ("${sub1}")`);
     // Upstairs: the jack-in-the-boxes throw you up a shelf at a time (right wall, left wall, right wall).
     await doorAt('c4');
-    await page.evaluate(() => { window.__ppkUp = 0; const g = window.__ppkCampaign.game; const iv = setInterval(() => { const p = g.world.s.p; if (!p.grounded) return; const f = p.y < 6 ? 3 : p.y < 14 ? 2 : p.y < 22 ? 1 : 0; if (f > window.__ppkUp) window.__ppkUp = f; }, 16); setTimeout(() => clearInterval(iv), 40000); });
+    await page.evaluate(() => { window.__ppkUp = 0; const g = window.__ppkCampaign.game; const iv = setInterval(() => { const p = g.world.s.p; if (!p.grounded) return; const f = p.y < 6 ? 4 : p.y < 14 ? 3 : p.y < 22 ? 2 : p.y < 30 ? 1 : 0; if (f > window.__ppkUp) window.__ppkUp = f; }, 16); setTimeout(() => clearInterval(iv), 40000); });
     const holdKeys = async (keys, ms) => { for (const k of keys) await page.keyboard.down(k); await page.waitForTimeout(ms); for (const k of keys) await page.keyboard.up(k); };
     const heroX = () => C(() => window.__ppkCampaign.game.world.s.p.x);
     const hop = async (toward, level) => {
@@ -165,7 +165,9 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); if 
     await hop(-1, 2);
     ok(await C(() => window.__ppkUp >= 2), 'the one by the left wall up there takes you to doors 9–12');
     await hop(1, 3);
-    ok(await C(() => window.__ppkUp >= 3), 'and the one by the right wall up there to the top shelf, doors 13–16');
+    ok(await C(() => window.__ppkUp >= 3), 'and the one by the right wall up there to doors 13–16');
+    await hop(-1, 4);
+    ok(await C(() => window.__ppkUp >= 4), 'and the one by the left wall up there to the top shelf, doors 17–20');
     await page.click('.ppk-hud button[title="Leave"]'); await page.waitForTimeout(400);
     ok(await C(() => !document.getElementById('scr-solo').hidden && !document.querySelector('.ppk')), '✕ in the Toy Box goes back to SOLO');
     await page.evaluate(() => sessionStorage.removeItem('ppk-keep'));

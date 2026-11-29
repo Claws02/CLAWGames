@@ -1,6 +1,6 @@
 // Physics checks for Playroom Parkour's engine: each mechanic does what it says.
 //   node src/games/parkour/tests/physics.test.mjs
-import { compile, step, NO_INPUT, hashState, coinCount, moverPos, solidAt, ridePos, toFlag } from '../core/World.js';
+import { compile, step, NO_INPUT, hashState, coinCount, moverPos, solidAt, ridePos, toFlag, hammerAt } from '../core/World.js';
 import { lintTraps } from '../core/Lint.js';
 import { P, GRAV, SLIP, SWING, BOUNCE, TOYS } from '../core/Rules.js';
 
@@ -573,6 +573,86 @@ const FLOOR = [
     const a = compile(lvl(map, devs)), b = compile(lvl(map, devs));
     run(a, tape, 900); run(b, tape, 900);
     ok(hashState(a) === hashState(b) && a.s.p.x === b.s.p.x && a.s.p.y === b.s.p.y, 'replaying the same inputs lands in exactly the same place');
+}
+
+// ── Round 5 ──
+const box = (Wd, Hh, fill = () => '.') => Array.from({ length: Hh }, (_, y) => (y === 0 || y === Hh - 1) ? '#'.repeat(Wd)
+    : '#' + Array.from({ length: Wd - 2 }, (_, i) => fill(i + 1, y)).join('') + '#');
+
+// 27. Playground slides: you can't stop on one, it speeds you past a run, and flings you off its end (up, with a lip)
+{
+    const map = box(40, 12, (x, y) => (x <= 5 && y >= 4) ? '#' : (x === 2 && y === 3) ? 'S' : '.');
+    const sl = { type: 'slide', id: 'sl', x: 6, y: 4, to: [16, 10] };
+    const w = compile(lvl(map, [sl]));
+    let on = false, top = 0;
+    for (let i = 0; i < 120; i++) { step(w, I({ r: true })); if (w.s.p.grounded && w.s.p.ground === 'sl') { on = true; top = Math.max(top, w.s.p.vx); } }
+    ok(on && top > P.RUN + 2, `walk onto a slide and it speeds you past a run (${top.toFixed(1)} tiles/s)`);
+    const w2 = compile(lvl(map, [sl]));
+    for (let i = 0; i < 120 && w2.s.p.ground !== 'sl'; i++) step(w2, I({ r: true }));
+    let x0 = null, moved = 0;
+    for (let i = 0; i < 40; i++) { step(w2, I({ l: true })); if (w2.s.p.ground === 'sl') { x0 ??= w2.s.p.x; moved = w2.s.p.x - x0; } }
+    ok(moved > 1, `holding ◀ you still slide down it (${moved.toFixed(1)} tiles)`);
+    const w3 = compile(lvl(map, [{ ...sl, lip: 1 }]));
+    let whee = null;
+    for (let i = 0; i < 150 && !whee; i++) { const ev = step(w3, I({ r: true })); if (ev.some(e => e.type === 'whee')) whee = { vy: w3.s.p.vy, vx: w3.s.p.vx }; }
+    ok(!!whee && whee.vy < -3 && whee.vx > P.RUN, `a slide with a lip flicks you up as you fly off it (vx ${whee?.vx.toFixed(1)}, vy ${whee?.vy.toFixed(1)})`);
+}
+
+// 28. Marble tubes: in at the mouth, along the tube (uphill too), out of the far end the way it points
+{
+    const map = box(40, 12, (x, y) => (y >= 10 ? '#' : (x >= 20 && x <= 30 && y >= 7) ? '#' : (x === 2 && y === 9) ? 'S' : '.'));
+    const tb = { type: 'tube', id: 'tb', path: [[6, 9.5], [10, 9.5], [10, 2.5], [14, 2.5]] };
+    const w = compile(lvl(map, [tb]));
+    let inside = false, highest = 99, out = null;
+    for (let i = 0; i < 200 && !out; i++) {
+        const ev = step(w, I({ r: true }));
+        if (ev.some(e => e.type === 'tube_in')) inside = true;
+        if (w.s.p.tube) highest = Math.min(highest, w.s.p.y);
+        if (ev.some(e => e.type === 'tube_out')) out = { vx: w.s.p.vx, vy: w.s.p.vy };
+    }
+    ok(inside && highest < 3, `walk into a tube's mouth and it carries you up inside it (to y ${highest.toFixed(1)})`);
+    ok(!!out && Math.abs(out.vx - TOYS.TUBE_OUT) < 0.01 && Math.abs(out.vy) < 0.01, `…and shoots you out of its far end the way it points (${out?.vx.toFixed(1)}, ${out?.vy.toFixed(1)})`);
+    run(w, I({ r: true }), 90);
+    ok(w.s.p.grounded && w.s.p.y < 7 && w.s.p.x > 20, `you land on the high ledge it points at (x ${w.s.p.x.toFixed(1)}, y ${w.s.p.y.toFixed(1)})`);
+    const w2 = compile(lvl(map.map((r, y) => (y === 9 ? r.slice(0, 7) + '^^^' + r.slice(10) : r)), [tb]));
+    let deaths = 0; for (let i = 0; i < 200; i++) deaths += step(w2, I({ r: true })).filter(e => e.type === 'death').length;
+    ok(deaths === 0, 'nothing hurts you inside a tube (it runs right over spikes)');
+}
+
+// 29. A toy Ferris wheel: stand on a seat at the bottom and it carries you round to the top, upright
+{
+    const map = box(30, 18, (x, y) => (y === 16 ? '#' : '.'));
+    map[15] = map[15].slice(0, 2) + 'S' + map[15].slice(3);
+    const wh = { type: 'wheel', id: 'wh', x: 15, y: 8, r: 5, seats: 4, w: 2, period: 480 };
+    const w = compile(lvl(map, [wh]));
+    const seats = w.L.dev.mover.filter(m => m.seat === 'wh');
+    ok(seats.length === 4, `a wheel has its seats (${seats.length})`);
+    // Wait for a seat at the bottom, stand on it.
+    let seat = null;
+    for (let i = 0; i < 480 && !seat; i++) { step(w, NO_INPUT); seat = seats.find(m => moverPos(m, w.s.t).y > 12.95); }
+    const at = moverPos(seat, w.s.t);
+    Object.assign(w.s.p, { x: at.x + seat.w / 2 - P.W / 2, y: at.y - P.H, vx: 0, vy: 0, grounded: true, ground: seat.id });
+    const y0 = w.s.p.y;
+    let still = true; for (let i = 0; i < 240; i++) { step(w, NO_INPUT); if (w.s.p.ground !== seat.id) still = false; }
+    ok(still && y0 - w.s.p.y > 9, `ride a seat half a turn: up ${(y0 - w.s.p.y).toFixed(1)} tiles, still on it`);
+    let stayed = true; for (let i = 0; i < 90; i++) { step(w, I({ r: true })); if (w.s.p.ground !== seat.id) stayed = false; }
+    ok(stayed, 'holding ▶ on a seat you stay in it (it has sides): you only get off by jumping');
+    let off = false; for (let i = 0; i < 40 && !off; i++) { step(w, I({ r: true, j: i < 12 })); if (!w.s.p.grounded) off = true; }
+    ok(off, '…and JUMP gets you out');
+    const xs = []; for (let i = 0; i < 480; i++) xs.push(moverPos(seat, i).x + seat.w / 2);
+    ok(Math.abs(Math.max(...xs) - 20) < 0.05 && Math.abs(Math.min(...xs) - 10) < 0.05, 'the seats go round the whole circle');
+}
+
+// 30. Swinging hammers: walk into the swing and it bonks you back and up (never to the flag by itself)
+{
+    const hm = { type: 'hammer', id: 'hm', x: 15, y: 3.5, len: 5.5, amp: 1.1, period: 150 };
+    const w = compile(lvl(FLOOR, [hm]));
+    let bonk = null, deaths = 0;
+    for (let i = 0; i < 400 && !bonk; i++) { const ev = step(w, I({ r: true })); deaths += ev.filter(e => e.type === 'death').length; if (ev.some(e => e.type === 'bonk')) bonk = { vx: w.s.p.vx, vy: w.s.p.vy, x: w.s.p.x }; }
+    ok(!!bonk && Math.abs(bonk.vx) === TOYS.HAMMER_BONK && bonk.vy < 0 && deaths === 0, `walk into a swinging hammer: BONK (${bonk?.vx}, ${bonk?.vy?.toFixed(1)}), no fall`);
+    const lo = hammerAt(hm, 0), hi = hammerAt(hm, 75);
+    ok(Math.abs(lo.y - 9) < 0.1 || Math.abs(hammerAt(hm, 37).y - 9) < 0.1 || Math.abs(hammerAt(hm, 113).y - 9) < 0.15, 'it swings through the bottom, a head-height above the floor');
+    ok(Math.abs(Math.abs(lo.a) - 1.1) < 1e-9 && Math.abs(Math.abs(hi.a) - 1.1) < 1e-9 && Math.sign(lo.a) !== Math.sign(hi.a), 'and out to its full swing, both ways');
 }
 
 console.log(`\n${pass} passed${fail ? `, ${fail} FAILED` : ''}`);

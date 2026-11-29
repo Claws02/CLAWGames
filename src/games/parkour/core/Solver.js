@@ -177,6 +177,21 @@ export function navField(L, target) {
         const ay = b.y - (b.g || 1);
         if (open(b.x, ay)) launchers.push({ at: [ay * W + b.x], cells });
     }
+    for (const tb of L.dev.tube) {
+        // A marble tube: its mouth is as close as wherever it shoots you.
+        const n = tb.path.length, a = tb.path[n - 2], b = tb.path[n - 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, v = TOYS.TUBE_OUT * (tb.power || 1);
+        const cells = trace(b[0], b[1], (dx / l) * v, (dy / l) * v);
+        const m = tb.path[0], at = [];
+        for (let y = Math.floor(m[1] - 1); y <= Math.floor(m[1] + 1); y++) for (let x = Math.floor(m[0] - 1); x <= Math.floor(m[0] + 1); x++) if (open(x, y)) at.push(y * W + x);
+        launchers.push({ at, cells });
+    }
+    for (const sl of L.dev.slide) {
+        // A slide (with a lip, or off a ledge) flings you on past its end.
+        const v = TOYS.SLIDE_MAX, cells = trace(sl.to[0], sl.to[1] - 0.5, Math.sign(sl.to[0] - sl.x) * v * 0.8, sl.lip ? -TOYS.SLIDE_LIP * sl.lip : 0);
+        const at = [];
+        for (let x = Math.floor(Math.min(sl.x, sl.to[0])); x <= Math.floor(Math.max(sl.x, sl.to[0])); x++) { const y = Math.floor(sl.y + ((sl.to[1] - sl.y) * (x + 0.5 - sl.x)) / ((sl.to[0] - sl.x) || 1) - 0.5); if (open(x, y)) at.push(y * W + x); }
+        launchers.push({ at, cells });
+    }
     let seeds = [[ty * W + tx, 0]];
     for (let pass = 0; pass < 6 && seeds.length; pass++) {
         // Spread distances out from the seeds (a BFS that only ever lowers a cell).
@@ -234,16 +249,16 @@ export function search(w0, reached, target, opts = {}) {
             const deaths = w.s.deaths;
             const tape = [];
             let hit = false;
-            const was = { rope: w.s.p.rope, cannon: w.s.p.cannon, bubble: w.s.p.bubble, plane: w.s.p.plane };
+            const was = { rope: w.s.p.rope, cannon: w.s.p.cannon, bubble: w.s.p.bubble, plane: w.s.p.plane, tube: w.s.p.tube };
             const push = bits => { step(w, toInput(bits)); const last = tape[tape.length - 1]; if (last && last[0] === bits) last[1]++; else tape.push([bits, 1]); };
             for (let f = 0; f < mac.n; f++) {
                 push(mac.bits(f));
                 if (w.s.deaths !== deaths) break;
                 if (reached(w)) { hit = true; break; }
                 const p = w.s.p;
-                if ((p.rope && p.rope !== was.rope) || (p.cannon && p.cannon !== was.cannon) || (p.bubble && p.bubble !== was.bubble) || (p.plane && p.plane !== was.plane)) break;   // caught something: a new place to decide from
+                if ((p.rope && p.rope !== was.rope) || (p.cannon && p.cannon !== was.cannon) || (p.bubble && p.bubble !== was.bubble) || (p.plane && p.plane !== was.plane) || (p.tube && p.tube !== was.tube)) break;   // caught something: a new place to decide from
             }
-            for (let f = 0; !hit && w.s.deaths === deaths && !settled(w.s.p) && f < AIR_MAX; f++) {
+            for (let f = 0; !hit && w.s.deaths === deaths && !settled(w.s.p) && (f < AIR_MAX || w.s.p.tube); f++) {   // (a marble tube always runs to its end)
                 push(mac.air);
                 if (reached(w)) hit = true;
             }

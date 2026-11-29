@@ -121,6 +121,19 @@ export const TOYS = {
     DUCK_UNDER: 0.85,                      // sunk deeper than this, it's under: you're in the water
     WARP_POP: 9,                           // a warp box pops you out of its twin this fast…
     WARP_COOL: 45,                         // …and won't warp you again for this many frames
+    // Round 5
+    SLIDE_ACC: 14,                         // on a playground slide you speed up downhill (tiles/s², more on a steep one)…
+    SLIDE_MAX: 12,                         // …to this, along it: you can't stop on a slide
+    SLIDE_PUSH: 5,                         // ◀ ▶ add or take this much of the speeding up
+    SLIDE_LIP: 8,                          // a slide with a lip flicks you up this fast as you fly off its end (× lip)
+    TUBE_SPEED: 14,                        // inside a marble tube you zoom along it this fast (tiles/s), uphill too…
+    TUBE_OUT: 13,                          // …and shoot out of its far end this fast, the way it points (× power)
+    TUBE_GRAB: 0.75,                       // its mouth swallows you when your middle comes this close
+    TUBE_COOL: 30,                         // frames before a tube takes you in again
+    HAMMER_HEAD: 0.55,                     // a swinging hammer's head (radius, tiles)…
+    HAMMER_BONK: 9,                        // …bonks you the way it's swinging this fast…
+    HAMMER_UP: 7,                          // …and up this fast (never back to the flag by itself)
+    HAMMER_COOL: 30,                       // frames before the same hammer can bonk you again
 };
 
 // Tile alphabet for maps. Anything else is a checker error.
@@ -162,4 +175,9 @@ export const DEVICES = {
     hook:    ['x', 'y'],                   // a hook for the sticky hand (JUMP in the air near it): swing from it; pull: true reels you in
     duck:    ['x', 'y', 'w', 'to', 'period'],   // a rubber duck boat floating on the water (top-left x, y), drifting to `to` and back; sink: true sinks while you stand on it
     warp:    ['x', 'y', 'to'],             // a warp toy box (tile x, y): land on it and you pop out of box `to`; g: -1 for a box on the ceiling
+    // Round 5
+    slide:   ['x', 'y', 'to'],             // a playground slide: its surface from the top end (x, y) down to `to` [x, y]; lip: a flick up off the bottom (× SLIDE_LIP)
+    tube:    ['path'],                     // a marble tube: its centre line [[x,y],…]; in at the first point's mouth, out of the last; power (× TUBE_OUT)
+    wheel:   ['x', 'y', 'r', 'seats', 'w', 'period'],   // a toy Ferris wheel: centre (x, y), radius r, `seats` seats w wide that ride round once every `period` frames; dir 1 clockwise, -1 not
+    hammer:  ['x', 'y', 'len', 'amp', 'period'],        // a swinging toy hammer: pivot (x, y), arm len, swings ±amp radians and back every `period` frames; phase; r (head)
 };
