@@ -20,7 +20,7 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
     const progress = createProgress(store, { courses: COURSES, unlockAll });
     let game = null, scene = null, dead = false;
     const doorOf = to => HUB.devices.find(d => d.type === 'portal' && d.to === to);
-    const floorOf = id => { const y = doorOf(id)?.y ?? 99; return y < 8 ? 4 : y < 16 ? 3 : y < 24 ? 2 : 1; };   // the Toy Box's floor and its three shelves
+    const floorOf = id => { const y = doorOf(id)?.y ?? 99; return y < 8 ? 5 : y < 16 ? 4 : y < 24 ? 3 : y < 32 ? 2 : 1; };   // the Toy Box's floor and its four shelves
     const upstairs = id => floorOf(id) > 1;
 
     function stateOf(pt) {

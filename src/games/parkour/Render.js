@@ -7,7 +7,7 @@
 //   fx(view, events, w)                   particles and squashes for this frame's events
 // ============================================================
 import { P, TILE, SOLID_TILES, TOYS } from './core/Rules.js';
-import { moverPos, ridePos, cannonAim, tileAt, tickOn } from './core/World.js';
+import { moverPos, ridePos, cannonAim, tileAt, tickOn, hammerAt, tubeAt, slideY } from './core/World.js';
 
 // Each course has its own wallpaper and blocks; the hub is the inside of the toy box.
 const THEMES = {
@@ -26,6 +26,10 @@ const THEMES = {
     arcade:  { wall: '#231942', stripe: '#2b1f50', toy: '#3a2a66', inner: '#33245c', blocks: ['#ff4d8d', '#ffd84a', '#3dffa2', '#5cc8ff'], night: true },
     pond:    { wall: '#e8f7e4', stripe: '#d8f0d2', toy: '#bfe3b5', inner: '#8cc59a', blocks: ['#2fd67b', '#5cc8ff', '#ffd84a', '#ffffff'] },
     magic:   { wall: '#2e1f4f', stripe: '#38265e', toy: '#4a3478', inner: '#43306e', blocks: ['#a970ff', '#ff6fb5', '#ffd84a', '#5cc8ff'], night: true },
+    park:    { wall: '#e6f6ff', stripe: '#d4eefc', toy: '#bfe2f5', inner: '#8ec3df', blocks: ['#ff5a5f', '#ffc928', '#2fd67b', '#3b9dff'] },
+    marble:  { wall: '#fdf0e3', stripe: '#f7e2cc', toy: '#ecc9a6', inner: '#c99c62', blocks: ['#3b9dff', '#ff8c42', '#2fd67b', '#ff5a9e'] },
+    fair:    { wall: '#2a1e4a', stripe: '#33255a', toy: '#45337a', inner: '#3c2c6c', blocks: ['#ff5a5f', '#ffd84a', '#5cc8ff', '#3dffa2'], night: true },
+    workshop:{ wall: '#f3eadc', stripe: '#e9dcc6', toy: '#d9c4a2', inner: '#a8865c', blocks: ['#d98c3a', '#9aa3b5', '#ffc928', '#ff5a5f'] },
     finale:  { wall: '#fff3d6', stripe: '#ffe8b8', toy: '#f5d79a', inner: '#d9a95c', blocks: ['#ff5a5f', '#ffc928', '#3b9dff', '#2fd67b', '#a970ff'] },
     hub:     { wall: '#f1c78c', stripe: '#e7b874', toy: '#d9a560', inner: '#c98f50', blocks: ['#ff5a5f', '#3b9dff', '#2fd67b', '#ffc928', '#a970ff'] },
 };
@@ -48,7 +52,7 @@ function puff(view, x, y, n, color, speed = 3, life = 0.6, size = 0.12, g = 0) {
     }
 }
 
-const WORDS = { hand: ['THWIP!', '#ff4d8d'], warp: ['POOF!', '#a970ff'], click: ['CLICK!', '#2fd67b'], plane: ['WHOOSH!', '#3b9dff'], walljump: ['HUP!', '#ff9f43'], bump: ['BONK!', '#ff4d6d'], pop: ['POP!', '#d98cff'], bounce: ['BOING!', '#ff5a9e'], spring: ['BOING!', '#ff5a5f'], cannon_fire: ['WHEEE!', '#3b9dff'], splash: ['SPLOSH!', '#3b9dff'], flip: ['WHOA!', '#a970ff'], win: ['YAY!', '#2fd67b'], death: ['OOF!', '#8f95a3'] };
+const WORDS = { bonk: ['BONK!', '#ff8c42'], whee: ['WHEE!', '#ff5a9e'], tube_out: ['ZOOM!', '#3b9dff'], hand: ['THWIP!', '#ff4d8d'], warp: ['POOF!', '#a970ff'], click: ['CLICK!', '#2fd67b'], plane: ['WHOOSH!', '#3b9dff'], walljump: ['HUP!', '#ff9f43'], bump: ['BONK!', '#ff4d6d'], pop: ['POP!', '#d98cff'], bounce: ['BOING!', '#ff5a9e'], spring: ['BOING!', '#ff5a5f'], cannon_fire: ['WHEEE!', '#3b9dff'], splash: ['SPLOSH!', '#3b9dff'], flip: ['WHOA!', '#a970ff'], win: ['YAY!', '#2fd67b'], death: ['OOF!', '#8f95a3'] };
 
 /** React to this frame's events: dust, sparkles, splashes, squashes, somersaults, comic words. */
 export function fx(view, events, w) {
@@ -80,6 +84,10 @@ export function fx(view, events, w) {
         if (e.type === 'walljump') puff(view, p.x + (e.side > 0 ? P.W : 0), p.y + P.H / 2, 6, '#ffd2a1', 2, 0.35, 0.09);
         if (e.type === 'unplane') puff(view, cx, feet, 8, '#ffffffcc', 2.5, 0.4, 0.1);
         if (e.type === 'death') puff(view, cx, p.y + P.H / 2, 10, '#ff6b5b', 3, 0.5, 0.12);
+        if (e.type === 'bonk') { puff(view, cx, p.y + P.H / 2, 12, '#ffd84a', 4, 0.45, 0.1); view.hv.bonkT = 0.45; }
+        if (e.type === 'tube_in') { const m = w.L.byId[e.id].path[0]; puff(view, m[0], m[1], 8, '#ffffffcc', 2, 0.35, 0.09); }
+        if (e.type === 'tube_out') puff(view, cx, p.y + P.H / 2, 12, '#ffffffdd', 3.5, 0.45, 0.11);
+        if (e.type === 'whee') puff(view, cx, feet, 6, '#ffffffbb', 2, 0.35, 0.09);
         if (e.type === 'win') for (let i = 0; i < 40; i++) view.particles.push({ x: cx + rnd(-1, 1), y: p.y, vx: rnd(-4, 4), vy: rnd(-9, -3), life: 1.6, max: 1.6, color: ['#ffd84a', '#ff5a5f', '#3b9dff', '#2fd67b'][i % 4], size: 0.14, g: 9 });
     }
 }
@@ -397,6 +405,10 @@ function drawWater(ctx, w, view, T, x0, x1, y0, y1) {
 // ── Devices ─────────────────────────────────────────────────────────────────
 function drawDevices(ctx, w, view, T, th) {
     const { L, s } = w;
+    for (const wh of L.dev.wheel) drawWheel(ctx, wh, s, T, th);
+    for (const sl of L.dev.slide) drawSlide(ctx, w, sl, T, th);
+    for (const tb of L.dev.tube) drawTube(ctx, tb, T, th);
+    for (const hm of L.dev.hammer) drawHammer(ctx, hm, s, T, th);
     for (const tr of L.dev.train) drawTrain(ctx, tr, s, view, T, th);
     for (const g of L.dev.gate) {
         // A toy-castle gate: bars down when it's shut; up (and blinking before it shuts) when it's open.
@@ -698,6 +710,102 @@ function drawBubble(ctx, X, Y, r, t) {
     ctx.beginPath(); ctx.arc(X, Y, r * 0.72, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke(); ctx.lineCap = 'butt';
 }
 
+/** A toy Ferris wheel: rim, spokes, a hub, and the seats (their flat tops are what you stand on). */
+function drawWheel(ctx, wh, s, T, th) {
+    const X = wh.x * T, Y = wh.y * T, R = wh.r * T, turn = ((s.t % wh.period) / wh.period) * Math.PI * 2 * (wh.dir === -1 ? -1 : 1);
+    // The stand: two legs down to the floor behind the wheel.
+    ctx.strokeStyle = '#9aa3b5'; ctx.lineWidth = Math.max(3, T * 0.18); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X - R * 0.55, Y + R * 1.35); ctx.moveTo(X, Y); ctx.lineTo(X + R * 0.55, Y + R * 1.35); ctx.stroke();
+    ctx.strokeStyle = th.blocks[0]; ctx.lineWidth = Math.max(2, T * 0.14);
+    ctx.beginPath(); ctx.arc(X, Y, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = shade(th.blocks[0], 0.75); ctx.lineWidth = Math.max(1, T * 0.06);
+    ctx.beginPath(); ctx.arc(X, Y, R * 0.55, 0, Math.PI * 2); ctx.stroke();
+    for (let k = 0; k < 12; k++) {
+        const a = turn + (k * Math.PI) / 6;
+        ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + Math.cos(a) * R, Y + Math.sin(a) * R); ctx.stroke();
+    }
+    // Little lights round the rim.
+    for (let k = 0; k < 16; k++) {
+        const a = turn + (k * Math.PI) / 8;
+        ctx.fillStyle = (k + Math.floor(s.t / 20)) % 2 ? '#ffd84a' : '#ffffff';
+        circle(ctx, X + Math.cos(a) * R, Y + Math.sin(a) * R, T * 0.07);
+    }
+    ctx.fillStyle = th.blocks[1]; circle(ctx, X, Y, T * 0.32);
+    ctx.fillStyle = '#ffffff'; circle(ctx, X, Y, T * 0.12);
+    ctx.lineCap = 'butt';
+    for (const seat of wh._seats || []) {
+        const q = moverPos(seat, s.t), sx = q.x * T, sy = q.y * T, sw = seat.w * T, mid = sx + sw / 2;
+        ctx.strokeStyle = '#5c6372'; ctx.lineWidth = Math.max(1, T * 0.05);
+        ctx.beginPath(); ctx.moveTo(mid, sy - T * 0.15); ctx.lineTo(mid, sy - T * 0.45); ctx.stroke();
+        ctx.fillStyle = '#5c6372'; circle(ctx, mid, sy - T * 0.45, T * 0.08);
+        const col = th.blocks[(Number(seat.id.split('-').pop()) || 1) % th.blocks.length];
+        ctx.fillStyle = col; roundRect(ctx, sx, sy, sw, T * 0.22, T * 0.08);
+        ctx.fillStyle = shade(col, 0.85); roundRect(ctx, sx - T * 0.04, sy - T * 0.45, T * 0.12, T * 0.55, T * 0.05); roundRect(ctx, sx + sw - T * 0.08, sy - T * 0.45, T * 0.12, T * 0.55, T * 0.05);
+        ctx.fillStyle = shade(col, 0.8); roundRect(ctx, sx + T * 0.15, sy + T * 0.2, sw - T * 0.3, T * 0.42, T * 0.14);
+    }
+}
+
+/** A playground slide: the chute (a strip you slip down), its rails, and legs down to the floor. */
+function drawSlide(ctx, w, sl, T, th) {
+    const L = w.L, x0 = sl.x * T, y0 = sl.y * T, x1 = sl.to[0] * T, y1 = sl.to[1] * T;
+    // Legs: from each end straight down to whatever's below.
+    ctx.strokeStyle = '#9aa3b5'; ctx.lineWidth = Math.max(2, T * 0.1);
+    for (const [ex, ey] of [[sl.x + 0.3 * Math.sign(sl.to[0] - sl.x), sl.y], [sl.to[0] - 0.3 * Math.sign(sl.to[0] - sl.x), sl.to[1]]]) {
+        let fy = Math.floor(ey + 0.3);
+        while (fy < L.H && !SOLID_TILES.has(tileAt(L, Math.floor(ex), fy))) fy++;
+        if (fy - ey < 0.4) continue;
+        ctx.beginPath(); ctx.moveTo(ex * T, ey * T + T * 0.2); ctx.lineTo(ex * T, fy * T); ctx.stroke();
+    }
+    const col = th.blocks[2 % th.blocks.length];
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = shade(col, 0.7); ctx.lineWidth = T * 0.42;
+    ctx.beginPath(); ctx.moveTo(x0, y0 + T * 0.2); ctx.lineTo(x1, y1 + T * 0.2); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = T * 0.26;
+    ctx.beginPath(); ctx.moveTo(x0, y0 + T * 0.12); ctx.lineTo(x1, y1 + T * 0.12); ctx.stroke();
+    ctx.strokeStyle = '#ffffff99'; ctx.lineWidth = Math.max(1, T * 0.05);
+    ctx.beginPath(); ctx.moveTo(x0, y0 + T * 0.05); ctx.lineTo(x1, y1 + T * 0.05); ctx.stroke();
+    if (sl.lip) {
+        // The lip at the bottom: a little upturn.
+        const d = Math.sign(sl.to[0] - sl.x);
+        ctx.strokeStyle = col; ctx.lineWidth = T * 0.26;
+        ctx.beginPath(); ctx.moveTo(x1, y1 + T * 0.12); ctx.quadraticCurveTo(x1 + d * T * 0.45, y1 + T * 0.16, x1 + d * T * 0.6, y1 - T * 0.25); ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+}
+
+/** A marble tube: a see-through pipe along its path, a funnel mouth, and the open far end. */
+function drawTube(ctx, tb, T, th) {
+    const pts = tb.path.map(q => [q[0] * T, q[1] * T]);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = '#7fb6d999'; ctx.lineWidth = T * 1.0;
+    ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+    ctx.strokeStyle = '#e8f6ffcc'; ctx.lineWidth = T * 0.78;
+    ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+    ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = Math.max(1, T * 0.08);
+    ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y - T * 0.22) : ctx.moveTo(x, y - T * 0.22))); ctx.stroke();
+    ctx.lineCap = 'butt';
+    // The mouth: a coloured ring you jump into; the far end: a plain ring.
+    const [mx, my] = pts[0], [ex, ey] = pts[pts.length - 1];
+    ctx.strokeStyle = th.blocks[1 % th.blocks.length]; ctx.lineWidth = Math.max(2, T * 0.16);
+    ctx.beginPath(); ctx.arc(mx, my, T * 0.55, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#7fb6d9'; ctx.lineWidth = Math.max(2, T * 0.1);
+    ctx.beginPath(); ctx.arc(ex, ey, T * 0.48, 0, Math.PI * 2); ctx.stroke();
+}
+
+/** A swinging toy hammer: the pivot bolt, the arm, and the big soft mallet head. */
+function drawHammer(ctx, hm, s, T, th) {
+    const h = hammerAt(hm, s.t), r = (hm.r || TOYS.HAMMER_HEAD) * T;
+    ctx.strokeStyle = '#8d5a2b'; ctx.lineWidth = Math.max(2, T * 0.14); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(hm.x * T, hm.y * T); ctx.lineTo(h.x * T, h.y * T); ctx.stroke();
+    ctx.lineCap = 'butt';
+    ctx.fillStyle = '#5c6372'; circle(ctx, hm.x * T, hm.y * T, T * 0.16);
+    ctx.save(); ctx.translate(h.x * T, h.y * T); ctx.rotate(-h.a);
+    const col = th.blocks[3 % th.blocks.length];
+    ctx.fillStyle = col; roundRect(ctx, -r * 1.35, -r * 0.85, r * 2.7, r * 1.7, r * 0.45);
+    ctx.fillStyle = shade(col, 0.8); roundRect(ctx, -r * 1.35, -r * 0.85, r * 0.4, r * 1.7, r * 0.2); roundRect(ctx, r * 0.95, -r * 0.85, r * 0.4, r * 1.7, r * 0.2);
+    ctx.restore();
+}
+
 /** A toy train: wooden rails along its loop, and the engine (its flat roof is what you ride). */
 function drawTrain(ctx, tr, s, view, T, th) {
     const pts = tr.path.map(q => [(q[0] + tr.w / 2) * T, (q[1] + 0.85) * T]);
@@ -798,7 +906,9 @@ function heroPose(p, view, won) {
     if (p.pogo) return ['pogo', -p.vy * p.g > 0 ? 0 : 1];
     if (p.wall && p.vy * p.g > 0) return ['cling', view.t * 5];
     if (hv.spin > 0) return ['tuck', 0];
+    if (hv.bonkT > 0) return ['hurt', 0];
     if (p.grounded) {
+        if (view.onSlide && Math.abs(p.vx) > 1) return ['crouch', 0];          // whizzing down a slide
         if (hv.landT > 0) return ['crouch', 0];
         const sp = Math.abs(p.vx), inp = view.input || {};
         const dir = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
@@ -846,7 +956,17 @@ function drawHero(ctx, w, view, T, dt) {
     hv.last = { x: p.x, y: p.y, g: p.g };
     view.landSquash *= Math.pow(0.0006, dt);
     if (p.cannon) { hv.pose = 'cannon'; return; }          // inside the barrel
+    hv.bonkT = Math.max(0, (hv.bonkT || 0) - dt);
+    if (p.tube) {
+        // Inside a marble tube: a shiny marble rolling along it.
+        hv.pose = 'tube';
+        const mx = (p.x + P.W / 2) * T, my = (p.y + P.H / 2) * T;
+        ctx.fillStyle = '#ff5a9e'; circle(ctx, mx, my, T * 0.32);
+        ctx.fillStyle = '#ffffffcc'; circle(ctx, mx - T * 0.1, my - T * 0.1, T * 0.1);
+        return;
+    }
 
+    view.onSlide = p.grounded && w.L.byId[p.ground]?.type === 'slide';
     const [name, i] = heroPose(p, view, won);
     hv.pose = name;
     const cx = (p.x + P.W / 2) * T, cy = (p.y + P.H / 2) * T;
