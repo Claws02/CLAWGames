@@ -47,4 +47,16 @@ export const MINIGAME_PLACE_COINS = { 2: [0, 0], 3: [0, 0, 0], 4: [0, 0, 0, 0] }
 // never collide with a HundredBlockDash match. turnServers empty = public STUN
 // only, which roughly one network in ten cannot get through (see DESIGN §4).
 export const NET_APP_ID = 'claw-games';
-export const RELEASE = { version: '0.1.0', turnServers: [] };
+//
+// webUrl: the public HTTPS address of the web build. Invite QR codes point
+// here when the page itself isn't on https (the native app, a dev server).
+// turnCredentialsUrl: a TURN credentials endpoint that answers with an
+// iceServers array (Metered's free tier: see docs/PLAY_ONLINE.md). Empty =
+// STUN only. It is fetched by the page, so it is public: use a key whose
+// plan can't bill you.
+export const RELEASE = {
+    version: '0.1.0',
+    webUrl: 'https://claws02.github.io/CLAWGames/',
+    turnServers: [],
+    turnCredentialsUrl: '',
+};

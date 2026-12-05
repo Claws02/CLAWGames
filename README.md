@@ -15,6 +15,7 @@ npm run smoke         # plays 5 games end to end in headless Chromium
 node qa/party.js      # a 3-game party with each picker (wheel, shuffle, draft, host picks)
 node qa/party-points.mjs   # party scoring rules, no browser
 node qa/together.js   # two phones in one room over the loopback transport
+node qa/invite.js     # QR-link join, mid-round queue, drop + reconnect (see docs/PLAY_ONLINE.md)
 node qa/trophies.js   # trophy rules, persistence, old saves, the screen, a real game
 node qa/yatzy.js      # Yatzy scoring rules, a game vs a bot, a two-player tabletop game
 node qa/pinball.js    # four fingers, nudge/tilt, saver, claw lock, multiball, missions, attacks, a full game vs the bot
