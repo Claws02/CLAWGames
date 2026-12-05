@@ -601,3 +601,27 @@ button:focus-visible { outline: 4px solid var(--blue); outline-offset: 2px; }
 .golf-trick b { font-size: 15px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; }
 .golf-trick .gt-stars { font-size: 14px; letter-spacing: 1px; color: #f59e0b; }
 .golf-trick.done { background: #fff7d6; }
+
+/* ---------- play together: invites, QR, install ---------- */
+.net-normal { display: flex; flex-direction: column; gap: 14px; width: 100%; }
+#net-invite { width: 100%; }
+#net-invite .go-btn { width: 100%; }
+.rc-qr { background: #fff; border: var(--line); border-radius: 14px; padding: 8px; width: min(62vw, 240px); aspect-ratio: 1; margin-bottom: 6px; }
+.rc-qr svg { display: block; width: 100%; height: 100%; }
+.rc-qr:empty, .rc-qr[hidden] { display: none; }
+.rc-share { font-size: 18px; margin-top: 8px; }
+.room-code.compact .rc-qr, .room-code.compact .rc-share, .room-code.compact #room-qr-k { display: none; }
+.st-row.away { opacity: .45; }
+.install-card {
+    border: var(--line); border-radius: var(--radius); background: #fff; box-shadow: var(--pop);
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; width: 100%; font-weight: 800;
+}
+.install-card[hidden] { display: none; }
+.install-card .ic-h { display: flex; align-items: center; gap: 10px; font-size: 18px; }
+.install-card .ic-h img { width: 40px; height: 40px; border-radius: 10px; border: 2px solid var(--ink); }
+.install-card ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.install-card .ic-share { display: inline-block; vertical-align: -4px; width: 20px; height: 20px; }
+.install-card .ic-note { font-size: 13px; opacity: .75; }
+.install-card .ic-btns { display: flex; gap: 10px; }
+.install-card .ic-btns .go-btn { font-size: 20px; padding: 8px 14px; flex: 1; }
+.install-card .ic-btns .veto-btn { font-size: 16px; padding: 8px 12px; }

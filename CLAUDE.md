@@ -11,7 +11,7 @@ Capacitor 8.
 npm run setup                 # submodule init — src/claw-core
 npm run serve                 # :8140
 npm run smoke                 # 5 games end to end, headless
-node qa/<area>.js             # party, together, trophies, yatzy, pinball, golf, players …
+node qa/<area>.js             # party, together, invite, trophies, yatzy, pinball, golf, players …
 node qa/party-points.mjs      # rules only, no browser
 ```
 
@@ -24,7 +24,9 @@ node qa/party-points.mjs      # rules only, no browser
 | `src/host/` | arcade `state`, bot tiers, generated biome snapshot |
 | `src/games/` | arcade-only games; they register into claw-core tables at startup (HBD never sees them). `Pinball.js` is 1.1k lines |
 | `src/arcade/` | shell screens: seats, grid, wheel, party, together, trophies, stats, catalog |
-| `src/net/Room.js` | Play Together protocol on claw-core `NetTransport` |
+| `src/net/Room.js` | Play Together protocol on claw-core `NetTransport` (reconnect grace, late-join queue, TURN fetch) |
+| `src/arcade/Install.js`, `sw.js`, `manifest.webmanifest` | PWA: Home Screen install card, network-first service worker |
+| `.github/workflows/pages.yml` | GitHub Pages deploy of `www/`; `docs/PLAY_ONLINE.md` has setup + player steps |
 | `scripts/sync-assets.sh` | copies vendor/fonts from `../HundredBlockDash` |
 | `docs/DESIGN.md`, `docs/ADDING_A_GAME.md` | read for roadmap work / adding a game |
 
