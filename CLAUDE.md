@@ -34,3 +34,9 @@ makes it live:
    never make a new cross-file named import a single point of failure (see
    the namespace import in `src/games/index.js`). After a merge, check the
    "pages build and deployment" run succeeded before saying it's live.
+
+## Claude tooling (hooks, agents, checks)
+
+- **Hooks** (`.claude/settings.json`, scripts in `.claude/hooks/`): SessionStart inits the claw-core submodule; every Edit/Write of a `.js`/`.mjs` gets `node --check`; Stop runs the checks for what changed since `origin/main` (Sparkwright level checker + baseline audit, arcade audit, colour check) and blocks finishing on a FAIL.
+- **Agents** (`.claude/agents/`): `scout` (haiku, wide reading, read-only), `runner` (sonnet, runs this file's verify commands + audits, reports SHIP / FIX FIRST), `verifier` (opus, independent review of finished work).
+- **claw-tools/** is the canonical copy of `game_audit.py` and `claw_color.py` (the claw-game-baseline and claw-color-system skills bundle copies; bump `__version__` in both when changing). Audit a game: `python3 claw-tools/game_audit.py <dir> [--profile full|minigame|embedded]`. Accepted exceptions live in that game's `GAME_BASELINE.md`.

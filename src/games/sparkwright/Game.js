@@ -147,9 +147,11 @@ export function createGame(root, opts) {
     const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); cleanups.push(() => t.removeEventListener(ev, fn, o)); };
 
     // Pointer: each button tracks its own pointers, so two thumbs work at once.
+    const releases = [];
     const hold = (btn, key) => {
         const ids = new Set();
         const set = () => { held[key] = ids.size > 0; btn.classList.toggle('on', held[key]); };
+        releases.push(() => { ids.clear(); set(); });
         on(btn, 'pointerdown', e => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch (_) {} ids.add(e.pointerId); set(); });
         for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) on(btn, ev, e => { ids.delete(e.pointerId); set(); });
     };
@@ -378,6 +380,15 @@ export function createGame(root, opts) {
         draw(ctx, w, view, W, H, 46, Math.round(Math.min(220, H * 0.26)), dt);
         paintReadout();
     }
+
+    // Backgrounding (app switch, lock screen) drops the touchend/keyup that would release a held control,
+    // so the player kept running on return. rAF already stops and dt is clamped, so only the inputs need clearing.
+    on(document, 'visibilitychange', () => {
+        if (!document.hidden) return;
+        releases.forEach(f => f());                       // touch: forget pointers whose pointerup never arrived
+        Object.keys(held).forEach(k => (held[k] = false)); // keyboard
+        last = 0;
+    });
 
     resize();
     if (opts.intro) {
