@@ -346,6 +346,8 @@ Wheel.init();
 HomeScreenTip.init?.();   // iPhone Safari only
 PartyScreens.initDraft();
 show('home', false);
-// A join link from the TV (?join=ABCD) lands on Play Together, code filled in.
+// A join link (?join=ABCD, the QR on a host's phone or the TV) lands on Play
+// Together and joins straight away when this phone has a name.
 // So does a reloaded tab that was hosting: its REOPEN ROOM button is there.
-if (new URLSearchParams(location.search).get('join') || RoomNS.resumable?.()) show('together');
+const invited = !window.CLAW_NO_P2P && Together.followInvite();
+if (!invited && RoomNS.resumable?.()) show('together');

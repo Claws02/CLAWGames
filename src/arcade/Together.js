@@ -24,6 +24,9 @@ import * as Confirm from './Confirm.js';
 import * as Stats from './Stats.js';
 import * as Trophies from './Trophies.js';
 import * as Pad from './Pad.js';
+import * as JoinQr from './JoinQr.js';
+import * as Share from './Share.js';
+import * as HomeScreenTip from './HomeScreenTip.js';
 
 const $ = id => document.getElementById(id);
 const MEDALS = ['🥇', '🥈', '🥉', '4️⃣'];
@@ -71,9 +74,8 @@ export function init(show, goHome) {
     _show = show; _home = goHome;
     Room.setScorer(pointsFor);
     prefill();
-    // A join link (?join=ABCD, shown on the TV) fills the code in.
-    const j = new URLSearchParams(location.search).get('join');
-    if (j && Room.codeOk(j.toUpperCase())) $('net-code').value = j.toUpperCase();
+    // A join link (?join=ABCD) is followed by followInvite(), called by main.js
+    // once the home screen is up.
     $('btn-net-add').addEventListener('click', () => _addName());
 
     // Whether the hosting phone plays too, or just runs the room (kept between visits).
@@ -91,17 +93,10 @@ export function init(show, goHome) {
         try { await Room.host(_names(), { watch: !Store.load('hostPlays', true), chars: _chars(_names()) }); _show('room'); _paintRoom(); _hint(''); }
         catch (e) { _hint("Couldn't open a room. Check your connection and try again."); }
     });
-    $('btn-net-join').addEventListener('click', async () => {
-        const code = $('net-code').value.trim().toUpperCase();
-        if (!Room.codeOk(code)) return _hint('Room codes are 4 letters.');
-        _hint('Joining…');
-        try {
-            await Room.join(code, _names(), { chars: _chars(_names()) });
-            _show('room'); _paintRoom();
-            // Nobody answering is the common failure: wrong code, or the host's
-            // network can't be reached peer-to-peer.
-            setTimeout(() => { if (Room.role() === 'client' && Room.status() === 'seeking') $('room-hint').textContent = 'Still looking for that room. Check the code, or refresh this page and join again.'; }, 12000);
-        } catch (e) { _hint("Couldn't join. Check the code and your connection."); }
+    $('btn-net-join').addEventListener('click', _join);
+    $('btn-room-share').addEventListener('click', () => {
+        const code = Room.code();
+        if (code) Share.share(`🦀 Join my CLAW Games room ${code}: ${JoinQr.joinUrl(code)}`);
     });
 
     Room.on('roster', () => { if (!_tvHere()) _paintRoom(); });
@@ -127,7 +122,8 @@ export function init(show, goHome) {
     Room.on('result', r => { if (!_tvHere()) { Pad.close?.(); _force(null); _showResult(r); } });
     // The TV runs this one itself: this phone is a touchpad for its players (DESIGN §13).
     Room.on('live', L => { if (_tvHere()) return; _abortGame(); Pad.open?.(L, Room.seats().map(s => s.name), Room.seats().map((_, i) => color(i))); });
-    Room.on('closed', msg => { Pad.close?.(); _banner(null); Toast.show(msg); _abortGame(); _home(); });
+    // The room is over (the host closed it): a reload mustn't go looking for it.
+    Room.on('closed', msg => { _forgetInvite(); HomeScreenTip.hideArrow(); Pad.close?.(); _banner(null); Toast.show(msg); _abortGame(); _home(); });
     Room.on('reconnecting', () => _banner('📡 Lost the host. Reconnecting… keep this screen on'));
     Room.on('reconnected', () => { _banner(null); Toast.show('Back in the room!'); if (!_tvHere()) _paintRoom(); });
     Room.on('waiting', () => _paintRoom());
@@ -233,7 +229,62 @@ function _force(kind, missing = []) {
 }
 
 /** Leaving any Play Together screen leaves the room. */
-export async function leave() { _abortGame(); await Room.leave(); }
+export async function leave() {
+    _abortGame();
+    HomeScreenTip.hideArrow();
+    _forgetInvite();   // left on purpose: a reload mustn't rejoin
+    JoinQr.paint($('room-qr'), '');
+    await Room.leave();
+}
+
+async function _join() {
+    $('btn-net-join').classList.remove('invite-go');
+    const code = $('net-code').value.trim().toUpperCase();
+    if (!Room.codeOk(code)) return _hint('Room codes are 4 letters.');
+    _hint('Joining…');
+    try {
+        await Room.join(code, _names(), { chars: _chars(_names()) });
+        _show('room'); _paintRoom();
+        // Nobody answering is the common failure: wrong code, or the host's
+        // network can't be reached peer-to-peer.
+        setTimeout(() => { if (Room.role() === 'client' && Room.status() === 'seeking') $('room-hint').textContent = "Still looking for that room. Is the host's screen on? Check the code, or refresh this page and join again."; }, 12000);
+    } catch (e) { _hint("Couldn't join. Check the code and your connection."); }
+}
+
+// ---- invites: a scanned QR or a tapped link, ?join=ABCD ---------------------------
+// The code comes out of the address bar (a Home Screen icon made from this
+// page mustn't carry an old room) into this tab's sessionStorage, so a reload
+// mid-game still finds its way back. With a name on this phone it joins
+// straight away; otherwise it's the name, then one tap.
+const INVITE_KEY = 'claw.invite';
+const _forgetInvite = () => { try { sessionStorage.removeItem(INVITE_KEY); } catch (e) {} };
+
+/** At boot: follow a join link. True when it took the phone to Play Together. */
+export function followInvite() {
+    const q = new URLSearchParams(location.search);
+    let code = (q.get('join') || '').trim().toUpperCase();
+    const fresh = !!code;
+    if (code) {
+        try { sessionStorage.setItem(INVITE_KEY, code); } catch (e) {}
+        q.delete('join');
+        const rest = q.toString();
+        try { history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash); } catch (e) {}
+    } else {
+        try { code = sessionStorage.getItem(INVITE_KEY) || ''; } catch (e) {}
+    }
+    if (!Room.codeOk(code)) { _forgetInvite(); return false; }
+    _show('together');
+    $('net-code').value = code;
+    // A fresh scan stops for one tap: the name may be someone else's (a
+    // borrowed phone), and pass-the-phone players are added before joining.
+    // A reload of a tab that was already in the room goes straight back.
+    if (!fresh && $('net-name').value.trim()) return _join(), true;
+    $('btn-net-join').classList.add('invite-go');
+    if ($('net-name').value.trim()) _hint(`Room ${code}: check your name and tap JOIN.`);
+    else { $('net-name').focus(); _hint(`Room ${code}: type your name, then tap JOIN.`); }
+    return true;
+}
+
 
 // ---- room --------------------------------------------------------------------------
 function _rows(host, names, extra, away = []) {
@@ -278,6 +329,14 @@ async function _askRemove(i) {
 function _paintRoom() {
     if (!$('scr-room') || $('scr-room').hidden) return;
     $('room-code').textContent = Room.code() || '····';
+    // The join QR: on the host's phone, and on any seated guest's, so whoever
+    // is nearest can show it. (A TV room shows its own, big, on the TV.)
+    const inviting = !!Room.code() && !Room.isTv() && (Room.isHost() || Room.status() === 'seated');
+    JoinQr.paint($('room-qr'), inviting ? Room.code() : '');
+    $('room-qr-k').hidden = !inviting;
+    $('room-code-k').textContent = inviting ? 'OR TYPE THE CODE' : 'ROOM CODE';
+    $('btn-room-share').hidden = !inviting;
+    HomeScreenTip.showArrow();   // iPhone: point at Share while there's time to spare
     const seats = Room.seats();
     _rows($('room-seats'), seats.map(s => s.name), null, seats.map(s => s.away));
     const host = Room.isHost();
@@ -332,17 +391,18 @@ function _paintRoom() {
         ? (seats.length < 2 ? 'Waiting for more players to join on the TV…'
             : Room.isCaptain() ? "You're the captain: spin the wheel from here, or on the TV." : 'Watch the TV: the wheel picks the game.')
         : seats.length < 2
-        ? (host ? `Share the code. Friends tap Play Together, then JOIN with ${Room.code()}. Keep this phone on: the room lives here.` : 'Connecting to the host…')
+        ? (host ? `Friends: scan the QR with your camera (or tap Play Together and JOIN with ${Room.code()}). Keep this phone on: the room lives here.` : 'Connecting to the host…')
         : (host ? `${seats.length} players in. Pick a game! Keep this phone on: the room lives here.${Room.sharedPhone() ? ' A phone is shared: games marked ⚠ show the answers to whoever plays second, so SURPRISE ME skips them.' : ''} Tap a player to remove them.` : 'Waiting for the host to pick a game…');
     _paintReacts();
 }
 let _lastRefusal = null;
-Room.on('refused', reason => { _lastRefusal = reason; });
+Room.on('refused', reason => { _lastRefusal = reason; if (reason === 'removed') _forgetInvite(); });
 const _refusal = () => _lastRefusal;
 
 // ---- round -------------------------------------------------------------------------
 function _showCard() {
     const r = _pending;
+    HomeScreenTip.hideArrow();
     _show('netcard', false);
     $('nc-round').textContent = `ROUND ${r.n}`;
     $('nc-icon').textContent = MG_INFO[r.type].icon;
