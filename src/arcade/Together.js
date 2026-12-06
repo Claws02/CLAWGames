@@ -122,7 +122,8 @@ export function init(show, goHome) {
     Room.on('result', r => { if (!_tvHere()) { Pad.close?.(); _force(null); _showResult(r); } });
     // The TV runs this one itself: this phone is a touchpad for its players (DESIGN §13).
     Room.on('live', L => { if (_tvHere()) return; _abortGame(); Pad.open?.(L, Room.seats().map(s => s.name), Room.seats().map((_, i) => color(i))); });
-    Room.on('closed', msg => { Pad.close?.(); _banner(null); Toast.show(msg); _abortGame(); _home(); });
+    // The room is over (the host closed it): a reload mustn't go looking for it.
+    Room.on('closed', msg => { _forgetInvite(); HomeScreenTip.hideArrow(); Pad.close?.(); _banner(null); Toast.show(msg); _abortGame(); _home(); });
     Room.on('reconnecting', () => _banner('📡 Lost the host. Reconnecting… keep this screen on'));
     Room.on('reconnected', () => { _banner(null); Toast.show('Back in the room!'); if (!_tvHere()) _paintRoom(); });
     Room.on('waiting', () => _paintRoom());
@@ -395,7 +396,7 @@ function _paintRoom() {
     _paintReacts();
 }
 let _lastRefusal = null;
-Room.on('refused', reason => { _lastRefusal = reason; });
+Room.on('refused', reason => { _lastRefusal = reason; if (reason === 'removed') _forgetInvite(); });
 const _refusal = () => _lastRefusal;
 
 // ---- round -------------------------------------------------------------------------

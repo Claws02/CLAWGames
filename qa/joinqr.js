@@ -77,6 +77,16 @@ const UA = {
     await bob.waitForFunction(() => !document.getElementById('scr-home').hidden, null, { timeout: 10000 });
     await bob.reload(); await bob.waitForFunction(() => !!window.__claw);
     check(await screen(bob) === 'home', 'after leaving on purpose, a reload stays home');
+
+    // The host closes the room: a guest's reload doesn't go looking for it.
+    await bob.goto(BASE.split('?')[0] + link.slice(link.indexOf('?'))); await bob.waitForFunction(() => !!window.__claw);
+    await bob.click('#btn-net-join');
+    await bob.waitForFunction(() => document.querySelectorAll('#room-seats .st-row').length === 2, null, { timeout: 15000 });
+    await ann.click('#scr-room [data-back]');
+    await ann.click('.confirm-yes').catch(() => {});
+    await bob.waitForFunction(() => !document.getElementById('scr-home').hidden, null, { timeout: 15000 });
+    await bob.reload(); await bob.waitForFunction(() => !!window.__claw);
+    check(await screen(bob) === 'home', 'after the host closes the room, a reload stays home');
     await ctx.close();
 
     // ---- Android: one-tap install ----
