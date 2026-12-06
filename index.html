@@ -12,6 +12,12 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="CLAW Games">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+    <script>
+        // Android's install prompt can fire before the app's modules load: hold it
+        // for the INSTALL button (src/arcade/HomeScreenTip.js).
+        window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__installPrompt = e; window.dispatchEvent(new Event('claw-installable')); });
+    </script>
     <title>CLAW Games</title>
     <script src="vendor/three.min.js"></script>
     <script src="vendor/cannon.min.js"></script>
@@ -294,7 +300,12 @@
 
         <section class="screen" id="scr-room" data-screen="room" hidden>
             <header class="bar"><button class="back" data-back>‹</button><h2 class="bfont">Room</h2></header>
-            <div class="room-code"><span class="rc-k">ROOM CODE</span><span class="rc-v bfont" id="room-code">····</span></div>
+            <div class="room-code">
+                <div class="rc-qr" id="room-qr" hidden aria-label="QR code: scan to join this room"></div>
+                <span class="rc-k" id="room-qr-k" hidden>SCAN WITH YOUR CAMERA TO JOIN</span>
+                <span class="rc-k" id="room-code-k">ROOM CODE</span><span class="rc-v bfont" id="room-code">····</span>
+                <button class="ghost-btn bfont rc-share" id="btn-room-share" hidden>SHARE INVITE LINK</button>
+            </div>
             <div class="standings" id="room-seats"></div>
             <div class="panel" id="room-captain" hidden>
                 <div class="panel-h bfont">📺 You're the captain</div>
