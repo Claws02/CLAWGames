@@ -601,3 +601,44 @@ button:focus-visible { outline: 4px solid var(--blue); outline-offset: 2px; }
 .golf-trick b { font-size: 15px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; }
 .golf-trick .gt-stars { font-size: 14px; letter-spacing: 1px; color: #f59e0b; }
 .golf-trick.done { background: #fff7d6; }
+
+/* ---------- play together: invites, QR, install ---------- */
+.net-normal { display: flex; flex-direction: column; gap: 14px; width: 100%; }
+#net-invite { width: 100%; }
+#net-invite .go-btn { width: 100%; }
+.rc-qr { background: #fff; border: var(--line); border-radius: 14px; padding: 8px; width: min(62vw, 240px); aspect-ratio: 1; margin-bottom: 6px; }
+.rc-qr svg { display: block; width: 100%; height: 100%; }
+.rc-qr:empty, .rc-qr[hidden] { display: none; }
+.rc-share { font-size: 18px; margin-top: 8px; }
+.room-code.compact .rc-qr, .room-code.compact .rc-share, .room-code.compact #room-qr-k { display: none; }
+.st-row.away { opacity: .45; }
+.install-card {
+    border: var(--line); border-radius: var(--radius); background: #fff; box-shadow: var(--pop);
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; width: 100%; font-weight: 800;
+}
+.install-card[hidden] { display: none; }
+.install-card .ic-h { display: flex; align-items: center; gap: 10px; font-size: 18px; }
+.install-card .ic-h img { width: 40px; height: 40px; border-radius: 10px; border: 2px solid var(--ink); }
+.install-card ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.install-card .ic-share { display: inline-block; vertical-align: -4px; width: 20px; height: 20px; }
+.install-card .ic-note { font-size: 13px; opacity: .75; }
+.install-card .ic-btns { display: flex; gap: 10px; }
+.install-card .ic-btns .go-btn { font-size: 20px; padding: 8px 14px; flex: 1; }
+.install-card .ic-btns .veto-btn { font-size: 16px; padding: 8px 12px; }
+
+/* iPhone/iPad: bouncing arrow at Safari's Share button (Install.showArrow) */
+.a2hs { position: fixed; left: 0; right: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; pointer-events: none; padding: 0 12px; }
+.a2hs-bottom { bottom: calc(env(safe-area-inset-bottom, 0px) + 2px); }
+.a2hs-top { top: calc(env(safe-area-inset-top, 0px) + 2px); flex-direction: column-reverse; align-items: flex-end; }
+.a2hs-bubble {
+    pointer-events: auto; position: relative; max-width: 340px; background: var(--ink); color: #fff; border-radius: 16px;
+    padding: 12px 38px 12px 14px; font-weight: 800; font-size: 15px; line-height: 1.35; box-shadow: 0 6px 0 rgba(0,0,0,.25);
+}
+.a2hs-bubble .ic-share { display: inline-block; vertical-align: -4px; width: 20px; height: 20px; background: #fff; border-radius: 5px; padding: 1px; }
+.a2hs-x { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; font-size: 14px; font-weight: 900; }
+.a2hs-arrow { line-height: 0; margin-top: 4px; animation: a2hs-bounce-down 0.9s ease-in-out infinite; }
+.a2hs-top .a2hs-arrow { margin: 0 18px 4px 0; animation-name: a2hs-bounce-up; }
+.a2hs-top .a2hs-arrow svg { transform: rotate(180deg); }
+@keyframes a2hs-bounce-down { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(12px); } }
+@keyframes a2hs-bounce-up { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+@media (prefers-reduced-motion: reduce) { .a2hs-arrow { animation: none; } }

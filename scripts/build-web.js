@@ -8,7 +8,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'www');
-const SHIP = ['index.html', 'css', 'src', 'vendor', 'assets'];
+const SHIP = ['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'src', 'vendor', 'assets'];
 const SKIP = [/\/archived(\/|$)/, /\/\./, /\.md$/, /_template(3d)?\.js$/];
 
 // `git pull` doesn't move submodules: bring src/claw-core to the commit this

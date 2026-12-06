@@ -70,6 +70,7 @@ async function back() {
         Together.leave();
         return goHome();
     }
+    if (_current === 'together') Together.clearInvite();
     // Leaving a party mid-way asks first; it can't be resumed.
     if (Party.party.active && ['standings', 'draft', 'wheel', 'grid'].includes(_current)
         && !(await Confirm.ask('Quit this party? The scores will be lost.', 'QUIT'))) return;
@@ -298,3 +299,4 @@ if (window.CLAW_NO_P2P) {
 Wheel.init();
 PartyScreens.initDraft();
 show('home', false);
+if (!window.CLAW_NO_P2P) Together.openInvite();
