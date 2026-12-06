@@ -34,11 +34,13 @@ Up to 4 phones. Anyone who arrives mid-round gets a seat when that round ends.
 ### Make it an app (Home Screen icon)
 
 No phone lets a website (or a QR scan) install itself, so it takes a couple of taps. The game shows
-these steps on the Play Together screen:
+these steps on the Play Together screen. On iPhone/iPad, a bouncing arrow also points at Safari's Share
+button (or at the ⋯ bar on iOS 26) when you enter a room:
 
 | Phone | Steps |
 |---|---|
-| **iPhone / iPad** (Safari) | Tap **Share** (square with an up arrow), scroll down, tap **Add to Home Screen**, tap **Add** |
+| **iPhone** (Safari, iOS 26+) | Tap **⋯** in Safari's bar, tap **Share**, then **Add to Home Screen**, then **Add** |
+| **iPhone / iPad** (Safari, older iOS / iPad) | Tap **Share** (square with an up arrow), scroll down, tap **Add to Home Screen**, tap **Add** |
 | **iPhone** (Chrome) | Tap **Share** next to the address bar, then **Add to Home Screen** |
 | **Android** (Chrome) | Tap the green **📲 INSTALL** button in the game, or **⋮ → Install app** |
 

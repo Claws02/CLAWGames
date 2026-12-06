@@ -40,8 +40,10 @@ function _paintOne(el, inRoom) {
         body = '<div class="ic-btns"><button class="go-btn bfont" data-ic="install">📲 INSTALL</button><button class="veto-btn bfont" data-ic="later">NOT NOW</button></div>';
     } else if (isIOS()) {
         const safari = !/CriOS|FxiOS|EdgiOS/.test(ua());
+        const compact = safari && +((ua().match(/Version\/(\d+)/) || [])[1] || 0) >= 26 && !/iPad/.test(ua());
         body = `<ol>
-            <li>Tap ${SHARE_ICON} <b>Share</b> ${safari ? '(bottom of the screen; top on iPad)' : '(next to the address bar)'}</li>
+            ${compact ? "<li>Tap <b>⋯</b> in Safari's bar</li>" : ''}
+            <li>Tap ${SHARE_ICON} <b>Share</b> ${compact ? '' : safari ? '(bottom of the screen; top on iPad)' : '(next to the address bar)'}</li>
             <li>Scroll down, tap <b>Add to Home Screen</b></li>
             <li>Tap <b>Add</b></li></ol>
             <div class="ic-btns"><button class="veto-btn bfont" data-ic="later">GOT IT</button></div>`;
@@ -51,7 +53,7 @@ function _paintOne(el, inRoom) {
     }
     el.innerHTML = head + body + note;
     el.hidden = false;
-    el.querySelector('[data-ic="later"]')?.addEventListener('click', () => { Store.save(DISMISS_KEY, Date.now()); paint(inRoom); });
+    el.querySelector('[data-ic="later"]')?.addEventListener('click', () => { Store.save(DISMISS_KEY, Date.now()); hideArrow(); paint(inRoom); });
     el.querySelector('[data-ic="install"]')?.addEventListener('click', async () => {
         const p = window.__installPrompt;
         if (!p) return;
@@ -60,6 +62,49 @@ function _paintOne(el, inRoom) {
         paint(inRoom);
     });
 }
+
+// ---- the bouncing arrow (iPhone / iPad) --------------------------------------------
+// A page can't press Share for anyone, but it can point at it. The page's
+// viewport ends where Safari's toolbar begins, so an arrow fixed to the
+// bottom edge sits right on top of the bar (and a top-edge one right under
+// the address bar). Where Share lives:
+//   Safari, iOS 18 and older (iPhone)   bottom bar, centre
+//   Safari, iOS 26+ (iPhone)            default "Compact" bar hides it behind ⋯
+//                                       (which side varies), so: point at the
+//                                       bar, name the ⋯
+//   Safari on iPad, Chrome on iPhone     top right, by the address bar
+// Firefox/Edge on iOS: menus differ; the card's steps are left to do it.
+function _target() {
+    if (!isIOS() || isInstalled() || dismissed()) return null;
+    const u = ua();
+    const iPad = /iPad/.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (/CriOS/.test(u)) return { at: 'top', text: `Tap ${SHARE_ICON} <b>Share</b> up here, then <b>Add to Home Screen</b>` };
+    if (/FxiOS|EdgiOS|OPiOS/.test(u)) return null;
+    if (iPad) return { at: 'top', text: `Tap ${SHARE_ICON} <b>Share</b> up here, then <b>Add to Home Screen</b>` };
+    // iOS 26 freezes the OS version in the UA; Safari's own Version/ is honest.
+    const v = +((u.match(/Version\/(\d+)/) || [])[1] || 0);
+    if (v >= 26) return { at: 'bottom', text: `Tap <b>⋯</b> in Safari's bar below, then ${SHARE_ICON} <b>Share</b>, then <b>Add to Home Screen</b>` };
+    return { at: 'bottom', text: `Tap ${SHARE_ICON} <b>Share</b> below, then <b>Add to Home Screen</b>` };
+}
+
+const ARROW = '<svg viewBox="0 0 40 48" width="40" height="48"><path d="M20 46 4 26h10V2h12v24h10z" fill="#2b1240" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
+let _arrowShown = false;
+/** Point at Share, once per visit. Tapping it (or ✕) puts it away. */
+export function showArrow() {
+    const t = _target();
+    if (!t || _arrowShown || document.getElementById('a2hs-arrow')) return;
+    _arrowShown = true;
+    const el = document.createElement('div');
+    el.id = 'a2hs-arrow';
+    el.className = `a2hs a2hs-${t.at}`;
+    el.setAttribute('role', 'status');
+    el.innerHTML = `<div class="a2hs-bubble"><span class="a2hs-txt">📲 Save CLAW Games to your Home Screen<br>${t.text}</span>` +
+        `<button class="a2hs-x" aria-label="Close">✕</button></div><div class="a2hs-arrow" aria-hidden="true">${ARROW}</div>`;
+    el.querySelector('.a2hs-x').addEventListener('click', e => { e.stopPropagation(); Store.save(DISMISS_KEY, Date.now()); hideArrow(); paint(_inRoom); });
+    el.addEventListener('click', hideArrow);
+    document.body.appendChild(el);
+}
+export function hideArrow() { document.getElementById('a2hs-arrow')?.remove(); }
 
 let _inRoom = false;
 export function setInRoom(v) { _inRoom = v; }

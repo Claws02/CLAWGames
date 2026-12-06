@@ -127,6 +127,7 @@ function _enterRoom() {
     _lock(true);
     Install.setInRoom(true);
     _paintRoom();
+    Install.showArrow();   // iPhone: point at Share while they wait for a game
 }
 
 // ---- invites ----------------------------------------------------------------------
@@ -197,6 +198,7 @@ async function _lock(on) {
 
 /** Leaving any Play Together screen leaves the room. */
 export async function leave() {
+    Install.hideArrow();
     _abortGame(); _lock(false); Install.setInRoom(false);
     _qrFor = null; $('room-qr').innerHTML = '';
     await Room.leave();
@@ -257,6 +259,7 @@ function _paintRoom() {
 // ---- round -------------------------------------------------------------------------
 function _showCard() {
     const r = _pending;
+    Install.hideArrow();
     _show('netcard', false);
     $('nc-round').textContent = `ROUND ${r.n}`;
     $('nc-icon').textContent = MG_INFO[r.type].icon;
