@@ -1304,3 +1304,7 @@ body.tv .tv-screen .st-place:empty { display: none; }
 @keyframes a2p-down { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(12px); } }
 @keyframes a2p-up { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
 @media (prefers-reduced-motion: reduce) { .a2p-arrow { animation: none; } }
+/* An invite landed: the JOIN button is the one thing to tap. */
+#btn-net-join.invite-go { background: #2fd67b; animation: invite-pulse 1.2s ease-in-out infinite; }
+@keyframes invite-pulse { 0%, 100% { box-shadow: 0 4px 0 var(--ink), 0 0 0 0 rgba(47,214,123,.7); } 50% { box-shadow: 0 4px 0 var(--ink), 0 0 0 10px rgba(47,214,123,0); } }
+@media (prefers-reduced-motion: reduce) { #btn-net-join.invite-go { animation: none; } }

@@ -237,6 +237,7 @@ export async function leave() {
 }
 
 async function _join() {
+    $('btn-net-join').classList.remove('invite-go');
     const code = $('net-code').value.trim().toUpperCase();
     if (!Room.codeOk(code)) return _hint('Room codes are 4 letters.');
     _hint('Joining…');
@@ -261,6 +262,7 @@ const _forgetInvite = () => { try { sessionStorage.removeItem(INVITE_KEY); } cat
 export function followInvite() {
     const q = new URLSearchParams(location.search);
     let code = (q.get('join') || '').trim().toUpperCase();
+    const fresh = !!code;
     if (code) {
         try { sessionStorage.setItem(INVITE_KEY, code); } catch (e) {}
         q.delete('join');
@@ -272,8 +274,13 @@ export function followInvite() {
     if (!Room.codeOk(code)) { _forgetInvite(); return false; }
     _show('together');
     $('net-code').value = code;
-    if ($('net-name').value.trim()) _join();
-    else { $('net-name').focus(); _hint(`Type your name, then tap JOIN for room ${code}.`); }
+    // A fresh scan stops for one tap: the name may be someone else's (a
+    // borrowed phone), and pass-the-phone players are added before joining.
+    // A reload of a tab that was already in the room goes straight back.
+    if (!fresh && $('net-name').value.trim()) return _join(), true;
+    $('btn-net-join').classList.add('invite-go');
+    if ($('net-name').value.trim()) _hint(`Room ${code}: check your name and tap JOIN.`);
+    else { $('net-name').focus(); _hint(`Room ${code}: type your name, then tap JOIN.`); }
     return true;
 }
 

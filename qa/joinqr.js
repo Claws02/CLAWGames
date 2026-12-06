@@ -3,9 +3,10 @@
 // Loopback transport (?net=local), Chromium standing in for the phones.
 //   - a phone host's Room screen shows a QR whose link is ?join=CODE, and a
 //     share button; a seated guest shows it too
-//   - opening that link on a phone with a saved name joins with no taps, and
-//     the invite leaves the address bar (other params stay)
-//   - a reload of that tab mid-room finds the room again; leaving forgets it
+//   - opening that link lands on Play Together with the code (and a saved
+//     name) filled in: one tap on JOIN; the invite leaves the address bar
+//     (other params stay)
+//   - a reload of that tab mid-room rejoins by itself; leaving forgets it
 //   - Android: a held install prompt becomes a one-tap INSTALL button
 //   - iPhone/iPad: the bouncing Share arrow, aimed per browser, goes away when a
 //     round starts, and ✕ dismisses it with the tip
@@ -58,8 +59,12 @@ const UA = {
     await ann.evaluate(() => localStorage.setItem('claw.netName', JSON.stringify('Bob')));
     // Off https the QR points at the public Pages address; open its query here.
     const bob = await open(ctx, BASE.split('?')[0] + link.slice(link.indexOf('?')), 'Bob');
+    check(await screen(bob) === 'together' && await bob.inputValue('#net-code') === code && await bob.inputValue('#net-name') === 'Bob'
+        && await bob.evaluate(() => document.getElementById('btn-net-join').classList.contains('invite-go')),
+        'the link lands on Play Together: code and name filled, JOIN pulsing');
+    await bob.click('#btn-net-join');
     await bob.waitForFunction(() => document.querySelectorAll('#room-seats .st-row').length === 2, null, { timeout: 15000 });
-    check(await screen(bob) === 'room', 'a phone with a saved name is in the room straight from the link');
+    check(await screen(bob) === 'room', 'one tap and the guest is in');
     check(!(await bob.evaluate(() => location.search.includes('join='))) && await bob.evaluate(() => location.search.includes('net=local')),
         'the invite leaves the address bar, other params stay');
     await bob.waitForSelector('#room-qr svg', { timeout: 10000 });
@@ -124,6 +129,7 @@ const UA = {
     const h = await host(ctx, 'Ann', 'h');
     await h.evaluate(() => localStorage.setItem('claw.netName', JSON.stringify('Bob')));
     const g = await open(ctx, `${BASE}&join=${await h.textContent('#room-code')}`, 'g');
+    await g.click('#btn-net-join');
     await h.waitForFunction(() => document.querySelectorAll('#room-seats .st-row').length === 2, null, { timeout: 15000 });
     check(!!(await h.$('#a2hs-pointer')), 'arrow up while the room waits');
     await h.click('#room-games .card:not(.blocked)');
