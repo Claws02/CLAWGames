@@ -20,6 +20,8 @@ node src/games/sparkwright/tools/check.mjs --write-tapes   # after a clean run: 
 node src/games/sparkwright/tests/devices.test.mjs     # device maths vs hand-worked numbers
 npm run serve  →  /src/games/sparkwright/preview.html?all   # campaign preview (?all unlocks every level)
 node qa/sparkwright.js                                # campaign playthrough + arcade sprint end to end, needs :8140
+node qa/sparkwright-background.js                     # held controls release after an app switch, needs :8140
+python3 claw-tools/game_audit.py src/games/sparkwright --profile embedded   # baseline audit (record: GAME_BASELINE.md)
 QA_ONLY=sparksprint node qa/smoke.js                  # ~100 s: smoke can't press START, human seat DNFs
 node src/games/sparkwright/tools/build-preview.mjs out.html   # one-file preview (esbuild via npx)
 node src/games/sparkwright/tools/new-level.mjs m07 "Name" elec  # scaffold a level + register it
