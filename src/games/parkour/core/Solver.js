@@ -126,6 +126,18 @@ export function navField(L, target) {
         for (const k of [...cells]) { const x = k % W, y = (k - x) / W; for (const nx of [x - 2, x - 1, x + 1, x + 2]) if (open(nx, y)) cells.add(y * W + nx); }
         launchers.push({ at, cells });
     }
+    for (const R of L.dev.vine) {
+        // A vine: caught anywhere along it; a fling carries you well past the swing.
+        const cells = new Set(), at = [], reach = R.len + 1.5;
+        for (let y = Math.floor(R.y - 2); y <= Math.ceil(R.y + R.len) + 2; y++) for (let x = Math.floor(R.x - reach); x <= Math.ceil(R.x + reach); x++) {
+            if (!open(x, y)) continue;
+            const dd = Math.hypot(x + 0.5 - R.x, y + 0.5 - R.y);
+            if (dd <= reach) cells.add(y * W + x);
+            if (Math.abs(x + 0.5 - R.x) < 1 && y + 0.5 > R.y + 1) at.push(y * W + x);
+        }
+        for (const k of [...cells]) { const x = k % W, y = (k - x) / W; for (let d = 1; d <= 8; d++) for (const nx of [x - d, x + d]) for (const ny of [y - 1, y, y + 1]) if (open(nx, ny)) cells.add(ny * W + nx); }
+        launchers.push({ at, cells });
+    }
     for (const b of L.dev.bumper) {
         // Popped up: off its left side, its top, or its right side.
         const cells = new Set(), at = [], pw = b.power || 1;

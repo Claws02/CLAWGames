@@ -7,18 +7,26 @@
 //   pr.record(course, result) → { firstClear, newBest, newStars, unlocked: course|null, allDone }
 //   pr.summary() → { done, total, stars, max }
 //   pr.lastDoor / pr.setLastDoor(id)
+//   pr.lastMain → the last main course played (the travel button's "back to my level")
+//   pr.bonusSummary() → like summary(), over the bonus courses
+//
+// Bonus courses (createProgress(store, { courses, bonus })) sit outside the main run: a bonus course
+// opens once the course in its `after` is done, and they never count toward the main totals.
 //
 // Stars per course: ★ finished · ★ best time under par · ★ every coin collected
 // (coins count once you finish the run you grabbed them in; they add up across runs).
-// Save schema v1: { v: 1, done: { [id]: { best, coins, runs } }, lastDoor }
+// Save schema v1: { v: 1, done: { [id]: { best, coins, runs } }, lastDoor, lastMain? }   (lastMain is optional: older saves load as they are)
 // ============================================================
 
-export function createProgress(store, { courses, unlockAll = false }) {
+export function createProgress(store, { courses, bonus = [], unlockAll = false }) {
     let s = null;
     try { s = store.load(); } catch (e) { s = null; }
     if (!s || s.v !== 1 || typeof s.done !== 'object') s = { v: 1, done: {}, lastDoor: null };
     const save = () => { try { store.save(s); } catch (e) {} };
     const idx = id => courses.findIndex(c => c.id === id);
+    const all = [...courses, ...bonus];
+    const find = id => all.find(c => c.id === id) || null;
+    const isBonus = id => bonus.some(c => c.id === id);
     const allCoins = c => (1 << (c.devices || []).filter(d => d.type === 'coin').length) - 1;
 
     const api = {
@@ -26,11 +34,13 @@ export function createProgress(store, { courses, unlockAll = false }) {
         best: id => s.done[id]?.best ?? null,
         coins: id => s.done[id]?.coins || 0,
         stars(id) {
-            const c = courses[idx(id)], d = s.done[id];
+            const c = find(id), d = s.done[id];
             if (!c || !d) return 0;
             return 1 + (d.best <= c.par.seconds ? 1 : 0) + ((d.coins & allCoins(c)) === allCoins(c) ? 1 : 0);
         },
         isUnlocked(id) {
+            const c = find(id);
+            if (c && c.after) return unlockAll || api.isDone(c.after);
             const i = idx(id);
             if (i < 0) return false;
             return unlockAll || i === 0 || api.isDone(courses[i - 1].id);
@@ -42,12 +52,18 @@ export function createProgress(store, { courses, unlockAll = false }) {
             const newBest = !prev || result.seconds < prev.best;
             s.done[course.id] = { best: newBest ? result.seconds : prev.best, coins: (prev?.coins || 0) | (result.coins || 0), runs: (prev?.runs || 0) + 1 };
             s.lastDoor = course.id;
+            if (!isBonus(course.id)) s.lastMain = course.id;
             save();
-            const next = courses[idx(course.id) + 1] || null;
+            const list = isBonus(course.id) ? bonus : courses, at = list.findIndex(c => c.id === course.id);
+            const next = list[at + 1] && !list[at + 1].after ? list[at + 1] : null;
+            // Courses that open after this one by name (a bonus course's `after`).
+            const opened = firstClear && !unlockAll ? all.filter(c => c.after === course.id) : [];
             return {
                 firstClear, newBest, newStars: api.stars(course.id) - before,
-                unlocked: firstClear && next && !unlockAll ? next : null,
-                allDone: courses.every(c => s.done[c.id]),
+                unlocked: firstClear && !unlockAll ? (next || opened.find(c => list.includes(c)) || null) : null,
+                opened: opened.filter(c => !list.includes(c)),           // e.g. clearing c3 opens the bonus room
+                allDone: isBonus(course.id) ? false : courses.every(c => s.done[c.id]),
+                bonusDone: isBonus(course.id) && bonus.every(c => s.done[c.id]),
             };
         },
         summary() {
@@ -55,8 +71,13 @@ export function createProgress(store, { courses, unlockAll = false }) {
             const stars = courses.reduce((a, c) => a + api.stars(c.id), 0);
             return { done, total: courses.length, stars, max: courses.length * 3 };
         },
+        bonusSummary() {
+            const done = bonus.filter(c => s.done[c.id]).length;
+            return { done, total: bonus.length, stars: bonus.reduce((a, c) => a + api.stars(c.id), 0), max: bonus.length * 3 };
+        },
         get lastDoor() { return s.lastDoor; },
-        setLastDoor(id) { s.lastDoor = id; save(); },
+        get lastMain() { return s.lastMain || (s.lastDoor && !isBonus(s.lastDoor) ? s.lastDoor : null); },
+        setLastDoor(id) { s.lastDoor = id; if (id && !isBonus(id) && idx(id) >= 0) s.lastMain = id; save(); },
     };
     return api;
 }

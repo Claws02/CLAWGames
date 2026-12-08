@@ -52,7 +52,7 @@ function puff(view, x, y, n, color, speed = 3, life = 0.6, size = 0.12, g = 0) {
     }
 }
 
-const WORDS = { bonk: ['BONK!', '#ff8c42'], whee: ['WHEE!', '#ff5a9e'], tube_out: ['ZOOM!', '#3b9dff'], hand: ['THWIP!', '#ff4d8d'], warp: ['POOF!', '#a970ff'], click: ['CLICK!', '#2fd67b'], plane: ['WHOOSH!', '#3b9dff'], walljump: ['HUP!', '#ff9f43'], bump: ['BONK!', '#ff4d6d'], pop: ['POP!', '#d98cff'], bounce: ['BOING!', '#ff5a9e'], spring: ['BOING!', '#ff5a5f'], cannon_fire: ['WHEEE!', '#3b9dff'], splash: ['SPLOSH!', '#3b9dff'], flip: ['WHOA!', '#a970ff'], win: ['YAY!', '#2fd67b'], death: ['OOF!', '#8f95a3'] };
+const WORDS = { bonk: ['BONK!', '#ff8c42'], fling: ['WHEEE!', '#2fd67b'], whee: ['WHEE!', '#ff5a9e'], tube_out: ['ZOOM!', '#3b9dff'], hand: ['THWIP!', '#ff4d8d'], warp: ['POOF!', '#a970ff'], click: ['CLICK!', '#2fd67b'], plane: ['WHOOSH!', '#3b9dff'], walljump: ['HUP!', '#ff9f43'], bump: ['BONK!', '#ff4d6d'], pop: ['POP!', '#d98cff'], bounce: ['BOING!', '#ff5a9e'], spring: ['BOING!', '#ff5a5f'], cannon_fire: ['WHEEE!', '#3b9dff'], splash: ['SPLOSH!', '#3b9dff'], flip: ['WHOA!', '#a970ff'], win: ['YAY!', '#2fd67b'], death: ['OOF!', '#8f95a3'] };
 
 /** React to this frame's events: dust, sparkles, splashes, squashes, somersaults, comic words. */
 export function fx(view, events, w) {
@@ -635,6 +635,31 @@ function drawDevices(ctx, w, view, T, th) {
         ctx.fillStyle = '#ffc928'; circle(ctx, R.x * T, R.y * T, T * 0.14);
         if (!on) { ctx.strokeStyle = '#ffc928'; ctx.lineWidth = Math.max(2, T * 0.08); ctx.beginPath(); ctx.arc(hx * T, hy * T, T * 0.2, 0, Math.PI * 2); ctx.stroke(); }
     }
+    for (const R of L.dev.vine) {
+        // A braided climbing rope from a peg: it hangs (and sways a little) until you swing on it.
+        const p = s.p, on = p.rope === R.id;
+        let ex = R.x + Math.sin(view.t * 0.9 + R.x * 0.7) * 0.25, ey = R.y + R.len;
+        if (on) {
+            const mx = p.x + P.W / 2, my = p.y + P.H / 2, d = Math.hypot(mx - R.x, my - R.y) || 1, k = (R.len) / d;
+            ex = R.x + (mx - R.x) * k; ey = R.y + (my - R.y) * k;        // the rope runs on past your hands
+        }
+        const X0 = R.x * T, Y0 = R.y * T, X1 = ex * T, Y1 = ey * T;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#3f7d3a'; ctx.lineWidth = Math.max(3, T * 0.2);
+        ctx.beginPath(); ctx.moveTo(X0, Y0); ctx.lineTo(X1, Y1); ctx.stroke();
+        ctx.strokeStyle = '#7ed957'; ctx.lineWidth = Math.max(2, T * 0.12);
+        ctx.beginPath(); ctx.moveTo(X0, Y0); ctx.lineTo(X1, Y1); ctx.stroke();
+        // braid stripes and a knot every tile and a half
+        const n = Math.max(1, Math.floor(R.len / 1.5)), ux = (X1 - X0) / R.len, uy = (Y1 - Y0) / R.len;
+        ctx.fillStyle = '#ffd23f';
+        for (let i = 1; i <= n; i++) { const t = i * 1.5; ctx.beginPath(); ctx.ellipse(X0 + ux * t, Y0 + uy * t, T * 0.15, T * 0.1, Math.atan2(uy, ux), 0, Math.PI * 2); ctx.fill(); }
+        ctx.lineCap = 'butt';
+        // the peg it hangs from
+        ctx.fillStyle = '#8b5a2b'; circle(ctx, X0, Y0, T * 0.3);
+        ctx.fillStyle = '#c98b4f'; circle(ctx, X0, Y0, T * 0.14);
+        // a tassel at the bottom
+        if (!on) { ctx.fillStyle = '#ff8c42'; ctx.beginPath(); ctx.moveTo(X1 - T * 0.18, Y1); ctx.lineTo(X1 + T * 0.18, Y1); ctx.lineTo(X1, Y1 + T * 0.35); ctx.closePath(); ctx.fill(); }
+    }
     L.dev.coin.forEach((c, i) => {
         if (s.coins & (1 << i)) return;
         const X = (c.x + 0.5) * T, Y = (c.y + 0.5 + Math.sin(view.t * 3 + i) * 0.08) * T;
@@ -847,7 +872,7 @@ function drawPortals(ctx, w, view, T) {
         const X = pt.x * T, Y = pt.y * T;
         const locked = st === 'locked' || st === 'soon';
         // An arched toy-box door.
-        ctx.fillStyle = locked ? '#8f95a3' : st === 'star' ? '#ffc928' : st === 'done' ? '#2fd67b' : '#3b9dff';
+        ctx.fillStyle = locked ? '#8f95a3' : st === 'bonus' ? '#ffb300' : st === 'back' ? '#2fd67b' : st === 'star' ? '#ffc928' : st === 'done' ? '#2fd67b' : '#3b9dff';
         ctx.beginPath();
         ctx.moveTo(X - T * 0.2, Y + T); ctx.lineTo(X - T * 0.2, Y - T * 0.6); ctx.arc(X + T * 0.5, Y - T * 0.6, T * 0.7, Math.PI, 0); ctx.lineTo(X + T * 1.2, Y + T); ctx.closePath(); ctx.fill();
         ctx.fillStyle = locked ? '#5c6170' : '#1b2a44';
@@ -861,6 +886,16 @@ function drawPortals(ctx, w, view, T) {
             ctx.font = `800 ${Math.round(T * 0.26)}px system-ui, sans-serif`;
             ctx.fillStyle = '#3a2a14';
             ctx.fillText(info.label, X + T * 0.5, Y - T * 1.55);
+        }
+        if (info?.sub) {
+            ctx.font = `800 ${Math.round(T * 0.26)}px system-ui, sans-serif`;
+            ctx.fillStyle = '#ffd84a';
+            ctx.fillText(info.sub, X + T * 0.5, Y + T * 0.55);
+        }
+        if (st === 'bonus') {
+            // the gold door glints
+            ctx.strokeStyle = '#fff6c2'; ctx.lineWidth = Math.max(2, T * 0.07);
+            ctx.beginPath(); ctx.arc(X + T * 0.5, Y - T * 0.6, T * 0.82 + Math.sin(view.t * 3) * T * 0.04, Math.PI, 0); ctx.stroke();
         }
         if (info?.stars != null) {
             ctx.font = `${Math.round(T * 0.3)}px system-ui, sans-serif`;

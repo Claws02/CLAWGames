@@ -10,6 +10,12 @@ your rigged character (claw-core `CharacterRig`) into a sheet of poses, then let
 play; finish a course and you're back at that door with the next one open. ✕ in a course goes back to
 the Toy Box; only ✕ in the Toy Box leaves the game.
 
+**BONUS: the Swing Room.** A gold door on the Toy Box floor (open once c3 is done) leads to a second
+hub of rope courses, `b1`–`b4`, built on the jungle `vine`. The green door (and ✕) in the Swing Room go
+back out to the gold door. The green **travel button** on the hub HUD jumps to the gold door (🌿 BONUS),
+and from there or from the Swing Room back to the door of the last main course you played (↩ n).
+Bonus courses never count toward the main 20/20 · 60★ (`progress.bonusSummary()` has their own).
+
 **Courses are written by Claude and proven by a checker before anyone plays them.**
 
 Play it in the app: SOLO → **Playroom Parkour**.
@@ -20,8 +26,8 @@ Play it in the app: SOLO → **Playroom Parkour**.
 node src/games/parkour/tools/check.mjs                 # every course + the hub (several minutes). Must be 0 errors, 0 warnings.
 node src/games/parkour/tools/check.mjs c3 --verbose    # one course
 node src/games/parkour/tools/check.mjs --write-tapes   # after a clean run: regenerate levels/tapes.js
-node src/games/parkour/tests/physics.test.mjs          # each mechanic does what it says (117 checks)
-node qa/parkour.js                                     # the app: buttons, ↺, poses, doors, every floor up, all 20 courses on their ★★★ routes, saves (needs :8140)
+node src/games/parkour/tests/physics.test.mjs          # each mechanic does what it says (124 checks)
+node qa/parkour.js                                     # the app: buttons, ↺, poses, doors, every floor up, all 20 courses + the 4 rope courses on their ★★★ routes, the travel button, saves (needs :8140)
 node scripts/capture-clips.js parkour                  # re-record the card clip after changing how it looks
 ```
 
@@ -34,13 +40,14 @@ node scripts/capture-clips.js parkour                  # re-record the card clip
 | `core/Solver.js` | best-first search over input bursts through the real `step()`; `navField` (walking distance, launchers as shortcuts); `route`, `replay` |
 | `core/Lint.js` | the checker: data, reach, coins, flags, ghost + par, needs, traps, hub (`lintTraps` runs the traps layer on its own) |
 | `levels/*.js` | one course per file; `levels/index.js` is the order + `HUB` |
+| `levels/b*.js`, `levels/swing-room.js` | BONUS rope courses (`bonus: true`, `after`: the course that opens them) and the Swing Room hub (doors `b1`–`b4` and `back`); `levels/index.js` exports `BONUS`, `SWING_ROOM` |
 | `levels/base.js` | **the Toy Box** (`kind: 'hub'`): five floors of doors (`portal`, `to` = course id or `soon`) numbered the way you walk (zig-zag up), four jack-in-the-boxes up (right wall, left wall, right wall, left wall), signs |
 | `levels/tapes.js` | GENERATED checker routes (QA autoplay, the clip). Never hand-edit |
 | `Render.js` | the toy room on a canvas; cosmetic only (may use Math.random / Math.sin). Picks the hero's pose each frame (`heroPose`), comic words, the OOF ghost |
 | `HeroSprites.js` | your character's poses (run ×8, idle, blink, crouch, rise, apex, fall ×2, launch, tuck, skid, hang ×2, climb ×2, swim ×4, cheer ×4, wave ×2, hurt, cling ×2, pilot ×2, pogo ×2), rendered once into an atlas; `null` without WebGL (the portrait, then the emoji, stand in) |
 | `Game.js` | one course or the hub in a DOM box: loop, thumb buttons, HUD (↺ back to the last flag, or restart before the first; R restarts), course-clear card |
-| `Campaign.js` | the Toy Box ↔ courses; back at the same door; unlock messages |
-| `Progress.js` | best times, coins, stars, unlocks (save schema v1; store injected) |
+| `Campaign.js` | the Toy Box ↔ courses ↔ the Swing Room; back at the same door; unlock messages; the travel button |
+| `Progress.js` | best times, coins, stars, unlocks (save schema v1; store injected); bonus courses open by `after`, and `lastMain` (optional) is the travel button's "latest course" |
 | `HubGame.js` | the SOLO card: full screen, hero = seat 1's character (sprite sheet + portrait), `Store` key `parkour`, event → arcade sfx |
 
 ## The mechanics
@@ -55,6 +62,8 @@ node scripts/capture-clips.js parkour                  # re-record the card clip
 | **Round 4 toys** | `hook` (the sticky hand: JUMP again in the air fires it at the nearest hook within 6.5 tiles, above you or level, in sight: swing like a yo-yo; `pull: true` reels you up to it, dragging you up a wall face rather than dropping you, and JUMP, even pressed while it's still reeling, hops you off with a full jump), `duck` (rubber duck boat: a ride drifting `x`→`to` on the water, rocking on the waves; `sink: true` sinks while you stand on it and bobs back up; standing on a duck keeps you out of the fish until it goes under, and you can jump up out of a sinking one), snappy-fish pond tiles `F` (fall in past the top half: back to the flag; no swimming), `warp` (a box: land on it and you pop out of its twin `to`; a twin with `g: -1` hangs from the ceiling and you come out upside down) | c13 Sticky Hands, c14 Duck Pond, c15 Magic Boxes, c16 Grand Finale (the expert remix: sponges→velcro→ice→cannon→yo-yo→button+plane→pogo→warp) |
 | **Round 3 toys** | velcro tiles `W` (solid; touching one in the air you slide slowly, JUMP kicks you up and away: two facing make a climbable chimney), `plane` (paper plane on a peg: walk into it to ride; it glides down, hold JUMP to pull up (costs speed, can stall), ◀/▶ toward its `dir` dives, away lets go; fans carry it; touching anything ends the flight), `pogo` + `rack` (grab the pogo stick and every landing bounces you, higher with JUMP held; spikes are safe to bounce on; water or a rack takes it away; a flag remembers whether you had it), `button` + `gate` (stand on a button and its gate lifts for `time` frames, then shuts; a gate shutting around you lets you out) | c9 Bookshelf Climb, c10 Paper Sky, c11 Pogo Park, c12 Toy Castle: a step harder, each mixing older toys |
 | **New toys** (round 2) | `bumper` (pinball: pops you up and away from its middle; land on top → straight up; from underneath → knocked down; `power`), `bubble` (touch it → float inside, ◀ ▶ steer, JUMP pops, touching anything pops, fans blow it, `rise`; the wand re-blows), `train` (a ride looping along `path` at `speed`, hills and loops; `phase`), tick-tock tiles `R` / `B` (red solid the first half of each beat, blue the second; `level.tick.period`, default 120 frames; a block that comes on around you lets you out) | c5 Pinball Party, c6 Bubble Bath, c7 Train Set, c8 Tick-Tock Clock: bigger, two-floor maps, each mixing families |
+
+| **BONUS** (the Swing Room) | `vine` (a jungle vine hanging from (x, y), `len` long: catch it ANYWHERE along it, higher = a shorter, quicker swing; it keeps its energy (only `VINE_DAMP`), ◀ ▶ pumps up to `VINE_MAX`; JUMP flings you with ×`VINE_FLING` of the swing's speed plus a lift; the same vine won't catch you again for `VINE_REGRAB` frames, the next one catches at once) | b1 Vine Hop, b2 Under the Beams, b3 Canopy Climb, b4 Jungle Gym |
 
 Also: `coin` (exactly 3 per course), `flag` (checkpoint; falls put you back there), spikes `^` `v`,
 shelves `=` (one-way), ladders `H`, the toy chest `G` (the goal), `sign` (text in the world).
@@ -107,6 +116,11 @@ shelves `=` (one-way), ladders `H`, the toy chest `G` (the goal), `sign` (text i
 - Ferris wheels: keep every tile outside the seats' circle (radius + half a seat), or seats carry you into it. Hopping off sideways at the top doesn't reach a ledge (your run speed caps the seat's): put a one-way shelf (`=`) right over the wheel's top (seat top − 2) and jump up through it (a ~60° window). Seats have sides, so holding ▶ while riding is safe. A backwards wheel can carry you over a pit to a ledge flush with its far side: jump off any time it's near level.
 - Hammers: never let a hammer reach a waiting spot or a ledge's edge with a pit past it (waiting is the lesson; a bonk there throws you in). Over a bridge with a gap under each hammer, 2 tiles wide, spaced ≥ 12 apart, a kid who just runs makes it ~80% of the time.
 - A bumper that pops you across a gap: make it big (r 1.5) and put it just below the far side of your jump/drop path: walking off, jumping early or late and tapping all land on it.
+
+- **Vines** (measured; a vine `len` 10 entered by a jump from a ledge 1 above its bottom): letting go 0.15–0.8 s into the forward swing carries you 9.5–12.4 tiles while still high enough to catch a vine of the same height, and 7.8–11.3 tiles onto a ledge at the take-off height. So: vine to vine ≤ 8 apart; a landing ledge starts ≤ 6 past the vine and runs ≥ 7 (≥ 8 is kinder); a vine you jump into from a ledge hangs 3.5–4 past its edge with its bottom 1 below the ledge top; put the toy chest against the far wall so an overshoot lands on it.
+- Vines UP: a ledge 2 above the take-off, starting 3.5 past the vine and ≥ 8 wide, catches every let-go from ~0.15 s on (a ledge 3 up only from ~0.25 s; 4 up needs a near-perfect one). Let-gos in the first ~0.15 s can't climb at all: that's the course's "too early" lesson, not a bug.
+- Spiky beams between vines: a late let-go off a `len` 10 vine peaks ~2.4 below its anchor (a short `len` 7 one about level with it). Hang the beam's spikes just above that, so only the latest let-gos (or a pumped-up swing) hit them.
+- Kid test for rope courses: from the start and every flag, hold ▶, jump near ledge edges at random distances, and let go of each vine at a random moment in the first ~0.6 s of its forward swing. Aim for most sections ≥ 70% (the first course ~90%).
 
 ## Token rules
 

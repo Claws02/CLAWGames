@@ -20,7 +20,7 @@ import { DT, P, BOUNCE, SLIP, SWING, GRAV, TOYS, TILE, SOLID_TILES, TICK_TILES }
 
 const EPS = 1e-6;
 export const NO_INPUT = Object.freeze({ l: false, r: false, u: false, d: false, j: false });
-const TYPES = ['spring', 'cannon', 'fan', 'magnet', 'rope', 'mover', 'seesaw', 'lowg', 'flip', 'coin', 'flag', 'portal', 'sign', 'bumper', 'bubble', 'train', 'plane', 'pogo', 'rack', 'button', 'gate', 'hook', 'duck', 'warp', 'slide', 'tube', 'wheel', 'hammer'];
+const TYPES = ['spring', 'cannon', 'fan', 'magnet', 'rope', 'vine', 'mover', 'seesaw', 'lowg', 'flip', 'coin', 'flag', 'portal', 'sign', 'bumper', 'bubble', 'train', 'plane', 'pogo', 'rack', 'button', 'gate', 'hook', 'duck', 'warp', 'slide', 'tube', 'wheel', 'hammer'];
 /** Things you ride on top of: toy cars, elevators, trains. */
 const isRide = d => !!d && (d.type === 'mover' || d.type === 'train' || d.type === 'duck');
 
@@ -153,7 +153,7 @@ function spawnPlayer(L, tx, ty, g) {
         coy: 0, buf: 0, prevJ: false, jumping: false,
         rope: null, ropeR: 0, cannon: null, cf: 0, regrab: 0, wet: false, lowg: false, bubble: null, bt: 0,
         wall: 0, wallSide: 0, wallT: 0, kick: 0, plane: null, fanV: 0, pogo: false, bounced: false, warpCool: 0,
-        tube: null, td: 0, tubeCool: 0,
+        tube: null, td: 0, tubeCool: 0, lastVine: null, vineCool: 0,
         peak: g > 0 ? ty + 1 : -ty,      // the highest point since you left the ground (along gravity)
     };
 }
@@ -466,10 +466,12 @@ function onRope(w, input, jEdge, ev) {
     const p = s.p, R = L.byId[p.rope];
     if (R.pull) p.ropeR = Math.max(TOYS.HAND_NEAR, p.ropeR - TOYS.HAND_PULL * DT);   // a pull hook reels you in
     const dir = (input.r ? 1 : 0) - (input.l ? 1 : 0);
-    const prev = { x: p.x, y: p.y };
+    const prev = { x: p.x, y: p.y }, vine = R.type === 'vine';
+    const s0 = vine ? p.vx * p.vx + p.vy * p.vy : 0;
     p.vy += P.G * p.g * DT;
-    p.vx += dir * SWING.PUMP * DT;
-    p.vx *= 1 - SWING.DAMP * DT; p.vy *= 1 - SWING.DAMP * DT;
+    p.vx += dir * (vine ? SWING.VINE_PUMP : SWING.PUMP) * DT;
+    const damp = vine ? SWING.VINE_DAMP : SWING.DAMP;
+    p.vx *= 1 - damp * DT; p.vy *= 1 - damp * DT;
     let cx = p.x + P.W / 2 + p.vx * DT, cy = p.y + P.H / 2 + p.vy * DT;
     const dx = cx - R.x, dy = cy - R.y;
     const d = Math.sqrt(dx * dx + dy * dy) || 1e-6;
@@ -477,18 +479,35 @@ function onRope(w, input, jEdge, ev) {
     cx = R.x + nx * p.ropeR; cy = R.y + ny * p.ropeR;
     const vr = p.vx * nx + p.vy * ny;
     p.vx -= vr * nx; p.vy -= vr * ny;
+    if (vine) {
+        // A vine keeps its energy: the new speed is the old one, plus what the drop (or climb) gave,
+        // plus your pumping, less the gentle damping (the step above alone leaks speed every frame).
+        const drop = (cy - (prev.y + P.H / 2)) * p.g, sp = Math.sqrt(p.vx * p.vx + p.vy * p.vy) || 1e-6;
+        const pump = dir * SWING.VINE_PUMP * (p.vx / sp) * Math.sqrt(s0) * DT;
+        let want = Math.sqrt(Math.max(0, s0 + 2 * P.G * drop + 2 * pump)) * (1 - SWING.VINE_DAMP * DT);
+        want = Math.min(want, SWING.VINE_MAX);
+        if (sp > 1e-4) { p.vx *= want / sp; p.vy *= want / sp; }
+    }
     p.x = cx - P.W / 2; p.y = cy - P.H / 2;
     // A swing that would put the hero inside a wall stops there and lets go. A pull hook drags you
     // along the wall instead (up the face, or along the ceiling): it never drops you for touching one.
     if (boxHits(w, p.x, p.y)) {
         if (R.pull && !boxHits(w, prev.x, p.y)) { p.x = prev.x; p.vx = 0; }
         else if (R.pull && !boxHits(w, p.x, prev.y)) { p.y = prev.y; p.vy = 0; }
-        else { p.x = prev.x; p.y = prev.y; p.vx = 0; p.vy = 0; p.rope = null; p.regrab = SWING.REGRAB; ev.push({ type: 'letgo', id: R.id }); return; }
+        else { p.x = prev.x; p.y = prev.y; p.vx = 0; p.vy = 0; p.rope = null; if (vine) { p.lastVine = R.id; p.vineCool = SWING.VINE_REGRAB; } else p.regrab = SWING.REGRAB; ev.push({ type: 'letgo', id: R.id }); return; }
     }
     // JUMP lets go. On a pull hook it hops you up off it (a full jump), and a press while it's still
     // reeling you in is kept: you hop the moment you arrive (like a cannon's press while loading).
     const reeling = R.pull && p.ropeR > TOYS.HAND_NEAR + EPS;
     if (reeling) { if (jEdge) p.buf = TOYS.HAND_KEEP; return; }
+    if (jEdge && vine) {
+        // The fling: off you go with the swing's speed (a little more), and a lift.
+        p.rope = null; p.vx *= SWING.VINE_FLING; p.vy = p.vy * SWING.VINE_FLING - p.g * SWING.VINE_UP;
+        p.lastVine = R.id; p.vineCool = SWING.VINE_REGRAB; p.jumping = false; p.buf = 0;
+        p.peak = p.g > 0 ? p.y + P.H : -p.y;
+        ev.push({ type: 'fling', id: R.id });
+        return;
+    }
     if (jEdge || (R.pull && p.buf > 0)) {
         p.rope = null; p.vy -= p.g * (R.pull ? TOYS.HAND_HOP : SWING.LET_GO_UP); p.regrab = SWING.REGRAB; p.jumping = false; p.buf = 0;
         ev.push({ type: 'letgo', id: R.id });
@@ -592,6 +611,7 @@ function movePlayer(w, input, ev, carry) {
     if (p.kick > 0) p.kick--;
     if (p.warpCool > 0) p.warpCool--;
     if (p.tubeCool > 0) p.tubeCool--;
+    if (p.vineCool > 0) p.vineCool--;
     p.bounced = false;
 
     if (p.tube) return inTube(w, ev);
@@ -901,6 +921,18 @@ function grabs(w, ev) {
         return;
     }
     if (!p.grounded) {
+        for (const R of L.dev.vine) {
+            // A vine hangs straight down from (x, y): catch it anywhere along it, and swing from there.
+            if (R.id === p.lastVine && p.vineCool > 0) continue;
+            if (Math.abs(cx - R.x) > SWING.VINE_GRAB) continue;
+            if (cy < R.y + SWING.VINE_TOP || cy > R.y + R.len + SWING.VINE_GRAB) continue;
+            const dx = cx - R.x, dy = cy - R.y;
+            const d = Math.sqrt(dx * dx + dy * dy) || 1e-6;
+            p.rope = R.id; p.ropeR = Math.max(SWING.VINE_TOP, Math.min(R.len, d));
+            p.jumping = false; p.climb = false;
+            ev.push({ type: 'grab', id: R.id });
+            return;
+        }
         for (const R of L.dev.rope) {
             if (Math.abs(cx - R.x) > SWING.GRAB) continue;
             if (cy < R.y + R.len * 0.4 || cy > R.y + R.len + SWING.GRAB) continue;
@@ -1103,8 +1135,9 @@ export function hashState(w, withCoins = false) {
     // In a bubble you drift slowly and your height follows from how long you've been in: a coarser key.
     let k = p.bubble ? `${Math.round(p.x * 3)},${Math.round(p.y * 3)},${Math.round(p.vx)},b` :
         `${Math.round(p.x * 6)},${Math.round(p.y * 6)},${Math.round(p.vx)},${Math.round(p.vy / 2)},${p.grounded ? 1 : 0}${p.g},${p.climb ? 1 : 0}`;
-    if (p.rope) k += `,r${p.rope}${L.byId[p.rope].type === 'hook' ? ':' + Math.round(p.ropeR * 2) + (p.buf > 0 ? 'j' : '') : ''}`;
+    if (p.rope) k += `,r${p.rope}${L.byId[p.rope].type !== 'rope' ? ':' + Math.round(p.ropeR * 2) + (p.buf > 0 ? 'j' : '') : ''}`;
     if (p.warpCool > 0) k += ',W';
+    if (p.vineCool > 0) k += `,V${p.lastVine}`;
     if (p.tube) k += `,u${p.tube}:${Math.floor(p.td * 2)}`;
     else if (p.tubeCool > 0) k += ',U';
     for (const id in s.sink) { const d = L.byId[id], at = moverPos(d, s.t); if (Math.abs(at.x - p.x) < 8 && Math.abs(at.y - p.y) < 6) k += `,s${id}:${Math.round(s.sink[id] * 5)}`; }

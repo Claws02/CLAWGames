@@ -7,6 +7,7 @@
 //     course: onWin(result) → card; cardExtra(result) → [lines]; onNext(), nextLabel
 //     hub:    hub = { state(pt), info(pt) → {head, lines, bad?}, portalInfo(pt) → {icon,label,stars}, onEnter(pt) },
 //             spawnAt {x, y}, intro {head, lines}
+//             travel(world) → {label, title, go()} | null: the ⇄ HUD button (to the bonus door and back)
 //     tape:   a solver tape → the game plays itself (QA autoplay)
 // The sim runs on a fixed DT accumulator; rendering is cosmetic only.
 // ============================================================
@@ -23,6 +24,7 @@ const CSS = `
 .ppk-hud .tt{font-weight:900;font-size:13px;letter-spacing:.06em;background:#ffffffe0;border-radius:12px;padding:6px 10px;box-shadow:0 2px 0 #0002;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42vw}
 .ppk-hud .chip{font-weight:900;font-size:14px;background:#ffffffe0;border-radius:12px;padding:6px 9px;box-shadow:0 2px 0 #0002;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ppk-hud .sp{margin-left:auto}
+.ppk-hud button.trav{width:auto;padding:0 10px;font-size:13px;letter-spacing:.04em;background:#2fd67b;color:#fff}
 .ppk-hud button{pointer-events:auto;background:#ffffff;border:0;border-radius:12px;font:inherit;font-weight:900;font-size:16px;width:38px;height:34px;box-shadow:0 3px 0 #0003;color:#2b2f3a}
 .ppk-note{position:absolute;left:50%;top:58px;transform:translateX(-50%);max-width:min(92vw,460px);background:#ffffffee;border-radius:16px;padding:9px 14px;box-shadow:0 4px 0 #0002;text-align:center;pointer-events:none;transition:opacity .25s;font-size:13px;line-height:1.4}
 .ppk-note b{display:block;font-size:15px;font-weight:900;letter-spacing:.04em;color:#ff5a5f;margin-bottom:2px}
@@ -80,7 +82,10 @@ export function createGame(root, opts) {
             : `<span class="chip coins">🪙 0/${coins}</span><span class="chip sp time">0.0</span><span class="chip par">⏱ ${level.par?.seconds ?? '—'}s</span>`);
     const restartBtn = el('button', null, '↺'); restartBtn.title = 'Back to the last flag';
     if (!hub) hud.appendChild(restartBtn);
-    if (opts.onExit) { const x = el('button', null, '✕'); x.title = hub ? 'Leave' : 'Back to the Toy Box'; x.onclick = () => opts.onExit(); hud.appendChild(x); }
+    const travBtn = hub && opts.travel ? el('button', 'trav', '') : null;
+    let trav = null;
+    if (travBtn) { travBtn.onclick = () => { if (trav && !paused && !done) trav.go(); }; hud.appendChild(travBtn); }
+    if (opts.onExit) { const x = el('button', null, '✕'); x.title = opts.exitTitle || (hub ? 'Leave' : 'Back to the Toy Box'); x.onclick = () => opts.onExit(); hud.appendChild(x); }
     box.appendChild(hud);
     const tEl = hud.querySelector('.time'), cEl = hud.querySelector('.coins');
 
@@ -237,6 +242,11 @@ export function createGame(root, opts) {
             if (n === 5) acc = 0;
         }
         if (hub) showDoor(portalHere(w));
+        if (travBtn) {
+            const t = opts.travel(w);
+            if (t?.label !== trav?.label) { travBtn.textContent = t ? t.label : ''; travBtn.title = t?.title || ''; travBtn.hidden = !t; }
+            trav = t;
+        }
         else {
             if (tEl) tEl.textContent = (w.s.t * DT).toFixed(1);
             if (cEl) cEl.textContent = `🪙 ${coinCount(w.s)}/${coins}`;
