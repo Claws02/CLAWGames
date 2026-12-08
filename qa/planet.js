@@ -91,6 +91,7 @@ const SHOTS = process.env.QA_SHOTS || '';
     await p.click('#tp-bar [data-build="palm"]');
     const after = await M('M._debug()');
     await p.click('#tp-bar [data-build="tower"]');
+    await p.waitForFunction(() => /VILLAGE/.test(document.getElementById('tp-hint').textContent), null, { timeout: 2000 }).catch(() => {});   // (the HUD redraws on the next frame)
     const locked = await p.textContent('#tp-hint'), lockTxt = await p.textContent('#tp-bar [data-build="tower"] small');
     check(after.builds.filter(k => k === 'palm').length === before.builds.filter(k => k === 'palm').length + 1 && after.shells === 5 && /VILLAGE \(5 CRABS\)/.test(locked) && /🔒/.test(lockTxt) && after.builds.length === (await M('M._debug()')).builds.length,
         `3. 🌴 plants a palm for 4 shells; the tower is locked and says so: "${locked}"`);
@@ -145,6 +146,7 @@ const SHOTS = process.env.QA_SHOTS || '';
     const night = await until('M._debug().phase === "night" && M._debug().drawn.stars > 0');
     await shot('planet-night');
     const village = await until('(M._debug().town >= 1 && M._debug().caught > 0) || M._debug().mode !== "play"', 60000);
+    await until('M._debug().visR > 5.6', 5000);   // (the planet eases up to its new size)
     d = await M('M._debug()');
     check(night && village && d.town >= 1 && d.pop >= 5 && d.caught > 0 && d.drawn.builds === d.builds.length && d.visR > 5.6 && /CRABS/.test(await p.textContent('#tp-goal')),
         `6. the autopilot plays on: ${d.caught} stars caught; day ${d.day}, ${d.pop} crabs make a village, the planet has grown (${d.visR}) and the tracker now reads "${(await p.textContent('#tp-goal')).trim()}"`);
@@ -206,7 +208,8 @@ const SHOTS = process.env.QA_SHOTS || '';
     const up = (await M('M._debug().trial')).h;
     check(up > 0.3, `    JUMP jumps (${up} up)`);
     // the 💡 button reveals hints one at a time
-    await p.click('#btn-tp-hint'); const h1 = await p.textContent('#tp-goal'); await p.click('#btn-tp-hint'); const h2 = await p.textContent('#tp-goal');
+    const goalHas = re => p.waitForFunction(r => new RegExp(r).test(document.getElementById('tp-goal').textContent), re, { timeout: 2000 }).catch(() => {});   // (the HUD redraws on the next frame)
+    await p.click('#btn-tp-hint'); await goalHas('1/6'); const h1 = await p.textContent('#tp-goal'); await p.click('#btn-tp-hint'); await goalHas('2/6'); const h2 = await p.textContent('#tp-goal');
     check(/1\/6/.test(h1) && /2\/6/.test(h2) && h1 !== h2, `    the 💡 button shows the hints one at a time ("${h2.trim().slice(0, 60)}…")`);
     await shot('lair-start');
     await p.click('#btn-tp-pause'); await p.click('[data-do="trial-again"]');
