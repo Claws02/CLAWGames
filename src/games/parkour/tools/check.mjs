@@ -5,7 +5,7 @@
 import { writeFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import { COURSES, HUB } from '../levels/index.js';
+import { COURSES, HUB, BONUS, SWING_ROOM } from '../levels/index.js';
 import { lintCourse, lintHub } from '../core/Lint.js';
 
 const args = process.argv.slice(2);
@@ -15,7 +15,7 @@ const t0 = Date.now();
 let errors = 0, warnings = 0;
 const tapes = {};
 
-for (const c of COURSES) {
+for (const c of [...COURSES, ...BONUS]) {
     if (only && c.id !== only) continue;
     const s = Date.now();
     const r = lintCourse(c);
@@ -34,8 +34,13 @@ if (!only) {
     console.log(`${h.errors.length ? '✗' : '✓'} hub  ${HUB.name}: ${HUB.devices.filter(d => d.type === 'portal').length} doors`);
     for (const e of h.errors) console.log(`    ERROR ${e}`);
     for (const e of h.warnings) console.log(`    warn  ${e}`);
+    const b = lintHub(SWING_ROOM, BONUS);
+    errors += b.errors.length; warnings += b.warnings.length;
+    console.log(`${b.errors.length ? '✗' : '✓'} hub  ${SWING_ROOM.name}: ${SWING_ROOM.devices.filter(d => d.type === 'portal').length} doors`);
+    for (const e of b.errors) console.log(`    ERROR ${e}`);
+    for (const e of b.warnings) console.log(`    warn  ${e}`);
 }
-console.log(`\n${COURSES.length} courses · ${errors} errors · ${warnings} warnings · ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+console.log(`\n${COURSES.length} courses + ${BONUS.length} bonus · ${errors} errors · ${warnings} warnings · ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 
 if (write) {
     if (errors || only) { console.log('Not writing tapes: needs a clean run over every course.'); process.exit(1); }

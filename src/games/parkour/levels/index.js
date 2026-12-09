@@ -21,8 +21,17 @@ import c18 from './c18-marble-run.js';
 import c19 from './c19-funfair.js';
 import c20 from './c20-toy-workshop.js';
 import base from './base.js';
+// BONUS: the Swing Room's rope courses (jungle vines), behind the gold door. Outside the main run:
+// b1 opens once c3 is done, each next one after the one before (`after`).
+import b1 from './b1-vine-hop.js';
+import b2 from './b2-under-the-beams.js';
+import b3 from './b3-canopy-climb.js';
+import b4 from './b4-jungle-gym.js';
+import swing from './swing-room.js';
 
 /** The hub (the Toy Box). Not in COURSES: it has no goal, only doors. */
 export const HUB = base;
 export const COURSES = [c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20].sort((a, b) => a.order - b.order);
-export const byId = Object.fromEntries(COURSES.map(c => [c.id, c]));
+export const BONUS = [b1, b2, b3, b4].sort((a, b) => a.order - b.order);
+export const SWING_ROOM = swing;
+export const byId = Object.fromEntries([...COURSES, ...BONUS].map(c => [c.id, c]));

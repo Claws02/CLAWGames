@@ -59,6 +59,7 @@ export default {
         { type: 'portal', id: 'door-c2', x: 15, y: 37, to: 'c2' },
         { type: 'portal', id: 'door-c3', x: 21, y: 37, to: 'c3' },
         { type: 'portal', id: 'door-c4', x: 27, y: 37, to: 'c4' },
+        { type: 'portal', id: 'door-bonus', x: 34, y: 37, to: 'bonus' },
         { type: 'spring', id: 'upstairs', x: 42, y: 37, power: 1.15 },
         { type: 'sign', x: 40.5, y: 34.6, text: 'UPSTAIRS ↑' },
         { type: 'portal', id: 'door-c5', x: 27, y: 29, to: 'c5' },

@@ -50,6 +50,16 @@ export const SWING = {
     DAMP: 0.08,                            // swings slowly lose speed
     LET_GO_UP: 4,                          // JUMP off a swing adds this much lift
     REGRAB: 18,                            // frames before you can catch a swing again
+    // The jungle vine (bonus courses): a momentum rope. Catch it anywhere along its length (higher up =
+    // a shorter, quicker swing), it keeps its speed, and letting go flings you with all of it.
+    VINE_GRAB: 0.9,                        // reach to catch a vine, tiles from its line
+    VINE_TOP: 1,                           // …but not this close to its anchor
+    VINE_PUMP: 12,                         // ◀ ▶ on a vine pushes this hard
+    VINE_DAMP: 0.02,                       // vines barely lose speed
+    VINE_MAX: 16,                          // fastest swing (tiles/s)
+    VINE_FLING: 1.25,                      // letting go keeps this share of your swing speed…
+    VINE_UP: 3,                            // …plus this much lift
+    VINE_REGRAB: 24,                       // frames before you can catch the SAME vine again (others: at once)
     CRUMBLE_SHAKE: 24,                     // frames standing on an ABC block before it falls
     CRUMBLE_BACK: 150,                     // frames before it's back
     SEESAW_PUSH: 2.2,                      // how hard your weight tips a seesaw (slope/s² per tile from the pivot)
@@ -156,6 +166,7 @@ export const DEVICES = {
     fan:     ['x', 'y', 'w', 'h', 'ax', 'ay'],   // a push zone (tiles/s²); `lift`: how fast it carries a paper plane up (tiles/s, default ay × PLANE_FAN)
     magnet:  ['x', 'y', 'r', 'pull'],      // pulls you toward (x, y) inside radius r
     rope:    ['x', 'y', 'len'],            // a yo-yo swing anchored at (x, y)
+    vine:    ['x', 'y', 'len'],            // a jungle vine (momentum rope) hanging from (x, y): catch it anywhere along len
     mover:   ['x', 'y', 'w', 'to', 'period'],   // a toy car shuttling (x,y) ↔ to [x,y]; stand on top
     seesaw:  ['x', 'y', 'half'],           // a ruler on an eraser: pivot (x, y), half-length
     lowg:    ['x', 'y', 'w', 'h'],         // balloon zone
