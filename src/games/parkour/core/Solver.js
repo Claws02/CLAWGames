@@ -286,8 +286,9 @@ export function search(w0, reached, target, opts = {}) {
                 push(mac.air);
                 if (reached(w)) hit = true;
                 // A long fall (a spiky shaft): once you're falling flat out, decide again from here, so the
-                // search can steer one way past one shelf and the other way past the next.
-                if (f >= FALL_SPLIT && w.s.p.vy * w.s.p.g >= P.MAX_FALL - 0.01 && !w.s.p.tube) break;
+                // search can steer one way past one shelf and the other way past the next. Opt-in per course
+                // (`fallSplit: true`): elsewhere it only widens the search.
+                if (L.level.fallSplit && f >= FALL_SPLIT && w.s.p.vy * w.s.p.g >= P.MAX_FALL - 0.01 && !w.s.p.tube) break;
             }
             if (w.s.deaths !== deaths) {
                 if (opts.deathEscapes) return { found: true, died: true, states: nodes.length, capped, w };   // the traps check: back to a flag is a way out

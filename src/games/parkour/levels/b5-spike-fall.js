@@ -8,7 +8,7 @@
 //   D  the falling-spike corridor: spikes drop from the ceiling as you pass under them; keep running (and jump the
 //      spiky strips) and they miss you (coin up by the ceiling between two of them: jump for it)
 export default {
-    id: 'b5', order: 105, bonus: true, after: 'b4', name: 'Spike Fall', theme: 'swing', icon: '📍',
+    id: 'b5', order: 105, bonus: true, after: 'b4', name: 'Spike Fall', theme: 'swing', icon: '📍', fallSplit: true,
     brief: 'Steer down the spiky shaft, time the crushers, outrun the falling spikes!',
     map: [
         '####################################################################',
