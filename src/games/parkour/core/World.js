@@ -20,7 +20,7 @@ import { DT, P, BOUNCE, SLIP, SWING, GRAV, TOYS, TILE, SOLID_TILES, TICK_TILES }
 
 const EPS = 1e-6;
 export const NO_INPUT = Object.freeze({ l: false, r: false, u: false, d: false, j: false });
-const TYPES = ['spring', 'cannon', 'fan', 'magnet', 'rope', 'vine', 'mover', 'seesaw', 'lowg', 'flip', 'coin', 'flag', 'portal', 'sign', 'bumper', 'bubble', 'train', 'plane', 'pogo', 'rack', 'button', 'gate', 'hook', 'duck', 'warp', 'slide', 'tube', 'wheel', 'hammer', 'dropper', 'crusher', 'boost', 'mine', 'shooter'];
+const TYPES = ['spring', 'cannon', 'fan', 'magnet', 'rope', 'vine', 'mover', 'seesaw', 'lowg', 'flip', 'coin', 'flag', 'portal', 'sign', 'bumper', 'bubble', 'train', 'plane', 'pogo', 'rack', 'button', 'gate', 'hook', 'duck', 'warp', 'slide', 'tube', 'wheel', 'hammer', 'dropper', 'crusher', 'boost', 'mine', 'shooter', 'saw', 'ball', 'chase', 'glass', 'barrel'];
 /** Things you ride on top of: toy cars, elevators, trains. */
 const isRide = d => !!d && (d.type === 'mover' || d.type === 'train' || d.type === 'duck');
 
@@ -113,6 +113,11 @@ export function compile(level) {
     // Toy-castle gates: which cells each one fills.
     const gateCell = dev.gate.length ? new Map() : null;
     for (const g of dev.gate) for (let y = g.y; y < g.y + g.h; y++) for (let x = g.x; x < g.x + g.w; x++) gateCell.set(y * W + x, g);
+    // Glass panes: which cells each one fills (solid until smashed).
+    const glassCell = dev.glass.length ? new Map() : null;
+    for (const g of dev.glass) for (let y = g.y; y < g.y + g.h; y++) for (let x = g.x; x < g.x + g.w; x++) glassCell.set(y * W + x, g);
+    // Spike chases: how far each one sweeps.
+    for (const c of dev.chase) c._len = c.dir === 'u' || c.dir === 'd' ? c.h : c.w;
     // Tick-tock blocks: the beat, and the cells near enough to one that its phase matters.
     const tick = Math.max(2, Math.round(level.tick?.period || TOYS.TICK));
     const nearTick = ticks.length ? new Uint8Array(W * H) : null;
@@ -133,12 +138,12 @@ export function compile(level) {
     // the solver keys states by the phase within it.
     let cycle = 1;
     const gcd = (a, b) => (b ? gcd(b, a % b) : a);
-    for (const d of [...dev.mover, ...dev.vine.filter(v => v.to), ...dev.hammer, ...dev.crusher, ...dev.shooter, ...dev.gate.filter(g => g.period), ...dev.cannon.filter(c => c.aim.length > 1), ...(ticks.length ? [{ period: tick }] : [])]) {
+    for (const d of [...dev.mover, ...dev.vine.filter(v => v.to), ...dev.hammer, ...dev.crusher, ...dev.shooter, ...dev.saw.filter(v => v.to), ...dev.ball, ...dev.gate.filter(g => g.period), ...dev.cannon.filter(c => c.aim.length > 1), ...(ticks.length ? [{ period: tick }] : [])]) {
         const per = Math.max(1, Math.round(d.period || 1));
         cycle = (cycle * per) / gcd(cycle, per);
         if (cycle > 100000) cycle = 100000;
     }
-    const L = { level, W, H, grid, start, goals, crumbles, ticks, tick, nearTick, gateCell, boxes, dev, byId, owned, cycle, hub: level.kind === 'hub' };
+    const L = { level, W, H, grid, start, goals, crumbles, ticks, tick, nearTick, gateCell, glassCell, boxes, dev, byId, owned, cycle, hub: level.kind === 'hub' };
     const w = { L, s: null };
     w.s = initialState(L);
     return w;
@@ -149,7 +154,7 @@ function initialState(L) {
     for (const sw of L.dev.seesaw) seesaw[sw.id] = { m: sw.tilt || 0, pm: sw.tilt || 0, w: 0 };
     return {
         t: 0, p: spawnPlayer(L, L.start.x, L.start.y, 1),
-        crumble: {}, seesaw, fired: {}, blown: {}, planes: {}, gates: {}, sink: {}, snapped: {}, drops: {},
+        crumble: {}, seesaw, fired: {}, blown: {}, planes: {}, gates: {}, sink: {}, snapped: {}, drops: {}, chase: {}, glass: {}, fuse: {},
         coins: 0, check: -1, checkG: 1, checkPogo: false,
         won: false, deaths: 0,
     };
@@ -255,6 +260,24 @@ export function dropBox(w, d) {
     const st = w.s.drops[d.id];
     return { x: d.x + 0.15, y: d.y + 0.05 + (st && st.st === 2 ? st.y : 0), w: 0.7, h: 0.85, st: st ? st.st : 0, f: st ? st.f : 0 };
 }
+/** A buzzsaw's middle at frame t (sliding along its rail, if it has one). */
+export function sawAt(v, t) { return v.to ? moverPos(v, t) : { x: v.x, y: v.y }; }
+/** A wrecking ball's middle at frame t (it swings like a hammer, on a long chain). */
+export const ballAt = (b, t) => hammerAt(b, t);
+/** The spikes a chase has swept so far, as a box (null before it starts). */
+export function chaseBox(w, c) {
+    const st = w.s.chase?.[c.id];
+    if (!st || st.d <= 0) return null;
+    const d = st.d;
+    if (c.dir === 'r') return { x: c.x, y: c.y, w: d, h: c.h };
+    if (c.dir === 'l') return { x: c.x + c.w - d, y: c.y, w: d, h: c.h };
+    if (c.dir === 'u') return { x: c.x, y: c.y + c.h - d, w: c.w, h: d };
+    return { x: c.x, y: c.y, w: c.w, h: d };
+}
+/** Is a barrel standing (not blown, not about to blow)? */
+export const barrelUp = (w, b) => !(b.id in w.s.fuse) && !(b.id in w.s.fired && w.s.t - w.s.fired[b.id] < TOYS.BARREL_BACK);
+/** Is a glass pane whole? */
+export const glassUp = (w, g) => !(g.id in (w.s.glass || {}));
 export function tubeAt(tb, d) {
     let r = Math.max(0, d);
     for (const g of tb._seg) {
@@ -280,6 +303,10 @@ export function solidAt(w, x, y) {
         // A closed gate is a wall (and, like a tick-tock block, lets you out if it shuts around you).
         const k = y * w.L.W + x, g = w.L.gateCell.get(k);
         if (g && !(gateLeft(w, g) > 0)) return !w.ghost?.has(k);
+    }
+    if (w.L.glassCell && x >= 0 && x < w.L.W && y >= 0 && y < w.L.H) {
+        const g = w.L.glassCell.get(y * w.L.W + x);
+        if (g) return glassUp(w, g);
     }
     if (t === TILE.CRUMBLE) return (w.s.crumble[y * w.L.W + x]?.st || 0) < 2;
     // A tick-tock block that comes on around you lets you out first (w.ghost: the ones you were inside at the start of the frame).
@@ -314,6 +341,7 @@ export function toFlag(w) {
     const f = L.dev.flag[s.check];
     s.p = spawnPlayer(L, f.x, f.y, s.checkG);
     s.p.pogo = s.checkPogo;
+    s.chase = {};
     return [{ type: 'retry' }];
 }
 /** Coins taken so far, as a count. */
@@ -413,6 +441,7 @@ function respawn(w, ev, why) {
     const f = s.check >= 0 ? L.dev.flag[s.check] : null;
     s.p = f ? spawnPlayer(L, f.x, f.y, s.checkG) : spawnPlayer(L, L.start.x, L.start.y, 1);
     if (f) s.p.pogo = s.checkPogo;                    // back at the flag with the pogo stick if you had it there
+    s.chase = {};                                     // the spike chase waits for you to step in again
     s.deaths++;
     ev.push({ type: 'death', why });
 }
@@ -1119,6 +1148,100 @@ function hammers(w, ev) {
     }
 }
 
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/** Does the hero's box (a hair smaller) touch a circle? */
+const touchesCircle = (p, x, y, r) => {
+    const nx = clamp(x, p.x + 0.05, p.x + P.W - 0.05), ny = clamp(y, p.y + 0.05, p.y + P.H - 0.05);
+    return (nx - x) ** 2 + (ny - y) ** 2 < r * r;
+};
+const circleBox = (x, y, r, bx, by, bw, bh) => { const nx = clamp(x, bx, bx + bw), ny = clamp(y, by, by + bh); return (nx - x) ** 2 + (ny - y) ** 2 < r * r; };
+
+/** Glass panes coming back, and the spike chase creeping along. Once a frame, before you move. */
+function updateRound3(w, ev) {
+    const { L, s } = w;
+    const p = s.p;
+    for (const id in s.glass) {
+        if (--s.glass[id] > 0) continue;
+        const g = L.byId[id];
+        if (playerOver(p, g.x, g.y, g.w, g.h)) s.glass[id] = 1; else delete s.glass[id];   // never back around the hero
+    }
+    for (const c of L.dev.chase) {
+        let st = s.chase[c.id];
+        if (!st) {
+            if (p.tube || !inRect(p.x + P.W / 2, p.y + P.H / 2, c)) continue;
+            st = s.chase[c.id] = { d: 0, f: c.delay ?? TOYS.CHASE_DELAY };
+            ev.push({ type: 'chase', id: c.id });
+        }
+        if (st.f > 0) st.f--;
+        else if (st.d < c._len) st.d = Math.min(c._len, st.d + (c.speed || TOYS.CHASE_SPEED) * DT);
+    }
+}
+
+function smashPane(w, ev, g) {
+    w.s.glass[g.id] = TOYS.GLASS_BACK;
+    ev.push({ type: 'smash', id: g.id, x: g.x + g.w / 2, y: g.y + g.h / 2 });
+}
+/** Glass: a hard landing, a fast hit side-on or a hard bump from below smashes a pane, and you crash on through. */
+function glassHits(w, ev, vx0, vy0) {
+    const { L, s } = w;
+    const p = s.p;
+    if (!L.glassCell || p.tube || p.cannon || p.rope) return;
+    const at = (x, y) => { const g = x >= 0 && y >= 0 && x < L.W && y < L.H ? L.glassCell.get(y * L.W + x) : null; return g && glassUp(w, g) ? g : null; };
+    const fall = vy0 * p.g;
+    if (fall >= TOYS.GLASS_V && p.vy * p.g < fall * 0.5) {
+        const fy = p.g > 0 ? Math.floor(p.y + P.H + 0.05) : Math.floor(p.y - 0.05);
+        const g = at(Math.floor(p.x + 0.02), fy) || at(Math.floor(p.x + P.W - 0.02), fy);
+        if (g) { smashPane(w, ev, g); p.vy = vy0 * TOYS.GLASS_KEEP; p.grounded = false; p.coy = 0; p.jumping = false; return; }
+    }
+    if (-fall >= TOYS.GLASS_V && p.vy * p.g > fall * 0.5) {
+        const hy = p.g > 0 ? Math.floor(p.y - 0.05) : Math.floor(p.y + P.H + 0.05);
+        const g = at(Math.floor(p.x + 0.02), hy) || at(Math.floor(p.x + P.W - 0.02), hy);
+        if (g) { smashPane(w, ev, g); p.vy = vy0 * TOYS.GLASS_KEEP; return; }
+    }
+    if (Math.abs(vx0) >= TOYS.GLASS_VX && Math.abs(p.vx) < Math.abs(vx0) * 0.5) {
+        const sx = vx0 > 0 ? Math.floor(p.x + P.W + 0.05) : Math.floor(p.x - 0.05);
+        for (let y = Math.floor(p.y + 0.05); y <= Math.floor(p.y + P.H - 0.05); y++) {
+            const g = at(sx, y);
+            if (g) { smashPane(w, ev, g); p.vx = vx0 * TOYS.GLASS_KEEP; return; }
+        }
+    }
+}
+
+/** KABOOM: a barrel throws you away from it and up, smashes glass near it and sets off barrels near it. */
+function blast(w, ev, b) {
+    const { L, s } = w;
+    const p = s.p;
+    const mx = b.x + 0.5, my = b.y + 0.5, R = TOYS.BARREL_R;
+    s.fired[b.id] = s.t;
+    ev.push({ type: 'kaboom', id: b.id, x: mx, y: my });
+    for (const o of L.dev.barrel) if (o !== b && barrelUp(w, o) && (o.x - b.x) ** 2 + (o.y - b.y) ** 2 <= (R + 0.5) ** 2) s.fuse[o.id] = TOYS.BARREL_FUSE;
+    for (const g of L.dev.glass) if (glassUp(w, g) && circleBox(mx, my, R, g.x, g.y, g.w, g.h)) smashPane(w, ev, g);
+    if (p.tube || p.cannon || !circleBox(mx, my, R, p.x, p.y, P.W, P.H)) return;
+    const dx = p.x + P.W / 2 - mx, dy = p.y + P.H / 2 - my, d = Math.sqrt(dx * dx + dy * dy) || 1;
+    knockLoose(w, ev, 'boom');
+    p.vx = (dx / d) * TOYS.BARREL_V;
+    p.vy = -p.g * (TOYS.BARREL_UP + 6 * Math.max(0, (-dy * p.g) / d));
+    p.regrab = 12;
+}
+/** Barrels: touched by you, a dart, a saw, a wrecking ball, a crusher or a falling spike, or a blast near them (a chain). */
+function barrels(w, ev) {
+    const { L, s } = w;
+    if (!L.dev.barrel.length) return;
+    const p = s.p;
+    for (const id in s.fuse) if (--s.fuse[id] <= 0) { delete s.fuse[id]; blast(w, ev, L.byId[id]); }
+    for (const b of L.dev.barrel) {
+        if (!barrelUp(w, b)) continue;
+        const bx = b.x + 0.15, by = b.y + 0.1, bw = 0.7, bh = 0.9;
+        let go = !p.tube && !p.cannon && playerOver(p, bx, by, bw, bh);
+        for (const sh of L.dev.shooter) { if (go) break; for (const d of dartsAt(sh, s.t)) if (overlaps(d.x - 0.35, d.y - 0.35, 0.7, 0.7, bx, by, bw, bh)) { go = true; break; } }
+        for (const c of L.dev.crusher) { if (go) break; const at = crusherAt(c, s.t); go = overlaps(at.x, at.y, c.w, c.h, bx, by, bw, bh); }
+        for (const v of L.dev.saw) { if (go) break; const c = sawAt(v, s.t); go = circleBox(c.x, c.y, v.r || TOYS.SAW_R, bx, by, bw, bh); }
+        for (const q of L.dev.ball) { if (go) break; const c = ballAt(q, s.t); go = circleBox(c.x, c.y, q.r || TOYS.BALL_R, bx, by, bw, bh); }
+        for (const d of L.dev.dropper) { if (go) break; const db = dropBox(w, d); go = db.st === 2 && overlaps(db.x, db.y, db.w, db.h, bx, by, bw, bh); }
+        if (go) blast(w, ev, b);
+    }
+}
+
 /** Let go of whatever you're riding or hanging on (a blast or a bonk). */
 function knockLoose(w, ev, why) {
     const { L, s } = w;
@@ -1163,6 +1286,27 @@ function traps(w, ev) {
     for (const c of L.dev.crusher) {
         const at = crusherAt(c, s.t);
         if (hit(at.x, at.y, c.w, c.h)) { respawn(w, ev, 'crush'); return true; }
+    }
+    for (const v of L.dev.saw) {
+        const c = sawAt(v, s.t);
+        if (touchesCircle(p, c.x, c.y, v.r || TOYS.SAW_R)) { respawn(w, ev, 'saw'); return true; }
+    }
+    for (const c of L.dev.chase) {
+        const b = chaseBox(w, c);
+        if (b && hit(b.x, b.y, b.w, b.h)) { respawn(w, ev, 'spikes'); return true; }
+    }
+    for (const b of L.dev.ball) {
+        // A wrecking ball knocks you the way it's swinging (and off a vine): never back to the flag by itself.
+        if (b.id in s.fired && s.t - s.fired[b.id] < TOYS.BALL_COOL) continue;
+        const c = ballAt(b, s.t);
+        if (!touchesCircle(p, c.x, c.y, b.r || TOYS.BALL_R)) continue;
+        const was = ballAt(b, s.t - 1);
+        const swing = Math.abs(c.x - was.x) > 0.01 ? Math.sign(c.x - was.x) : Math.sign(cx - c.x) || 1;
+        knockLoose(w, ev, 'wham');
+        p.vx = swing * TOYS.BALL_BONK; p.vy = -p.g * TOYS.BALL_UP; p.regrab = 12;
+        s.fired[b.id] = s.t;
+        ev.push({ type: 'wham', id: b.id });
+        break;
     }
     for (const sh of L.dev.shooter) {
         const along = sh._v[0] !== 0, lw = along ? TOYS.DART_LEN : 0.3, lh = along ? 0.3 : TOYS.DART_LEN;
@@ -1256,11 +1400,15 @@ export function step(w, input = NO_INPUT) {
         carry = { dx: b.x - a.x, dy: b.y - a.y };
     }
     for (const id in s.snapped) if (--s.snapped[id] <= 0) delete s.snapped[id];   // breakaway vines grow back
+    if (L.dev.glass.length || L.dev.chase.length) updateRound3(w, ev);
+    const vx0 = p.vx, vy0 = p.vy;
     movePlayer(w, input, ev, carry);
+    glassHits(w, ev, vx0, vy0);
     w.input = input;
     grabs(w, ev);
     bumpers(w, ev);
     hammers(w, ev);
+    barrels(w, ev);
     if (traps(w, ev)) return ev;
     zones(w, ev);
     hazards(w, ev);
@@ -1276,7 +1424,9 @@ export function snapshot(s) {
     for (const k in s.seesaw) seesaw[k] = { ...s.seesaw[k] };
     const drops = {};
     for (const k in s.drops || {}) drops[k] = { ...s.drops[k] };
-    return { ...s, p: { ...s.p }, crumble, seesaw, fired: { ...s.fired }, blown: { ...s.blown }, planes: { ...s.planes }, gates: { ...s.gates }, sink: { ...s.sink }, snapped: { ...(s.snapped || {}) }, drops };
+    const chase = {};
+    for (const k in s.chase || {}) chase[k] = { ...s.chase[k] };
+    return { ...s, p: { ...s.p }, crumble, seesaw, fired: { ...s.fired }, blown: { ...s.blown }, planes: { ...s.planes }, gates: { ...s.gates }, sink: { ...s.sink }, snapped: { ...(s.snapped || {}) }, drops, chase, glass: { ...(s.glass || {}) }, fuse: { ...(s.fuse || {}) } };
 }
 export function restore(w, snap) { w.s = snapshot(snap); }
 
@@ -1317,6 +1467,8 @@ function timedKey(L, s, p) {
         near(sh, Math.min(sh._x0, ex), Math.max(sh._x0, ex), Math.min(sh._y0, ey), Math.max(sh._y0, ey));
     }
     for (const g of L.dev.gate) if (g.period) near(g, g.x, g.x + g.w, g.y, g.y + g.h);
+    for (const v of L.dev.saw) if (v.to) { const r = v.r || TOYS.SAW_R; near(v, Math.min(v.x, v.to[0]) - r, Math.max(v.x, v.to[0]) + r, Math.min(v.y, v.to[1]) - r, Math.max(v.y, v.to[1]) + r); }
+    for (const b of L.dev.ball) { const r = b.r || TOYS.BALL_R; near(b, b.x - b.len - r, b.x + b.len + r, b.y - r, b.y + b.len + r); }
     for (const v of L.dev.vine) {
         // A vine on a rail: where its peg is matters while you're on it or near it.
         if (!v.to) continue;
@@ -1355,6 +1507,17 @@ export function hashState(w, withCoins = false) {
     if (p.pogo) k += ',P';
     if (p.zoom > 0) k += `,z${Math.floor(p.zoom / 10)}`;
     for (const id in s.drops) { const d = L.byId[id], st = s.drops[id]; if (Math.abs(d.x - p.x) < 14 && p.y > d.y - 4) k += `,d${id}:${st.st}:${st.st === 2 ? Math.round(st.y * 2) : Math.floor(st.f / 10)}`; }
+    for (const c of L.dev.chase) {
+        // The chase: how far ahead of its spikes you are (to a quarter tile) is what matters.
+        const st = s.chase[c.id];
+        if (!st) continue;
+        const f = st.d, rel = c.dir === 'r' ? p.x - (c.x + f) : c.dir === 'l' ? (c.x + c.w - f) - (p.x + P.W) : c.dir === 'u' ? (c.y + c.h - f) - (p.y + P.H) : p.y - (c.y + f);
+        k += `,C${c.id}:${st.f > 0 ? 'f' + Math.floor(st.f / 6) : f >= c._len ? 'E' : Math.min(60, Math.round(rel * 4))}`;
+    }
+    for (const id in s.glass) { const g = L.byId[id]; if (Math.abs(g.x - p.x) < 16 && Math.abs(g.y - p.y) < 12) k += `,G${id}:${Math.floor(s.glass[id] / 30)}`; }
+    for (const id in s.fuse) k += `,f${id}:${s.fuse[id]}`;
+    for (const b of L.dev.barrel) if (b.id in s.fired && s.t - s.fired[b.id] < TOYS.BARREL_BACK && Math.abs(b.x - p.x) < 12) k += `,e${b.id}:${Math.floor((s.t - s.fired[b.id]) / 30)}`;
+    for (const b of L.dev.ball) if (b.id in s.fired && s.t - s.fired[b.id] < TOYS.BALL_COOL) k += `,l${b.id}`;
     for (const m of L.dev.mine) if (m.id in s.fired && s.t - s.fired[m.id] < TOYS.MINE_BACK && Math.abs(m.x - p.x) < 10) k += `,m${m.id}:${Math.floor((s.t - s.fired[m.id]) / 30)}`;
     if (p.wall || p.kick > 0) k += `,w${p.wall}${p.kick > 0 ? 'k' : ''}`;
     for (const id in s.planes) { const d = L.byId[id]; if (id !== p.plane && Math.abs(d.x - p.x) < 8 && Math.abs(d.y - p.y) < 8) k += `,q${id}`; }

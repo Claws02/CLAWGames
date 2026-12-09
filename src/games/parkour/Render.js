@@ -53,7 +53,7 @@ function puff(view, x, y, n, color, speed = 3, life = 0.6, size = 0.12, g = 0) {
     }
 }
 
-const WORDS = { bonk: ['BONK!', '#ff8c42'], fling: ['WHEEE!', '#2fd67b'], boom: ['BOOM!', '#ff8c42'], boost: ['ZOOM!', '#3b9dff'], crash: ['CRASH!', '#8f95a3'], snap: ['SNAP!', '#ff5a5f'], whee: ['WHEE!', '#ff5a9e'], tube_out: ['ZOOM!', '#3b9dff'], hand: ['THWIP!', '#ff4d8d'], warp: ['POOF!', '#a970ff'], click: ['CLICK!', '#2fd67b'], plane: ['WHOOSH!', '#3b9dff'], walljump: ['HUP!', '#ff9f43'], bump: ['BONK!', '#ff4d6d'], pop: ['POP!', '#d98cff'], bounce: ['BOING!', '#ff5a9e'], spring: ['BOING!', '#ff5a5f'], cannon_fire: ['WHEEE!', '#3b9dff'], splash: ['SPLOSH!', '#3b9dff'], flip: ['WHOA!', '#a970ff'], win: ['YAY!', '#2fd67b'], death: ['OOF!', '#8f95a3'] };
+const WORDS = { bonk: ['BONK!', '#ff8c42'], fling: ['WHEEE!', '#2fd67b'], boom: ['BOOM!', '#ff8c42'], boost: ['ZOOM!', '#3b9dff'], crash: ['CRASH!', '#8f95a3'], smash: ['SMASH!', '#7fb8e6'], kaboom: ['KABOOM!', '#ff5a1f'], wham: ['WHAM!', '#ff8c42'], chase: ['RUN!', '#ff3b3b'], snap: ['SNAP!', '#ff5a5f'], whee: ['WHEE!', '#ff5a9e'], tube_out: ['ZOOM!', '#3b9dff'], hand: ['THWIP!', '#ff4d8d'], warp: ['POOF!', '#a970ff'], click: ['CLICK!', '#2fd67b'], plane: ['WHOOSH!', '#3b9dff'], walljump: ['HUP!', '#ff9f43'], bump: ['BONK!', '#ff4d6d'], pop: ['POP!', '#d98cff'], bounce: ['BOING!', '#ff5a9e'], spring: ['BOING!', '#ff5a5f'], cannon_fire: ['WHEEE!', '#3b9dff'], splash: ['SPLOSH!', '#3b9dff'], flip: ['WHOA!', '#a970ff'], win: ['YAY!', '#2fd67b'], death: ['OOF!', '#8f95a3'] };
 
 /** React to this frame's events: dust, sparkles, splashes, squashes, somersaults, comic words. */
 export function fx(view, events, w) {
@@ -904,6 +904,90 @@ function drawTraps(ctx, w, view, T, th) {
             ctx.fillStyle = '#ff5a5f';
             ctx.beginPath(); ctx.moveTo(X - vx * hl, Y - vy * hl); ctx.lineTo(X - vx * hl * 0.4 + vy * T * 0.2, Y - vy * hl * 0.4 + vx * T * 0.2); ctx.lineTo(X - vx * hl * 0.4 - vy * T * 0.2, Y - vy * hl * 0.4 - vx * T * 0.2); ctx.fill();
             ctx.fillStyle = '#c9ced8'; ctx.beginPath(); ctx.moveTo(X + vx * hl * 1.25, Y + vy * hl * 1.25); ctx.lineTo(X + vx * hl * 0.7 + vy * T * 0.1, Y + vy * hl * 0.7 + vx * T * 0.1); ctx.lineTo(X + vx * hl * 0.7 - vy * T * 0.1, Y + vy * hl * 0.7 - vx * T * 0.1); ctx.fill();
+        }
+    }
+    drawRound3(ctx, w, view, T, blink);
+}
+
+/** Bonus round 3: glass panes, barrels, buzzsaws, wrecking balls and the spike chase. */
+function drawRound3(ctx, w, view, T, blink) {
+    const { L, s } = w;
+    if (!L.dev.saw || !World.sawAt) return;                // an older World.js still cached
+    const { sawAt, ballAt, chaseBox, barrelUp, glassUp } = World;
+    for (const g of L.dev.glass) {
+        const X = g.x * T, Y = g.y * T, Wd = g.w * T, Hd = g.h * T;
+        if (glassUp(w, g)) {
+            // A pane of glass: pale blue, a white shine across it, a frame.
+            ctx.fillStyle = '#bfe6ff99'; ctx.fillRect(X, Y, Wd, Hd);
+            ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = Math.max(1, T * 0.06);
+            for (let a = 0.3; a < g.w + g.h; a += 1.4) { ctx.beginPath(); ctx.moveTo(X + Math.min(a, g.w) * T, Y + Math.max(0, a - g.w) * T); ctx.lineTo(X + Math.max(0, a - g.h) * T, Y + Math.min(a, g.h) * T); ctx.stroke(); }
+            ctx.strokeStyle = '#7fb8e6'; ctx.lineWidth = Math.max(1, T * 0.05); ctx.strokeRect(X, Y, Wd, Hd);
+        } else {
+            // Smashed: shards tumbling for a moment.
+            const age = TOYS.GLASS_BACK - s.glass[g.id];
+            if (age < 30) {
+                ctx.fillStyle = '#bfe6ffaa';
+                for (let i = 0; i < g.w * g.h * 4; i++) {
+                    const fx = (i * 0.618) % 1, fy = (i * 0.382) % 1, sx = X + fx * Wd + (fx - 0.5) * age * T * 0.08, sy = Y + fy * Hd + age * age * T * 0.004;
+                    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + T * 0.18, sy + T * 0.05); ctx.lineTo(sx + T * 0.05, sy + T * 0.2); ctx.fill();
+                }
+            }
+        }
+    }
+    for (const b of L.dev.barrel) {
+        const X = b.x * T, Y = b.y * T;
+        if (barrelUp(w, b) || b.id in s.fuse) {
+            // A red barrel with dark bands and a yellow warning disc; a lit fuse flashes white.
+            const lit = b.id in s.fuse && blink;
+            ctx.fillStyle = lit ? '#ffffff' : '#d93b3b'; roundRect(ctx, X + T * 0.14, Y + T * 0.1, T * 0.72, T * 0.9, T * 0.12);
+            ctx.fillStyle = '#7a1f1f'; ctx.fillRect(X + T * 0.14, Y + T * 0.24, T * 0.72, T * 0.08); ctx.fillRect(X + T * 0.14, Y + T * 0.8, T * 0.72, T * 0.08);
+            ctx.fillStyle = '#ffd84a'; circle(ctx, X + T * 0.5, Y + T * 0.55, T * 0.17);
+            ctx.fillStyle = '#2b2f38'; ctx.font = `bold ${Math.round(T * 0.24)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', X + T * 0.5, Y + T * 0.56);
+        } else {
+            const age = s.t - s.fired[b.id];
+            if (age < 16) {
+                // KABOOM: a ring of fire as big as the blast.
+                const r = TOYS.BARREL_R * T * Math.min(1, (age + 2) / 8);
+                ctx.fillStyle = age < 8 ? '#ffd84acc' : '#ff8c4288'; circle(ctx, X + T * 0.5, Y + T * 0.5, r);
+                ctx.fillStyle = '#ffffffaa'; circle(ctx, X + T * 0.5, Y + T * 0.5, r * 0.45);
+            }
+        }
+    }
+    for (const v of L.dev.saw) {
+        // A buzzsaw: a toothed silver disc spinning, on its rail if it has one.
+        const r = (v.r || TOYS.SAW_R) * T;
+        if (v.to) { ctx.strokeStyle = '#5c637288'; ctx.lineWidth = Math.max(2, T * 0.1); ctx.setLineDash([T * 0.2, T * 0.14]); ctx.beginPath(); ctx.moveTo(v.x * T, v.y * T); ctx.lineTo(v.to[0] * T, v.to[1] * T); ctx.stroke(); ctx.setLineDash([]); }
+        const c = sawAt(v, s.t), X = c.x * T, Y = c.y * T, a0 = view.t * 14;
+        ctx.fillStyle = '#c9ced8'; ctx.beginPath();
+        for (let i = 0; i < 24; i++) { const a = a0 + (i / 24) * Math.PI * 2, rr = i % 2 ? r * 0.8 : r; ctx.lineTo(X + Math.cos(a) * rr, Y + Math.sin(a) * rr); }
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#8f95a3'; circle(ctx, X, Y, r * 0.6);
+        ctx.fillStyle = '#ff5a5f'; circle(ctx, X, Y, r * 0.2);
+    }
+    for (const b of L.dev.ball) {
+        // A wrecking ball: a chain from its bolt and a big dark ball with a shine.
+        const c = ballAt(b, s.t), r = (b.r || TOYS.BALL_R) * T;
+        ctx.strokeStyle = '#5c6372'; ctx.lineWidth = Math.max(2, T * 0.1); ctx.setLineDash([T * 0.16, T * 0.08]);
+        ctx.beginPath(); ctx.moveTo(b.x * T, b.y * T); ctx.lineTo(c.x * T, c.y * T); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#3a3f4b'; circle(ctx, b.x * T, b.y * T, T * 0.18);
+        ctx.fillStyle = '#2b2f38'; circle(ctx, c.x * T, c.y * T, r);
+        ctx.fillStyle = '#5c6372'; circle(ctx, c.x * T - r * 0.35, c.y * T - r * 0.35, r * 0.28);
+    }
+    for (const c of L.dev.chase) {
+        // The spike chase: a dark red wall with spikes on its front edge (waiting at the start, then creeping).
+        const box = chaseBox(w, c) || (c.dir === 'r' ? { x: c.x, y: c.y, w: 0, h: c.h } : c.dir === 'l' ? { x: c.x + c.w, y: c.y, w: 0, h: c.h } : c.dir === 'u' ? { x: c.x, y: c.y + c.h, w: c.w, h: 0 } : { x: c.x, y: c.y, w: c.w, h: 0 });
+        const X = box.x * T, Y = box.y * T, Wd = box.w * T, Hd = box.h * T;
+        ctx.fillStyle = '#5a1420'; ctx.fillRect(X, Y, Wd, Hd);
+        ctx.fillStyle = '#7a1f2b'; for (let i = 0; i < 6; i++) ctx.fillRect(X + (Wd * i) / 6, Y, Math.max(1, Wd / 12), Hd);
+        ctx.fillStyle = blink && w.s.chase[c.id] ? '#ff8a8a' : '#e6e9ef';
+        const along = c.dir === 'r' || c.dir === 'l', n = Math.max(2, Math.round((along ? c.h : c.w) * 2)), sz = T * 0.4;
+        for (let i = 0; i < n; i++) {
+            ctx.beginPath();
+            if (c.dir === 'r') { const ex = X + Wd, sy = Y + (i / n) * c.h * T, st = (c.h * T) / n; ctx.moveTo(ex, sy); ctx.lineTo(ex + sz, sy + st / 2); ctx.lineTo(ex, sy + st); }
+            else if (c.dir === 'l') { const ex = X, sy = Y + (i / n) * c.h * T, st = (c.h * T) / n; ctx.moveTo(ex, sy); ctx.lineTo(ex - sz, sy + st / 2); ctx.lineTo(ex, sy + st); }
+            else if (c.dir === 'u') { const ey = Y, sx = X + (i / n) * c.w * T, st = (c.w * T) / n; ctx.moveTo(sx, ey); ctx.lineTo(sx + st / 2, ey - sz); ctx.lineTo(sx + st, ey); }
+            else { const ey = Y + Hd, sx = X + (i / n) * c.w * T, st = (c.w * T) / n; ctx.moveTo(sx, ey); ctx.lineTo(sx + st / 2, ey + sz); ctx.lineTo(sx + st, ey); }
+            ctx.fill();
         }
     }
 }
