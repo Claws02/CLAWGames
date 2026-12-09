@@ -20,7 +20,7 @@ import { DT, P, BOUNCE, SLIP, SWING, GRAV, TOYS, TILE, SOLID_TILES, TICK_TILES }
 
 const EPS = 1e-6;
 export const NO_INPUT = Object.freeze({ l: false, r: false, u: false, d: false, j: false });
-const TYPES = ['spring', 'cannon', 'fan', 'magnet', 'rope', 'vine', 'mover', 'seesaw', 'lowg', 'flip', 'coin', 'flag', 'portal', 'sign', 'bumper', 'bubble', 'train', 'plane', 'pogo', 'rack', 'button', 'gate', 'hook', 'duck', 'warp', 'slide', 'tube', 'wheel', 'hammer'];
+const TYPES = ['spring', 'cannon', 'fan', 'magnet', 'rope', 'vine', 'mover', 'seesaw', 'lowg', 'flip', 'coin', 'flag', 'portal', 'sign', 'bumper', 'bubble', 'train', 'plane', 'pogo', 'rack', 'button', 'gate', 'hook', 'duck', 'warp', 'slide', 'tube', 'wheel', 'hammer', 'dropper', 'crusher', 'boost', 'mine', 'shooter'];
 /** Things you ride on top of: toy cars, elevators, trains. */
 const isRide = d => !!d && (d.type === 'mover' || d.type === 'train' || d.type === 'duck');
 
@@ -120,11 +120,20 @@ export function compile(level) {
         const tx = k % W, ty = (k - tx) / W;
         for (let y = Math.max(0, ty - 6); y <= Math.min(H - 1, ty + 6); y++) for (let x = Math.max(0, tx - 8); x <= Math.min(W - 1, tx + 8); x++) nearTick[y * W + x] = 1;
     }
+    // Dart shooters: how far each one's darts fly (to the first wall along its line).
+    for (const sh of dev.shooter) {
+        const v = DART_DIR[sh.dir] || DART_DIR.r;
+        sh._v = v;
+        sh._x0 = sh.x + 0.5 + v[0] * 0.5; sh._y0 = sh.y + 0.5 + v[1] * 0.5;
+        let n = 0, tx = sh.x + v[0], ty = sh.y + v[1];
+        while (n < 60 && tx >= 0 && tx < W && ty >= 0 && ty < H && !SOLID_TILES.has(grid[ty][tx])) { n++; tx += v[0]; ty += v[1]; }
+        sh._range = Math.max(0, n - TOYS.DART_LEN);
+    }
     // The loop length of everything that moves on its own (movers, sweeping cannons):
     // the solver keys states by the phase within it.
     let cycle = 1;
     const gcd = (a, b) => (b ? gcd(b, a % b) : a);
-    for (const d of [...dev.mover, ...dev.vine.filter(v => v.to), ...dev.hammer, ...dev.cannon.filter(c => c.aim.length > 1), ...(ticks.length ? [{ period: tick }] : [])]) {
+    for (const d of [...dev.mover, ...dev.vine.filter(v => v.to), ...dev.hammer, ...dev.crusher, ...dev.shooter, ...dev.gate.filter(g => g.period), ...dev.cannon.filter(c => c.aim.length > 1), ...(ticks.length ? [{ period: tick }] : [])]) {
         const per = Math.max(1, Math.round(d.period || 1));
         cycle = (cycle * per) / gcd(cycle, per);
         if (cycle > 100000) cycle = 100000;
@@ -140,7 +149,7 @@ function initialState(L) {
     for (const sw of L.dev.seesaw) seesaw[sw.id] = { m: sw.tilt || 0, pm: sw.tilt || 0, w: 0 };
     return {
         t: 0, p: spawnPlayer(L, L.start.x, L.start.y, 1),
-        crumble: {}, seesaw, fired: {}, blown: {}, planes: {}, gates: {}, sink: {}, snapped: {},
+        crumble: {}, seesaw, fired: {}, blown: {}, planes: {}, gates: {}, sink: {}, snapped: {}, drops: {},
         coins: 0, check: -1, checkG: 1, checkPogo: false,
         won: false, deaths: 0,
     };
@@ -153,7 +162,7 @@ function spawnPlayer(L, tx, ty, g) {
         coy: 0, buf: 0, prevJ: false, jumping: false,
         rope: null, ropeR: 0, cannon: null, cf: 0, regrab: 0, wet: false, lowg: false, bubble: null, bt: 0,
         wall: 0, wallSide: 0, wallT: 0, kick: 0, plane: null, fanV: 0, pogo: false, bounced: false, warpCool: 0,
-        tube: null, td: 0, tubeCool: 0, lastVine: null, vineCool: 0, vt: 0,
+        tube: null, td: 0, tubeCool: 0, lastVine: null, vineCool: 0, vt: 0, zoom: 0,
         peak: g > 0 ? ty + 1 : -ty,      // the highest point since you left the ground (along gravity)
     };
 }
@@ -214,6 +223,38 @@ export function hammerAt(h, t) {
     return { a, x: h.x + h.len * sinP(a), y: h.y + h.len * cosP(a) };
 }
 /** A point along a marble tube, d tiles from its mouth (the end once d passes its length). */
+const DART_DIR = { l: [-1, 0], r: [1, 0], u: [0, -1], d: [0, 1] };
+const phaseOf = (d, t) => { const per = Math.max(2, Math.round(d.period)); return ((((t + (d.phase || 0)) % per) + per) % per); };
+/** How many frames a gate has left open (0 = shut): a timed shutter by the clock, a castle gate by its button. */
+export function gateLeft(w, g) {
+    if (g.period) { const ph = phaseOf(g, w.s.t); return ph < g.open ? g.open - ph : 0; }
+    return w.s.gates[g.id] || 0;
+}
+/** A crusher's top-left at frame t: waits up, slams to `to`, holds, lifts slowly back. Also how far down it is (0…1). */
+export function crusherAt(c, t) {
+    const per = Math.max(2, Math.round(c.period)), slam = c.slam || TOYS.CRUSH_SLAM, hold = c.hold || TOYS.CRUSH_HOLD, rise = c.rise || TOYS.CRUSH_RISE;
+    const rest = Math.max(0, per - slam - hold - rise);
+    let k = phaseOf(c, t), u;
+    if (k < rest) u = 0;
+    else if ((k -= rest) < slam) { const a = (k + 1) / slam; u = a * a; }
+    else if ((k -= slam) < hold) u = 1;
+    else { k -= hold; u = 1 - Math.min(1, (k + 1) / rise); }
+    return { x: c.x + (c.to[0] - c.x) * u, y: c.y + (c.to[1] - c.y) * u, u, warn: u === 0 && phaseOf(c, t) >= rest - 30 };
+}
+/** The darts a shooter has in the air at frame t: their middles. */
+export function dartsAt(sh, t) {
+    const out = [], sp = (sh.speed || TOYS.DART_SPEED) * DT, per = Math.max(2, Math.round(sh.period));
+    for (let a = phaseOf(sh, t); a * sp <= sh._range; a += per) {
+        const d = a * sp + TOYS.DART_LEN / 2;
+        out.push({ x: sh._x0 + sh._v[0] * d, y: sh._y0 + sh._v[1] * d });
+    }
+    return out;
+}
+/** A falling spike's box right now (it hangs in its tile, then drops). */
+export function dropBox(w, d) {
+    const st = w.s.drops[d.id];
+    return { x: d.x + 0.15, y: d.y + 0.05 + (st && st.st === 2 ? st.y : 0), w: 0.7, h: 0.85, st: st ? st.st : 0, f: st ? st.f : 0 };
+}
 export function tubeAt(tb, d) {
     let r = Math.max(0, d);
     for (const g of tb._seg) {
@@ -238,7 +279,7 @@ export function solidAt(w, x, y) {
     if (w.L.gateCell && x >= 0 && x < w.L.W && y >= 0 && y < w.L.H) {
         // A closed gate is a wall (and, like a tick-tock block, lets you out if it shuts around you).
         const k = y * w.L.W + x, g = w.L.gateCell.get(k);
-        if (g && !(w.s.gates[g.id] > 0)) return !w.ghost?.has(k);
+        if (g && !(gateLeft(w, g) > 0)) return !w.ghost?.has(k);
     }
     if (t === TILE.CRUMBLE) return (w.s.crumble[y * w.L.W + x]?.st || 0) < 2;
     // A tick-tock block that comes on around you lets you out first (w.ghost: the ones you were inside at the start of the frame).
@@ -667,6 +708,7 @@ function movePlayer(w, input, ev, carry) {
     if (p.warpCool > 0) p.warpCool--;
     if (p.tubeCool > 0) p.tubeCool--;
     if (p.vineCool > 0) p.vineCool--;
+    if (p.zoom > 0) p.zoom--;
     p.bounced = false;
 
     if (p.tube) return inTube(w, ev);
@@ -712,7 +754,9 @@ function movePlayer(w, input, ev, carry) {
             const belt = gt === TILE.BELT_L ? -SLIP.CONVEYOR : gt === TILE.BELT_R ? SLIP.CONVEYOR : 0;
             const ice = gt === TILE.ICE;
             const a = dir !== 0 ? (ice ? SLIP.ICE_ACC : P.ACC_GROUND) : (ice ? SLIP.ICE_FRICTION : P.FRICTION);
-            p.vx = approach(p.vx, dir * run + belt + drift, a * DT);
+            // Just off a boost pad: the floor only drags you back to a run gently (unless you push against it).
+            if (p.zoom > 0 && Math.abs(p.vx) > run && dir !== -Math.sign(p.vx)) p.vx = approach(p.vx, Math.sign(p.vx) * run, P.AIR_DRAG * 2 * DT);
+            else p.vx = approach(p.vx, dir * run + belt + drift, a * DT);
         } else if (dir !== 0 && Math.sign(p.vx) === dir && Math.abs(p.vx) > run) {
             p.vx -= dir * Math.min(Math.abs(p.vx) - run, P.AIR_DRAG * DT);      // a launch keeps its speed
         } else if (dir !== 0) {
@@ -1075,6 +1119,77 @@ function hammers(w, ev) {
     }
 }
 
+/** Let go of whatever you're riding or hanging on (a blast or a bonk). */
+function knockLoose(w, ev, why) {
+    const { L, s } = w;
+    const p = s.p;
+    if (p.bubble) { ev.push({ type: 'pop', id: p.bubble, why }); p.bubble = null; }
+    if (p.rope) { if (L.byId[p.rope].type === 'vine') { p.lastVine = p.rope; p.vineCool = SWING.VINE_REGRAB; } p.rope = null; p.regrab = SWING.REGRAB; }
+    if (p.plane) { s.planes[p.plane] = TOYS.PLANE_BACK; ev.push({ type: 'unplane', id: p.plane, why }); p.plane = null; }
+    p.grounded = false; p.coy = 0; p.jumping = false; p.buf = 0; p.climb = false;
+    p.peak = p.g > 0 ? p.y + P.H : -p.y;
+}
+
+/**
+ * The Happy Wheels pieces: falling spikes, crushers and darts (back to the flag), landmines (BOOM, up you
+ * go) and boost pads (ZOOM). Returns true if the hero was sent back to the flag.
+ */
+function traps(w, ev) {
+    const { L, s } = w;
+    const p = s.p;
+    const cx = p.x + P.W / 2, cy = p.y + P.H / 2;
+    const hit = (x, y, ww, hh) => overlaps(p.x + 0.05, p.y + 0.05, P.W - 0.1, P.H - 0.1, x, y, ww, hh);
+    // Falling spikes: pass under one and it shakes, then drops; it breaks on whatever it hits and grows back.
+    for (const d of L.dev.dropper) {
+        let st = s.drops[d.id];
+        if (!st) {
+            if (!p.tube && Math.abs(cx - (d.x + 0.5)) < (d.reach || TOYS.DROP_REACH) && p.y > d.y + 0.5 && p.y < d.y + (d.depth || 14)) {
+                st = s.drops[d.id] = { st: 1, f: TOYS.DROP_WARN, y: 0, vy: 0 };
+                ev.push({ type: 'shake', id: d.id });
+            }
+        } else if (st.st === 1) {
+            if (--st.f <= 0) { st.st = 2; st.y = 0; st.vy = 0; }
+        } else if (st.st === 2) {
+            st.vy = Math.min(TOYS.DROP_MAX, st.vy + TOYS.DROP_G * DT);
+            st.y += st.vy * DT;
+            const tip = d.y + 0.9 + st.y;
+            if (tip > L.H + 2 || solidAt(w, d.x, Math.floor(tip))) { st.st = 3; st.f = TOYS.DROP_BACK; ev.push({ type: 'crash', id: d.id, x: d.x + 0.5, y: Math.min(L.H, tip) }); }
+        } else if (--st.f <= 0) delete s.drops[d.id];
+        if (p.tube) continue;
+        const b = dropBox(w, d);
+        if (b.st !== 3 && hit(b.x, b.y, b.w, b.h)) { respawn(w, ev, 'spikes'); return true; }
+    }
+    if (p.tube || p.cannon) return false;
+    for (const c of L.dev.crusher) {
+        const at = crusherAt(c, s.t);
+        if (hit(at.x, at.y, c.w, c.h)) { respawn(w, ev, 'crush'); return true; }
+    }
+    for (const sh of L.dev.shooter) {
+        const along = sh._v[0] !== 0, lw = along ? TOYS.DART_LEN : 0.3, lh = along ? 0.3 : TOYS.DART_LEN;
+        for (const d of dartsAt(sh, s.t)) if (hit(d.x - lw / 2, d.y - lh / 2, lw, lh)) { respawn(w, ev, 'dart'); return true; }
+    }
+    for (const m of L.dev.mine) {
+        if (m.id in s.fired && s.t - s.fired[m.id] < TOYS.MINE_BACK) continue;
+        if (!playerOver(p, m.x + 0.15, m.y + 0.65, 0.7, 0.35)) continue;
+        const dx = cx - (m.x + 0.5);
+        knockLoose(w, ev, 'boom');
+        p.vx += Math.abs(dx) < 0.1 ? 0 : Math.sign(dx) * TOYS.MINE_SIDE;
+        p.vy = -p.g * TOYS.MINE_V * (m.power || 1);
+        s.fired[m.id] = s.t;
+        ev.push({ type: 'boom', id: m.id });
+        break;
+    }
+    for (const b of L.dev.boost) {
+        if (p.rope || p.bubble || p.plane || p.vy * p.g < -0.5) continue;
+        if (!playerOver(p, b.x, b.y + 0.7, b.w || 2, 0.3)) continue;
+        if (p.zoom < TOYS.BOOST_TIME - 6) ev.push({ type: 'boost', id: b.id });
+        p.vx = b.dir * TOYS.BOOST * (b.power || 1);
+        p.zoom = TOYS.BOOST_TIME;
+        if (b.lift) { p.vy = -p.g * b.lift; p.grounded = false; p.coy = 0; p.jumping = false; p.peak = p.g > 0 ? p.y + P.H : -p.y; }
+    }
+    return false;
+}
+
 function zones(w, ev) {
     const { L, s } = w;
     const p = s.p;
@@ -1146,6 +1261,7 @@ export function step(w, input = NO_INPUT) {
     grabs(w, ev);
     bumpers(w, ev);
     hammers(w, ev);
+    if (traps(w, ev)) return ev;
     zones(w, ev);
     hazards(w, ev);
     if (!L.hub) checkGoal(w, ev);
@@ -1158,7 +1274,9 @@ export function snapshot(s) {
     for (const k in s.crumble) crumble[k] = { st: s.crumble[k].st, f: s.crumble[k].f };
     const seesaw = {};
     for (const k in s.seesaw) seesaw[k] = { ...s.seesaw[k] };
-    return { ...s, p: { ...s.p }, crumble, seesaw, fired: { ...s.fired }, blown: { ...s.blown }, planes: { ...s.planes }, gates: { ...s.gates }, sink: { ...s.sink }, snapped: { ...(s.snapped || {}) } };
+    const drops = {};
+    for (const k in s.drops || {}) drops[k] = { ...s.drops[k] };
+    return { ...s, p: { ...s.p }, crumble, seesaw, fired: { ...s.fired }, blown: { ...s.blown }, planes: { ...s.planes }, gates: { ...s.gates }, sink: { ...s.sink }, snapped: { ...(s.snapped || {}) }, drops };
 }
 export function restore(w, snap) { w.s = snapshot(snap); }
 
@@ -1185,6 +1303,20 @@ function timedKey(L, s, p) {
         if (dx < h.len + 1.5 && dy > -2 && dy < h.len + 2) k += p.rope && L.byId[p.rope].type === 'vine' ? `,${h.id}:${Math.floor(((((s.t + (h.phase || 0)) % h.period) + h.period) % h.period) / Math.max(6, Math.round(h.period / 16)))}` : `,${h.id}${ph(h, h.period)}`;
         else if (dx < h.len + 8 && dy > -3 && dy < h.len + 3) k += `,${h.id}~${Math.floor(((((s.t + (h.phase || 0)) % h.period) + h.period) % h.period) / Math.max(6, Math.round(h.period / 12)))}`;
     }
+    // Crushers, dart shooters and timed shutters: their moment matters near them (to 6 frames), a little way
+    // off coarser (you'll be there soon). On a vine coarser still, or the search drowns in swings × moments.
+    const vineOn = p.rope && L.byId[p.rope].type === 'vine';
+    const near = (d, x0, x1, y0, y1) => {
+        const per = Math.max(2, Math.round(d.period)), cx = p.x + P.W / 2;
+        if (cx > x0 - 4 && cx < x1 + 4 && p.y > y0 - 5 && p.y < y1 + 4) k += vineOn ? `,${d.id}:${Math.floor(phaseOf(d, s.t) / Math.max(6, Math.round(per / 20)))}` : `,${d.id}${Math.floor(phaseOf(d, s.t) / 6)}`;
+        else if (cx > x0 - 14 && cx < x1 + 14 && p.y > y0 - 10 && p.y < y1 + 8) k += `,${d.id}~${Math.floor(phaseOf(d, s.t) / Math.max(6, Math.round(per / 12)))}`;
+    };
+    for (const c of L.dev.crusher) near(c, Math.min(c.x, c.to[0]), Math.max(c.x, c.to[0]) + c.w, Math.min(c.y, c.to[1]), Math.max(c.y, c.to[1]) + c.h);
+    for (const sh of L.dev.shooter) {
+        const ex = sh._x0 + sh._v[0] * (sh._range + TOYS.DART_LEN), ey = sh._y0 + sh._v[1] * (sh._range + TOYS.DART_LEN);
+        near(sh, Math.min(sh._x0, ex), Math.max(sh._x0, ex), Math.min(sh._y0, ey), Math.max(sh._y0, ey));
+    }
+    for (const g of L.dev.gate) if (g.period) near(g, g.x, g.x + g.w, g.y, g.y + g.h);
     for (const v of L.dev.vine) {
         // A vine on a rail: where its peg is matters while you're on it or near it.
         if (!v.to) continue;
@@ -1221,6 +1353,9 @@ export function hashState(w, withCoins = false) {
     if (p.bubble) k += `,b${p.bubble}:${Math.floor(p.bt / 40)}`;
     if (p.plane) k += `,p${p.plane}:${Math.round(p.fanV / 2)}`;
     if (p.pogo) k += ',P';
+    if (p.zoom > 0) k += `,z${Math.floor(p.zoom / 10)}`;
+    for (const id in s.drops) { const d = L.byId[id], st = s.drops[id]; if (Math.abs(d.x - p.x) < 14 && p.y > d.y - 4) k += `,d${id}:${st.st}:${st.st === 2 ? Math.round(st.y * 2) : Math.floor(st.f / 10)}`; }
+    for (const m of L.dev.mine) if (m.id in s.fired && s.t - s.fired[m.id] < TOYS.MINE_BACK && Math.abs(m.x - p.x) < 10) k += `,m${m.id}:${Math.floor((s.t - s.fired[m.id]) / 30)}`;
     if (p.wall || p.kick > 0) k += `,w${p.wall}${p.kick > 0 ? 'k' : ''}`;
     for (const id in s.planes) { const d = L.byId[id]; if (id !== p.plane && Math.abs(d.x - p.x) < 8 && Math.abs(d.y - p.y) < 8) k += `,q${id}`; }
     for (const id in s.gates) {

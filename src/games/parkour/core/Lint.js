@@ -74,6 +74,10 @@ function dataLayer(level, errors, warnings, { hub = false } = {}) {
         if (d.type === 'plane' && d.dir !== 1 && d.dir !== -1) errors.push(`device ${d.id || 'plane'}: dir must be 1 or -1`);
         if (d.type === 'button' && !(level.devices || []).some(g => g.type === 'gate' && g.id === d.gate)) errors.push(`device ${d.id || 'button'}: no gate with id '${d.gate}'`);
         if (d.type === 'gate' && !d.id) errors.push('device gate: needs an id (its button names it)');
+        if (d.type === 'gate' && d.period && !(d.open > 0 && d.open < d.period)) errors.push(`device ${d.id}: a timed shutter needs 0 < open < period`);
+        if (d.type === 'crusher' && (!Array.isArray(d.to) || !inside(d.to[0], d.to[1]) || (d.slam || 10) + (d.hold || 30) + (d.rise || 60) > d.period)) errors.push(`device ${d.id || 'crusher'}: needs 'to' inside the map and slam + hold + rise ≤ period`);
+        if (d.type === 'boost' && d.dir !== 1 && d.dir !== -1) errors.push(`device ${d.id || 'boost'}: dir must be 1 or -1`);
+        if (d.type === 'shooter' && !['l', 'r', 'u', 'd'].includes(d.dir)) errors.push(`device ${d.id || 'shooter'}: dir must be 'l', 'r', 'u' or 'd'`);
         if (d.type === 'warp' && !(level.devices || []).some(o => o.type === 'warp' && o.id === d.to)) errors.push(`device ${d.id || 'warp'}: no warp box with id '${d.to}' to come out of`);
     }
     if (!hub) {

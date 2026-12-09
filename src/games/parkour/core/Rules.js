@@ -148,6 +148,20 @@ export const TOYS = {
     HAMMER_BONK: 9,                        // …bonks you the way it's swinging this fast…
     HAMMER_UP: 7,                          // …and up this fast (never back to the flag by itself)
     HAMMER_COOL: 30,                       // frames before the same hammer can bonk you again
+    // Bonus: the Happy Wheels pieces
+    DROP_WARN: 30,                         // a falling spike shakes this many frames after you pass under it…
+    DROP_REACH: 1.2,                       // …(your middle within this of its middle, anywhere below it)…
+    DROP_G: 45, DROP_MAX: 20,              // …then falls (tiles/s², tiles/s), breaks on the floor…
+    DROP_BACK: 180,                        // …and is back on the ceiling after this
+    CRUSH_SLAM: 10, CRUSH_HOLD: 30, CRUSH_RISE: 60,   // a crusher slams in this many frames, holds, lifts slowly (frames; per-crusher slam/hold/rise)
+    BOOST: 18,                             // a boost pad fires you its way this fast (tiles/s; × power)…
+    BOOST_TIME: 40,                        // …and for this many frames the floor doesn't slow you to a run (only a gentle drag)
+    MINE_V: 21,                            // a landmine blows you up this fast (≈ 5.8 tiles; × power)…
+    MINE_SIDE: 4,                          // …and away from its middle this fast
+    MINE_BACK: 150,                        // frames before it's armed again
+    DART_SPEED: 6,                         // a dart shooter's darts fly this fast (tiles/s; per-shooter speed)…
+    DART_LEN: 0.7,                         // …and are this long
+    DART_WARN: 30,                         // its muzzle glows this many frames before each shot
 };
 
 // Tile alphabet for maps. Anything else is a checker error.
@@ -186,7 +200,7 @@ export const DEVICES = {
     pogo:    ['x', 'y'],                   // a pogo stick stand (tile x, y): touch it and you bounce everywhere (even on spikes) until water or a rack
     rack:    ['x', 'y'],                   // a pogo rack (tile x, y): touch it and you put the pogo stick down
     button:  ['x', 'y', 'gate'],           // a floor button (tile x, y): stand on it and gate `gate` opens for `time` frames
-    gate:    ['x', 'y', 'w', 'h'],         // a toy-castle gate: solid tiles (x, y, w, h) unless its button holds it open
+    gate:    ['x', 'y', 'w', 'h'],         // a toy-castle gate: solid tiles (x, y, w, h) unless its button holds it open; or a timed shutter: period + open (frames open at the start of each period) + phase
     hook:    ['x', 'y'],                   // a hook for the sticky hand (JUMP in the air near it): swing from it; pull: true reels you in
     duck:    ['x', 'y', 'w', 'to', 'period'],   // a rubber duck boat floating on the water (top-left x, y), drifting to `to` and back; sink: true sinks while you stand on it
     warp:    ['x', 'y', 'to'],             // a warp toy box (tile x, y): land on it and you pop out of box `to`; g: -1 for a box on the ceiling
@@ -195,4 +209,10 @@ export const DEVICES = {
     tube:    ['path'],                     // a marble tube: its centre line [[x,y],…]; in at the first point's mouth, out of the last; power (× TUBE_OUT)
     wheel:   ['x', 'y', 'r', 'seats', 'w', 'period'],   // a toy Ferris wheel: centre (x, y), radius r, `seats` seats w wide that ride round once every `period` frames; dir 1 clockwise, -1 not
     hammer:  ['x', 'y', 'len', 'amp', 'period'],        // a swinging toy hammer: pivot (x, y), arm len, swings ±amp radians and back every `period` frames; phase; r (head)
+    // Bonus: the Happy Wheels pieces
+    dropper: ['x', 'y'],                   // a falling spike hanging in tile (x, y): pass under it and it shakes, then drops; reach
+    crusher: ['x', 'y', 'w', 'h', 'to', 'period'],     // a spiky block (top-left x, y; w × h) that slams to `to` [x, y] and lifts back, once a period; phase, slam, hold, rise; touching it = back to the flag
+    boost:   ['x', 'y', 'dir'],            // a boost pad on the floor of tile (x, y), w wide (default 2): fires you dir ±1 at BOOST × power; lift (tiles/s up)
+    mine:    ['x', 'y'],                   // a landmine on the floor of tile (x, y): touch it and BOOM, up you go (× power); rearms
+    shooter: ['x', 'y', 'dir', 'period'],  // a dart shooter in tile (x, y) firing 'l' | 'r' | 'u' | 'd' every period frames (phase, speed); darts fly till a wall
 };

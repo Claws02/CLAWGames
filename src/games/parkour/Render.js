@@ -53,7 +53,7 @@ function puff(view, x, y, n, color, speed = 3, life = 0.6, size = 0.12, g = 0) {
     }
 }
 
-const WORDS = { bonk: ['BONK!', '#ff8c42'], fling: ['WHEEE!', '#2fd67b'], snap: ['SNAP!', '#ff5a5f'], whee: ['WHEE!', '#ff5a9e'], tube_out: ['ZOOM!', '#3b9dff'], hand: ['THWIP!', '#ff4d8d'], warp: ['POOF!', '#a970ff'], click: ['CLICK!', '#2fd67b'], plane: ['WHOOSH!', '#3b9dff'], walljump: ['HUP!', '#ff9f43'], bump: ['BONK!', '#ff4d6d'], pop: ['POP!', '#d98cff'], bounce: ['BOING!', '#ff5a9e'], spring: ['BOING!', '#ff5a5f'], cannon_fire: ['WHEEE!', '#3b9dff'], splash: ['SPLOSH!', '#3b9dff'], flip: ['WHOA!', '#a970ff'], win: ['YAY!', '#2fd67b'], death: ['OOF!', '#8f95a3'] };
+const WORDS = { bonk: ['BONK!', '#ff8c42'], fling: ['WHEEE!', '#2fd67b'], boom: ['BOOM!', '#ff8c42'], boost: ['ZOOM!', '#3b9dff'], crash: ['CRASH!', '#8f95a3'], snap: ['SNAP!', '#ff5a5f'], whee: ['WHEE!', '#ff5a9e'], tube_out: ['ZOOM!', '#3b9dff'], hand: ['THWIP!', '#ff4d8d'], warp: ['POOF!', '#a970ff'], click: ['CLICK!', '#2fd67b'], plane: ['WHOOSH!', '#3b9dff'], walljump: ['HUP!', '#ff9f43'], bump: ['BONK!', '#ff4d6d'], pop: ['POP!', '#d98cff'], bounce: ['BOING!', '#ff5a9e'], spring: ['BOING!', '#ff5a5f'], cannon_fire: ['WHEEE!', '#3b9dff'], splash: ['SPLOSH!', '#3b9dff'], flip: ['WHOA!', '#a970ff'], win: ['YAY!', '#2fd67b'], death: ['OOF!', '#8f95a3'] };
 
 /** React to this frame's events: dust, sparkles, splashes, squashes, somersaults, comic words. */
 export function fx(view, events, w) {
@@ -100,15 +100,20 @@ export function draw(ctx, w, view, cssW, cssH, top = 0, bottom = 0, dt = 1 / 60)
     const playH = Math.max(80, cssH - top - bottom);
     // Portrait: the whole course height (16 rows) in view. Landscape: closer in, 11 rows.
     const rows = cssW > cssH ? 11 : 16;
-    const T = view.tile = Math.max(18, Math.floor(Math.min(playH / Math.min(L.H, rows), cssW / 9.5)));
+    // Bonus courses pull back (15 tiles across, not 9.5), and look ahead while you hang on a vine: the next hazard is on screen while you swing.
+    const across = L.level.bonus ? 15 : 9.5;
+    const T = view.tile = Math.max(18, Math.floor(Math.min(playH / Math.min(L.H, L.level.bonus ? rows + 3 : rows), cssW / across)));
     const p = s.p;
     if (p.vx > 0.3) view.face = 1; else if (p.vx < -0.3) view.face = -1;
     const px = p.x + P.W / 2, py = p.y + P.H / 2;
     const viewTW = cssW / T, viewTH = playH / T;
     const clamp = (v, lo, hi, short) => (hi < lo ? short : Math.max(lo, Math.min(hi, v)));
-    const lead = Math.max(-2, Math.min(2, p.vx * 0.25));
+    const onVine = L.level.bonus && p.rope && L.byId[p.rope]?.type === 'vine';
+    view.vlead = (view.vlead || 0) + ((onVine ? 4 : 0) - (view.vlead || 0)) * Math.min(1, dt * 2);
+    const lead = Math.max(-2, Math.min(2, p.vx * 0.25)) * (onVine ? 0.3 : 1) + view.vlead;
     const tx = clamp(px + lead - viewTW / 2, 0, L.W - viewTW, (L.W - viewTW) / 2);
-    const ty = clamp(py - viewTH / 2, 0, L.H - viewTH, L.H - viewTH);
+    const fallLead = L.level.bonus ? Math.max(-1, Math.min(3, p.vy * 0.2 * p.g)) : 0;   // falling: look down at what's coming
+    const ty = clamp(py + fallLead - viewTH / 2, 0, L.H - viewTH, L.H - viewTH);
     const k = Math.min(1, dt * 7);
     view.camX = view.camX == null ? tx : view.camX + (tx - view.camX) * k;
     view.camY = view.camY == null ? ty : view.camY + (ty - view.camY) * k;
@@ -410,10 +415,11 @@ function drawDevices(ctx, w, view, T, th) {
     for (const sl of L.dev.slide) drawSlide(ctx, w, sl, T, th);
     for (const tb of L.dev.tube) drawTube(ctx, tb, T, th);
     for (const hm of L.dev.hammer) drawHammer(ctx, hm, s, T, th);
+    drawTraps(ctx, w, view, T, th);
     for (const tr of L.dev.train) drawTrain(ctx, tr, s, view, T, th);
     for (const g of L.dev.gate) {
         // A toy-castle gate: bars down when it's shut; up (and blinking before it shuts) when it's open.
-        const left = s.gates[g.id] || 0, open = left > 0;
+        const left = World.gateLeft ? World.gateLeft(w, g) : (s.gates[g.id] || 0), open = left > 0;
         const X = g.x * T, Y = g.y * T, Wd = g.w * T, Hd = g.h * T;
         const lift = open ? (left < 60 && Math.floor(left / 6) % 2 === 0 ? 0.55 : 0.85) : 0;
         ctx.fillStyle = '#6b4b2a'; ctx.fillRect(X - T * 0.08, Y - T * 0.15, Wd + T * 0.16, T * 0.2);
@@ -828,6 +834,78 @@ function drawTube(ctx, tb, T, th) {
     ctx.beginPath(); ctx.arc(mx, my, T * 0.55, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = '#7fb6d9'; ctx.lineWidth = Math.max(2, T * 0.1);
     ctx.beginPath(); ctx.arc(ex, ey, T * 0.48, 0, Math.PI * 2); ctx.stroke();
+}
+
+/** The Happy Wheels pieces: boost pads, landmines, falling spikes, crushers (with where they'll slam), dart shooters. */
+function drawTraps(ctx, w, view, T, th) {
+    const { L, s } = w;
+    if (!World.crusherAt || !L.dev.boost) return;          // an older World.js still cached: nothing to draw
+    const { crusherAt, dartsAt, dropBox } = World;
+    const blink = Math.floor(view.t * 4) % 2 === 0;
+    for (const b of L.dev.boost) {
+        // A boost pad: a yellow strip with arrows racing its way.
+        const X = b.x * T, Y = (b.y + 1) * T, Wd = (b.w || 2) * T;
+        ctx.fillStyle = '#5c6372'; roundRect(ctx, X, Y - T * 0.22, Wd, T * 0.22, T * 0.06);
+        ctx.fillStyle = '#ffd84a'; roundRect(ctx, X + T * 0.05, Y - T * 0.19, Wd - T * 0.1, T * 0.14, T * 0.05);
+        const off = ((view.t * 2) % 1) * 0.5;
+        ctx.fillStyle = '#ff8c42';
+        for (let a = 0.2 + off; a < (b.w || 2) - 0.2; a += 0.5) {
+            const ax = X + (b.dir > 0 ? a : (b.w || 2) - a) * T;
+            ctx.beginPath(); ctx.moveTo(ax - b.dir * T * 0.12, Y - T * 0.18); ctx.lineTo(ax + b.dir * T * 0.08, Y - T * 0.12); ctx.lineTo(ax - b.dir * T * 0.12, Y - T * 0.06); ctx.fill();
+        }
+    }
+    for (const m of L.dev.mine) {
+        // A landmine: a dome with a light that blinks red while armed (grey while it's spent).
+        const spent = m.id in s.fired && s.t - s.fired[m.id] < TOYS.MINE_BACK;
+        const X = (m.x + 0.5) * T, Y = (m.y + 1) * T;
+        ctx.fillStyle = '#3a3f4b'; ctx.beginPath(); ctx.ellipse(X, Y - T * 0.1, T * 0.44, T * 0.3, 0, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#ffd84a'; ctx.fillRect(X - T * 0.48, Y - T * 0.14, T * 0.96, T * 0.14);
+        ctx.fillStyle = '#3a3f4b'; for (let i = -2; i <= 1; i++) ctx.fillRect(X + i * T * 0.24 + T * 0.04, Y - T * 0.14, T * 0.1, T * 0.14);
+        ctx.fillStyle = spent ? '#8f95a3' : blink ? '#ff3b3b' : '#7a1f1f'; circle(ctx, X, Y - T * 0.38, T * 0.11);
+    }
+    for (const d of L.dev.dropper) {
+        // A falling spike: a block with a spike under it; it shakes before it drops, and it's gone a while once broken.
+        const b = dropBox(w, d);
+        if (b.st === 3) continue;
+        const jig = b.st === 1 ? (blink ? 1 : -1) * T * 0.06 : 0;
+        const X = b.x * T + jig, Y = b.y * T;
+        ctx.fillStyle = '#7d8597'; roundRect(ctx, X, Y, b.w * T, b.h * T * 0.4, T * 0.06);
+        ctx.fillStyle = b.st === 1 ? '#ff5a5f' : '#c9ced8';
+        ctx.beginPath(); ctx.moveTo(X, Y + b.h * T * 0.4); ctx.lineTo(X + b.w * T / 2, Y + b.h * T); ctx.lineTo(X + b.w * T, Y + b.h * T * 0.4); ctx.fill();
+    }
+    for (const c of L.dev.crusher) {
+        // A crusher: a heavy block with spikes on the face that slams; a dashed outline shows where it lands.
+        const at = crusherAt(c, s.t), X = at.x * T, Y = at.y * T, Wd = c.w * T, Hd = c.h * T;
+        const dx = Math.sign(c.to[0] - c.x), dy = Math.sign(c.to[1] - c.y);
+        ctx.save(); ctx.setLineDash([T * 0.15, T * 0.12]); ctx.strokeStyle = at.warn && blink ? '#ff5a5fcc' : '#ff5a5f55'; ctx.lineWidth = Math.max(1, T * 0.05);
+        ctx.strokeRect(c.to[0] * T, c.to[1] * T, Wd, Hd); ctx.restore();
+        ctx.fillStyle = '#5c6372'; roundRect(ctx, X, Y, Wd, Hd, T * 0.1);
+        ctx.fillStyle = '#7d8597'; roundRect(ctx, X + T * 0.12, Y + T * 0.12, Wd - T * 0.24, Hd - T * 0.24, T * 0.08);
+        ctx.fillStyle = '#c9ced8';
+        const n = Math.max(2, Math.round((dy ? c.w : c.h) * 2.5));
+        for (let i = 0; i < n; i++) {
+            ctx.beginPath();
+            if (dy) { const ex = dy > 0 ? Y + Hd : Y, sx = X + (i / n) * Wd; ctx.moveTo(sx, ex); ctx.lineTo(sx + Wd / n / 2, ex + dy * T * 0.28); ctx.lineTo(sx + Wd / n, ex); }
+            else { const ex = dx > 0 ? X + Wd : X, sy = Y + (i / n) * Hd; ctx.moveTo(ex, sy); ctx.lineTo(ex + dx * T * 0.28, sy + Hd / n / 2); ctx.lineTo(ex, sy + Hd / n); }
+            ctx.fill();
+        }
+    }
+    for (const sh of L.dev.shooter) {
+        // A dart shooter: a barrel poking out of its block, glowing just before it fires; darts with red flights.
+        const per = Math.max(2, Math.round(sh.period)), ph = ((((s.t + (sh.phase || 0)) % per) + per) % per);
+        const warn = ph >= per - TOYS.DART_WARN;
+        const cx = (sh.x + 0.5) * T, cy = (sh.y + 0.5) * T, [vx, vy] = sh._v;
+        ctx.fillStyle = '#4a4f5c'; roundRect(ctx, sh.x * T + T * 0.08, sh.y * T + T * 0.08, T * 0.84, T * 0.84, T * 0.12);
+        ctx.fillStyle = warn ? (blink ? '#ff5a5f' : '#ffb347') : '#2b2f38'; circle(ctx, cx + vx * T * 0.38, cy + vy * T * 0.38, T * 0.2);
+        for (const d of dartsAt(sh, s.t)) {
+            const X = d.x * T, Y = d.y * T, hl = TOYS.DART_LEN * T / 2;
+            ctx.strokeStyle = '#5c6372'; ctx.lineWidth = Math.max(3, T * 0.13);
+            ctx.beginPath(); ctx.moveTo(X - vx * hl, Y - vy * hl); ctx.lineTo(X + vx * hl, Y + vy * hl); ctx.stroke();
+            ctx.fillStyle = '#ff5a5f';
+            ctx.beginPath(); ctx.moveTo(X - vx * hl, Y - vy * hl); ctx.lineTo(X - vx * hl * 0.4 + vy * T * 0.2, Y - vy * hl * 0.4 + vx * T * 0.2); ctx.lineTo(X - vx * hl * 0.4 - vy * T * 0.2, Y - vy * hl * 0.4 - vx * T * 0.2); ctx.fill();
+            ctx.fillStyle = '#c9ced8'; ctx.beginPath(); ctx.moveTo(X + vx * hl * 1.25, Y + vy * hl * 1.25); ctx.lineTo(X + vx * hl * 0.7 + vy * T * 0.1, Y + vy * hl * 0.7 + vx * T * 0.1); ctx.lineTo(X + vx * hl * 0.7 - vy * T * 0.1, Y + vy * hl * 0.7 - vx * T * 0.1); ctx.fill();
+        }
+    }
 }
 
 /** A swinging toy hammer: the pivot bolt, the arm, and the big soft mallet head. */

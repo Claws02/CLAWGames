@@ -55,6 +55,7 @@ const LADDER_MACROS = [];
 for (const n of [8, 20]) for (const v of [B.u, B.d]) LADDER_MACROS.push({ n, bits: () => v, air: 0 });
 for (const d of [-1, 0, 1]) MACROS.push({ n: 45, bits: () => dirBits(d) | B.j, air: dirBits(d) | B.j });
 const AIR_MAX = 120;
+const FALL_SPLIT = 24;       // frames of a flat-out fall before the search decides again (mid-air)
 // Settled = a place to decide from: standing, holding on, inside something, sliding down velcro, flying a plane, or a pogo bounce.
 const settled = p => p.grounded || p.rope || p.cannon || p.wet || p.climb || p.bubble || p.plane || p.bounced || (p.wall && p.vy * p.g > 0);
 
@@ -284,6 +285,10 @@ export function search(w0, reached, target, opts = {}) {
             for (let f = 0; !hit && w.s.deaths === deaths && !settled(w.s.p) && (f < AIR_MAX || w.s.p.tube); f++) {   // (a marble tube always runs to its end)
                 push(mac.air);
                 if (reached(w)) hit = true;
+                // A long fall (a spiky shaft): once you're falling flat out, decide again from here, so the
+                // search can steer one way past one shelf and the other way past the next. Opt-in per course
+                // (`fallSplit: true`): elsewhere it only widens the search.
+                if (L.level.fallSplit && f >= FALL_SPLIT && w.s.p.vy * w.s.p.g >= P.MAX_FALL - 0.01 && !w.s.p.tube) break;
             }
             if (w.s.deaths !== deaths) {
                 if (opts.deathEscapes) return { found: true, died: true, states: nodes.length, capped, w };   // the traps check: back to a flag is a way out
