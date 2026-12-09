@@ -50,16 +50,20 @@ export const SWING = {
     DAMP: 0.08,                            // swings slowly lose speed
     LET_GO_UP: 4,                          // JUMP off a swing adds this much lift
     REGRAB: 18,                            // frames before you can catch a swing again
-    // The jungle vine (bonus courses): a momentum rope. Catch it anywhere along its length (higher up =
-    // a shorter, quicker swing), it keeps its speed, and letting go flings you with all of it.
+    // The jungle vine (bonus courses): a real rope. HOLD JUMP to catch one and hang on, let go of JUMP
+    // to fly. It only pulls (swing above its peg and it goes slack until it snaps tight again), it loses
+    // a little speed every swing, and you build a swing by pumping ◀ ▶ the way you're swinging.
     VINE_GRAB: 0.9,                        // reach to catch a vine, tiles from its line
-    VINE_TOP: 1,                           // …but not this close to its anchor
-    VINE_PUMP: 12,                         // ◀ ▶ on a vine pushes this hard
-    VINE_DAMP: 0.02,                       // vines barely lose speed
-    VINE_MAX: 16,                          // fastest swing (tiles/s)
-    VINE_FLING: 1.25,                      // letting go keeps this share of your swing speed…
-    VINE_UP: 3,                            // …plus this much lift
+    VINE_TOP: 1,                           // …but not this close to its peg
+    VINE_SHORT: 5,                         // and you hold on at least this far down (catch it higher and it's slack until you drop)
+    VINE_CATCH: 0.7,                       // catching a vine keeps this share of your speed (the jolt)
+    VINE_PUMP: 9,                          // ◀ ▶ pushes this hard along the swing (tiles/s²): with the swing adds, against it brakes
+    VINE_DAMP: 0.1,                        // a swing slowly dies out (per second)
+    VINE_MAX: 22,                          // fastest swing (tiles/s)
+    VINE_FLING: 1.05,                      // letting go keeps this share of your speed…
+    VINE_UP: 2,                            // …plus this much lift
     VINE_REGRAB: 24,                       // frames before you can catch the SAME vine again (others: at once)
+    VINE_GROW: 240,                        // a breakaway vine (snap: frames you can hang on) grows back after this
     CRUMBLE_SHAKE: 24,                     // frames standing on an ABC block before it falls
     CRUMBLE_BACK: 150,                     // frames before it's back
     SEESAW_PUSH: 2.2,                      // how hard your weight tips a seesaw (slope/s² per tile from the pivot)
@@ -166,7 +170,7 @@ export const DEVICES = {
     fan:     ['x', 'y', 'w', 'h', 'ax', 'ay'],   // a push zone (tiles/s²); `lift`: how fast it carries a paper plane up (tiles/s, default ay × PLANE_FAN)
     magnet:  ['x', 'y', 'r', 'pull'],      // pulls you toward (x, y) inside radius r
     rope:    ['x', 'y', 'len'],            // a yo-yo swing anchored at (x, y)
-    vine:    ['x', 'y', 'len'],            // a jungle vine (momentum rope) hanging from (x, y): catch it anywhere along len
+    vine:    ['x', 'y', 'len'],            // a jungle vine hanging from its peg (x, y): hold JUMP to catch it anywhere along len; snap: frames before it breaks; to + period: the peg rides a rail (like a toy car)
     mover:   ['x', 'y', 'w', 'to', 'period'],   // a toy car shuttling (x,y) ↔ to [x,y]; stand on top
     seesaw:  ['x', 'y', 'half'],           // a ruler on an eraser: pivot (x, y), half-length
     lowg:    ['x', 'y', 'w', 'h'],         // balloon zone

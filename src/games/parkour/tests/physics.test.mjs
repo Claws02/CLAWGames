@@ -655,47 +655,64 @@ const box = (Wd, Hh, fill = () => '.') => Array.from({ length: Hh }, (_, y) => (
     ok(Math.abs(Math.abs(lo.a) - 1.1) < 1e-9 && Math.abs(Math.abs(hi.a) - 1.1) < 1e-9 && Math.sign(lo.a) !== Math.sign(hi.a), 'and out to its full swing, both ways');
 }
 
-// Jungle vines (bonus): a momentum rope
+// Jungle vines (bonus): a real rope. Hold JUMP to hang on, let go to fly; pump in rhythm; slack; snap; rails
 {
-    const Wd = 60, map = [];
-    for (let y = 0; y < 22; y++) { let r = ''; for (let x = 0; x < Wd; x++) r += (y === 0 || y === 21 || x === 0 || x === Wd - 1) ? '#' : (y >= 9 && x <= 5) ? '#' : y === 20 ? '^' : '.'; map.push(r); }
-    map[8] = map[8].slice(0, 2) + 'S' + map[8].slice(3);
-    map[20] = map[20].slice(0, 57) + '##' + '#';
-    map[19] = map[19].slice(0, 58) + 'G' + map[19].slice(59);
-    const L1 = lvl(map, [{ type: 'vine', id: 'v1', x: 9, y: 2, len: 8 }, { type: 'vine', id: 'v2', x: 22, y: 2, len: 8 }]);
-    // catch high or low: the swing is as long as where you caught it
-    const w = compile(L1); let ev = [];
-    for (let i = 0; i < 120 && !w.s.p.rope; i++) ev.push(...step(w, I({ r: true })));
-    const r0 = w.s.p.ropeR;
-    ok(w.s.p.rope === 'v1' && r0 > SWING.VINE_TOP && r0 <= 8 + 1e-9, `running off a ledge catches the vine partway down (${r0.toFixed(2)} of 8 tiles)`);
-    // it keeps its speed (in open air, well away from the ledge): five seconds on, nearly as fast
-    const wa = compile(lvl(map, [{ type: 'vine', id: 'va', x: 30, y: 2, len: 8 }]));
-    Object.assign(wa.s.p, { x: 30 - P.W / 2, y: 10 - P.H / 2, vx: 9, vy: 0, grounded: false, rope: 'va', ropeR: 8 });
-    { const w = wa;
-    let fast = 0;
-    for (let i = 0; i < 300; i++) { step(w, NO_INPUT); fast = Math.max(fast, Math.hypot(w.s.p.vx, w.s.p.vy)); }
-    let fast2 = 0;
-    for (let i = 0; i < 300; i++) { step(w, NO_INPUT); fast2 = Math.max(fast2, Math.hypot(w.s.p.vx, w.s.p.vy)); }
-    ok(w.s.p.rope === 'va' && fast2 > fast * 0.85, `a vine barely slows down (top speed ${fast.toFixed(1)} → ${fast2.toFixed(1)} five seconds later)`);
-    // pumping can't go past the cap
-    let top = 0;
-    for (let i = 0; i < 900; i++) { const right = w.s.p.vx >= 0; step(w, I({ r: right, l: !right })); top = Math.max(top, Math.hypot(w.s.p.vx, w.s.p.vy)); }
-    ok(top <= SWING.VINE_MAX + 1e-6 && top > SWING.VINE_MAX * 0.8, `pumping builds the swing up to its cap (${top.toFixed(1)}, cap ${SWING.VINE_MAX})`);
-    }
-    // the fling: let go on the forward swing and you fly with more than the swing's speed
-    for (let i = 0; i < 400 && !(w.s.p.vx > 6 && w.s.p.vy < 0); i++) step(w, I({ r: true }));
-    const sv = w.s.p.vx;
-    ev = run(w, i => I({ j: i === 0 }), 1);
-    ok(ev.some(e => e.type === 'fling') && !w.s.p.rope && w.s.p.vx > sv * 1.1 && w.s.p.vx > P.RUN, `JUMP flings you on faster than a run (vx ${sv.toFixed(1)} → ${w.s.p.vx.toFixed(1)})`);
+    const Wd = 60, Hd = 30, map = [];
+    for (let y = 0; y < Hd; y++) { let r = ''; for (let x = 0; x < Wd; x++) r += (y === 0 || y === Hd - 1 || x === 0 || x === Wd - 1) ? '#' : '.'; map.push(r); }
+    map[Hd - 2] = '#S' + map[Hd - 2].slice(2);
+    const AX = 30, AY = 3;
+    const hang = (devs, id, len, deg, extra = {}) => {
+        const w = compile(lvl(map, devs)), a = deg * Math.PI / 180;
+        Object.assign(w.s.p, { x: AX + Math.sin(a) * len - P.W / 2, y: AY + Math.cos(a) * len - P.H / 2, vx: 0, vy: 0, grounded: false, rope: id, ropeR: len, vt: 0, ...extra });
+        return w;
+    };
+    const ang = w => Math.abs(Math.atan2(w.s.p.x + P.W / 2 - AX, w.s.p.y + P.H / 2 - AY) * 180 / Math.PI);
+    const V = [{ type: 'vine', id: 'v', x: AX, y: AY, len: 9 }];
+    // passing a vine without holding JUMP: you fly straight past it; holding JUMP: you catch it
+    const fly = held => { const w = compile(lvl(map, V)); Object.assign(w.s.p, { x: AX - 3, y: 8, vx: 8, vy: 0, grounded: false }); let got = false; for (let i = 0; i < 40; i++) { step(w, I({ j: held })); if (w.s.p.rope) { got = true; break; } } return { got, w }; };
+    ok(!fly(false).got, 'flying past a vine without holding JUMP: you sail past it');
+    const c = fly(true);
+    ok(c.got && c.w.s.p.ropeR < 9 && c.w.s.p.ropeR > SWING.VINE_TOP, `holding JUMP catches it, partway up (${c.w.s.p.ropeR.toFixed(2)} of 9 tiles)`);
+    const sp0 = 8, sp1 = Math.hypot(c.w.s.p.vx, c.w.s.p.vy);
+    ok(sp1 < sp0 * 0.85, `the jolt of catching costs speed (${sp0} → ${sp1.toFixed(1)})`);
+    // let go of JUMP: you fly with the swing
+    { const w = hang(V, 'v', 9, 50); let f = 0; for (; f < 200 && !(w.s.p.vx > 6); f++) step(w, I({ j: true }));
+      const vx = w.s.p.vx, ev = run(w, I({ j: false }), 1);
+      ok(ev.some(e => e.type === 'fling') && !w.s.p.rope && w.s.p.vx >= vx * SWING.VINE_FLING - 0.01, `letting go of JUMP flings you on (vx ${vx.toFixed(1)} → ${w.s.p.vx.toFixed(1)})`); }
+    // a free swing keeps most of its energy
+    { const w = hang(V, 'v', 9, 80); let top = 0; run(w, I({ j: true }), 120); for (let i = 0; i < 120; i++) { step(w, I({ j: true })); top = Math.max(top, ang(w)); }
+      ok(w.s.p.rope === 'v' && top > 55 && top < 80, `left alone, a swing slowly dies out (80° → ${top.toFixed(0)}° after 3 s)`); }
+    // pumping the way you swing builds it; just holding ▶ doesn't
+    { const w = hang(V, 'v', 9, 5); let top = 0; for (let i = 0; i < 360; i++) { step(w, I({ j: true, r: w.s.p.vx > 0, l: w.s.p.vx <= 0 })); if (i > 300) top = Math.max(top, ang(w)); }
+      const w2 = hang(V, 'v', 9, 5); let top2 = 0; for (let i = 0; i < 360; i++) { step(w2, I({ j: true, r: true })); top2 = Math.max(top2, ang(w2)); }
+      ok(top > 70 && top2 < 30, `pumping in rhythm builds a big swing (${top.toFixed(0)}° in 6 s); holding ▶ only rocks you (${top2.toFixed(0)}°)`); }
+    // a short vine pumped over the top goes slack (you fly free) and snaps tight again
+    { const V5 = [{ type: 'vine', id: 'v', x: AX, y: AY + 6, len: 5 }];
+      const w = compile(lvl(map, V5)); Object.assign(w.s.p, { x: AX - P.W / 2, y: AY + 6 + 5 - P.H / 2, vx: 0, vy: 0, grounded: false, rope: 'v', ropeR: 5, vt: 0 });
+      let slack = 0, tight = 0;
+      for (let i = 0; i < 600 && w.s.p.rope; i++) { step(w, I({ j: true, r: w.s.p.vx > 0, l: w.s.p.vx <= 0 })); const d = Math.hypot(w.s.p.x + P.W / 2 - AX, w.s.p.y + P.H / 2 - (AY + 6)); if (d < w.s.p.ropeR - 0.1) slack++; else if (slack) tight++; }
+      ok(slack > 0 && tight > 0, `pumped over the top, the rope goes slack (${slack} frames) and snaps tight again`); }
+    // a breakaway vine gives way, and grows back
+    { const VS = [{ type: 'vine', id: 'fr', x: AX, y: AY, len: 9, snap: 60 }];
+      const w = hang(VS, 'fr', 9, 30); const ev = run(w, I({ j: true }), 61);
+      ok(ev.some(e => e.type === 'snap') && !w.s.p.rope && w.s.snapped.fr > 0, 'a frayed vine snaps after its time, and you fall');
+      run(w, NO_INPUT, SWING.VINE_GROW + 1);
+      ok(!w.s.snapped.fr, 'and it grows back'); }
+    // a vine on a rail carries you along
+    { const VR = [{ type: 'vine', id: 'rv', x: AX - 6, y: AY, len: 9, to: [AX + 6, AY], period: 240 }];
+      const w = compile(lvl(map, VR)); Object.assign(w.s.p, { x: AX - 6 - P.W / 2, y: AY + 9 - P.H / 2, vx: 0, vy: 0, grounded: false, rope: 'rv', ropeR: 9, vt: 0 });
+      const x0 = w.s.p.x; run(w, I({ j: true }), 120);
+      ok(w.s.p.rope === 'rv' && w.s.p.x - x0 > 6, `a vine on a rail carries you along (${(w.s.p.x - x0).toFixed(1)} tiles in 2 s)`); }
     // you can't catch the same vine straight back, but the next one catches at once
-    const w2 = compile(L1); w2.s.p.rope = null;
-    w2.s.p.x = 9 - P.W / 2; w2.s.p.y = 6; w2.s.p.lastVine = 'v1'; w2.s.p.vineCool = 10; w2.s.p.grounded = false;
-    step(w2, NO_INPUT);
-    ok(!w2.s.p.rope, 'a vine you just let go of won\'t catch you again straight away');
-    const w3 = compile(L1); w3.s.p.x = 22 - P.W / 2; w3.s.p.y = 6; w3.s.p.lastVine = 'v1'; w3.s.p.vineCool = 10; w3.s.p.grounded = false;
-    step(w3, NO_INPUT);
-    ok(w3.s.p.rope === 'v2', 'but the next vine catches you straight away');
-    ok(hashState(w3).includes('rv2:'), 'the solver keys where on a vine you hang');
+    { const VV = [{ type: 'vine', id: 'v1', x: 20, y: AY, len: 9 }, { type: 'vine', id: 'v2', x: 34, y: AY, len: 9 }];
+      const w2 = compile(lvl(map, VV)); Object.assign(w2.s.p, { x: 20 - P.W / 2, y: 8, lastVine: 'v1', vineCool: 10, grounded: false }); step(w2, I({ j: true }));
+      ok(!w2.s.p.rope, 'a vine you just let go of won\'t catch you again straight away');
+      const w3 = compile(lvl(map, VV)); Object.assign(w3.s.p, { x: 34 - P.W / 2, y: 8, lastVine: 'v1', vineCool: 10, grounded: false }); step(w3, I({ j: true }));
+      ok(w3.s.p.rope === 'v2' && hashState(w3).includes('rv2:'), 'but the next vine catches you straight away (and the solver keys where you hang)'); }
+    // caught right by its peg, you still hold on VINE_SHORT down: slack until you drop to it
+    { const VV = [{ type: 'vine', id: 'v2', x: 34, y: AY, len: 9 }];
+      const w = compile(lvl(map, VV)); Object.assign(w.s.p, { x: 34 - P.W / 2, y: AY + 2 - P.H / 2, vx: 0, vy: 0, grounded: false }); step(w, I({ j: true }));
+      ok(w.s.p.rope === 'v2' && Math.abs(w.s.p.ropeR - SWING.VINE_SHORT) < 1e-9, `caught by its peg, you hold on ${SWING.VINE_SHORT} tiles down (${w.s.p.ropeR?.toFixed(2)})`); }
 }
 
 console.log(`\n${pass} passed${fail ? `, ${fail} FAILED` : ''}`);
