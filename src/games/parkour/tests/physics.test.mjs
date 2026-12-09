@@ -1,6 +1,6 @@
 // Physics checks for Playroom Parkour's engine: each mechanic does what it says.
 //   node src/games/parkour/tests/physics.test.mjs
-import { compile, step, NO_INPUT, hashState, coinCount, moverPos, solidAt, ridePos, toFlag, hammerAt } from '../core/World.js';
+import { compile, step, NO_INPUT, hashState, coinCount, moverPos, solidAt, ridePos, toFlag, hammerAt, crusherAt, dartsAt, gateLeft } from '../core/World.js';
 import { lintTraps } from '../core/Lint.js';
 import { P, GRAV, SLIP, SWING, BOUNCE, TOYS } from '../core/Rules.js';
 
@@ -713,6 +713,70 @@ const box = (Wd, Hh, fill = () => '.') => Array.from({ length: Hh }, (_, y) => (
     { const VV = [{ type: 'vine', id: 'v2', x: 34, y: AY, len: 9 }];
       const w = compile(lvl(map, VV)); Object.assign(w.s.p, { x: 34 - P.W / 2, y: AY + 2 - P.H / 2, vx: 0, vy: 0, grounded: false }); step(w, I({ j: true }));
       ok(w.s.p.rope === 'v2' && Math.abs(w.s.p.ropeR - SWING.VINE_SHORT) < 1e-9, `caught by its peg, you hold on ${SWING.VINE_SHORT} tiles down (${w.s.p.ropeR?.toFixed(2)})`); }
+}
+
+// ── Bonus: the Happy Wheels pieces ──
+{
+    // A timed shutter: a wall with a window that's open only part of each period.
+    const map = FLOOR.map((r, y) => (y >= 1 && y <= 6 ? r.slice(0, 10) + '#' + r.slice(11) : r));
+    const G = [{ type: 'gate', id: 'sh', x: 10, y: 7, w: 1, h: 3, period: 120, open: 40 }];
+    const w = compile(lvl(map, G));
+    ok(gateLeft(w, G[0]) > 0 && !solidAt(w, 10, 8), 'a timed shutter starts open (its window is clear)');
+    run(w, NO_INPUT, 45);
+    ok(gateLeft(w, w.L.byId.sh) === 0 && solidAt(w, 10, 8), 'and shuts once its open time is up');
+    const w2 = compile(lvl(map, G)); run(w2, NO_INPUT, 45); run(w2, I({ r: true }), 60);
+    ok(w2.s.p.x < 10, `you can't run through it shut (stopped at ${w2.s.p.x.toFixed(1)})`);
+    const w3 = compile(lvl(map, G)); Object.assign(w3.s.p, { x: 7 }); run(w3, I({ r: true }), 50);
+    ok(w3.s.p.x > 11, 'but run through while it\'s open and you\'re past');
+}
+{
+    // A falling spike: pass under it and it shakes, then drops; stand still under it and it's back to the flag.
+    const D = [{ type: 'dropper', id: 'dp', x: 6, y: 2 }, { type: 'flag', x: 2, y: 9 }];
+    const w = compile(lvl(FLOOR, D)); run(w, I({ r: true }), 40); const ev = run(w, I({ r: false }), 20);
+    const stood = compile(lvl(FLOOR, D)); Object.assign(stood.s.p, { x: 6.15 }); const ev2 = run(stood, NO_INPUT, 90);
+    ok(ev2.some(e => e.type === 'shake') && ev2.some(e => e.type === 'death' && e.why === 'spikes'), 'stand under a falling spike and it shakes, drops, and it\'s back to the flag');
+    const runner = compile(lvl(FLOOR, D)); const ev3 = run(runner, I({ r: true }), 120);
+    ok(ev3.some(e => e.type === 'shake') && ev3.some(e => e.type === 'crash') && !ev3.some(e => e.type === 'death'), 'keep running and it misses you, breaking on the floor');
+    run(runner, NO_INPUT, TOYS.DROP_BACK + 5);
+    ok(!runner.s.drops.dp && !ev.some(e => e.type === 'death'), 'and it grows back on the ceiling');
+}
+{
+    // A crusher slams down and lifts; touching it is back to the flag.
+    const C = [{ type: 'crusher', id: 'cr', x: 8, y: 1, w: 2, h: 2, to: [8, 8], period: 180 }];
+    const w = compile(lvl(FLOOR, C));
+    const at0 = crusherAt(C[0], 0), atS = crusherAt(w.L.byId.cr, 180 - 30 - 60 + 5);
+    ok(at0.y === 1 && atS.y === 8, `a crusher waits up, then slams all the way down (y ${at0.y} → ${atS.y})`);
+    Object.assign(w.s.p, { x: 8.6 }); const ev = run(w, NO_INPUT, 180);
+    ok(ev.some(e => e.type === 'death' && e.why === 'crush'), 'standing under it: crushed, back to the start');
+}
+{
+    // A dart shooter fires along its line till a wall; a dart that touches you is back to the flag.
+    const map = FLOOR.map((r, y) => (y === 9 ? '#S........................#.G#' : r));
+    const SH = [{ type: 'shooter', id: 'sh', x: 1, y: 8, dir: 'r', period: 60 }];
+    const w = compile(lvl(map, SH)), sh = w.L.byId.sh;
+    ok(Math.abs(sh._range - (27 - TOYS.DART_LEN)) < 1e-9 && dartsAt(sh, 0).length >= 1, `darts fly to the wall (${sh._range.toFixed(1)} tiles)`);
+    Object.assign(w.s.p, { x: 12, y: 8 + 0.5 - P.H / 2, grounded: false }); w.s.p.vy = 0;
+    const lw = compile(lvl(map, SH)); Object.assign(lw.s.p, { x: 12 }); const ev = run(lw, I({ j: true }), 200);
+    const w2 = compile(lvl(map, SH)); Object.assign(w2.s.p, { x: 12 }); const ev2 = run(w2, NO_INPUT, 200);
+    ok(!ev2.some(e => e.type === 'death'), 'a dart at head height flies over you crouched on the floor... standing still is safe');
+    ok(ev.some(e => e.type === 'death' && e.why === 'dart'), 'but jump into its line and you\'re hit');
+}
+{
+    // A landmine blows you up high, and rearms.
+    const M = [{ type: 'mine', id: 'm', x: 6, y: 9 }];
+    const w = compile(lvl(FLOOR, M)); run(w, NO_INPUT, 3);
+    const ground = feet(w); let ev = []; let top = ground;
+    for (let i = 0; i < 90; i++) { ev.push(...step(w, I({ r: i < 40 }))); top = Math.min(top, feet(w)); }
+    ok(ev.some(e => e.type === 'boom') && ground - top > 5, `a landmine blows you ${(ground - top).toFixed(1)} tiles up`);
+    ok('m' in w.s.fired && hashState(w).includes(',mm:'), 'and is spent for a while (the solver keys it)');
+}
+{
+    // A boost pad fires you along fast, and the floor only slows you gently.
+    const B = [{ type: 'boost', id: 'b', x: 4, y: 9, dir: 1 }];
+    const w = compile(lvl(FLOOR, B)); const ev = run(w, I({ r: true }), 30);
+    ok(ev.some(e => e.type === 'boost') && w.s.p.vx > P.RUN * 1.8, `a boost pad fires you along (${w.s.p.vx.toFixed(1)} tiles/s, a run is ${P.RUN})`);
+    const w2 = compile(lvl(FLOOR, B)); for (let i = 0; i < 200 && w2.s.p.x < 6.3; i++) step(w2, I({ r: true })); const v0 = w2.s.p.vx; run(w2, I({ l: true }), 12);
+    ok(w2.s.p.vx < v0 - 8, 'push against it and you brake hard');
 }
 
 console.log(`\n${pass} passed${fail ? `, ${fail} FAILED` : ''}`);
