@@ -78,14 +78,20 @@ device removed, `route`, then `replay` and print the positions every 10 frames).
 | Trap lever | a lever that turns a plain bridge off (it vanishes) placed just before it; `extra: true` | P5 |
 | Belt delivery | crate on a shelf, belt carries it to a plate under a door | P5 |
 | Crate in a pit | key at the bottom of a deep pit: push a crate in first as the step back out | P5 |
-| One crate, two jobs | the crate must press a plate, then you need it again as a step: order matters | P6 |
-| Bridge you destroy | a plain red bridge you must cross *before* flipping the lever that removes it | P6 |
+| One crate, two jobs | push it off a block into a pit too deep to jump: it lands on the plate (holds a door open) and is your step back out | P6 |
+| Swap bridges | red off is bridge 1, red on is bridge 2: cross 1 first, then a crate sets off the barrel that flips the lever | P6 |
 
 ## Design lessons (what the checker caught)
 
 - **Pits must be out of jump reach.** A pit the hero can just jump makes the crate or lever pointless:
   6 wide was jumpable with a run-up in P4, 7 needed in P6. When in doubt, add the device to `needs`
   and let the checker try.
+- **A barrel you can reach is a launch pad.** Drop onto it and the blast throws you up and on: over
+  P4's pit and P6's pit 2 it carried the hero across without the lever. Put a roof over the pit (rows
+  5–7, so you can't climb onto it either) and make the pit too wide for a blast (P4 7 with the barrel
+  4 below the ledge; P6 12). Test it: route the course without the lever.
+- **Puzzle pits are tile-exact.** A crate that lands against a wall can't be pushed away from it (you
+  can't get behind it): put the plate right under where the crate drops (P6 room B).
 - **Watch for climbs that skip a step.** Standing on a crate plus coyote time reaches higher than you
   think (P2's stack); a low ceiling over the upper ledge forces the second crate.
 - **Shafts need walls.** A crate you drop down a shaft: wall off the shaft so nobody falls round it.
