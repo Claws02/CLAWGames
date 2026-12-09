@@ -709,6 +709,10 @@ const box = (Wd, Hh, fill = () => '.') => Array.from({ length: Hh }, (_, y) => (
       ok(!w2.s.p.rope, 'a vine you just let go of won\'t catch you again straight away');
       const w3 = compile(lvl(map, VV)); Object.assign(w3.s.p, { x: 34 - P.W / 2, y: 8, lastVine: 'v1', vineCool: 10, grounded: false }); step(w3, I({ j: true }));
       ok(w3.s.p.rope === 'v2' && hashState(w3).includes('rv2:'), 'but the next vine catches you straight away (and the solver keys where you hang)'); }
+    // caught right by its peg, you still hold on VINE_SHORT down: slack until you drop to it
+    { const VV = [{ type: 'vine', id: 'v2', x: 34, y: AY, len: 9 }];
+      const w = compile(lvl(map, VV)); Object.assign(w.s.p, { x: 34 - P.W / 2, y: AY + 2 - P.H / 2, vx: 0, vy: 0, grounded: false }); step(w, I({ j: true }));
+      ok(w.s.p.rope === 'v2' && Math.abs(w.s.p.ropeR - SWING.VINE_SHORT) < 1e-9, `caught by its peg, you hold on ${SWING.VINE_SHORT} tiles down (${w.s.p.ropeR?.toFixed(2)})`); }
 }
 
 console.log(`\n${pass} passed${fail ? `, ${fail} FAILED` : ''}`);

@@ -1181,7 +1181,8 @@ function timedKey(L, s, p) {
     for (const h of L.dev.hammer) {
         // A hammer's swing matters within reach of it (to 6 frames), a little way off coarser (you'll walk into it soon).
         const dx = Math.abs(p.x + P.W / 2 - h.x), dy = p.y - h.y;
-        if (dx < h.len + 1.5 && dy > -2 && dy < h.len + 2) k += `,${h.id}${ph(h, h.period)}`;
+        // (On a vine you're swinging anyway: a coarser phase, or the search drowns in swings × hammer moments.)
+        if (dx < h.len + 1.5 && dy > -2 && dy < h.len + 2) k += p.rope && L.byId[p.rope].type === 'vine' ? `,${h.id}:${Math.floor(((((s.t + (h.phase || 0)) % h.period) + h.period) % h.period) / Math.max(6, Math.round(h.period / 16)))}` : `,${h.id}${ph(h, h.period)}`;
         else if (dx < h.len + 8 && dy > -3 && dy < h.len + 3) k += `,${h.id}~${Math.floor(((((s.t + (h.phase || 0)) % h.period) + h.period) % h.period) / Math.max(6, Math.round(h.period / 12)))}`;
     }
     for (const v of L.dev.vine) {
@@ -1206,7 +1207,7 @@ export function hashState(w, withCoins = false) {
     // On a vine the swing is a point on a circle and its speed: a coarser key too.
     const onVine = p.rope && L.byId[p.rope].type === 'vine';
     let k = p.bubble ? `${Math.round(p.x * 3)},${Math.round(p.y * 3)},${Math.round(p.vx)},b` :
-        onVine ? `${Math.round(p.x * 3)},${Math.round(p.y * 3)},${Math.round(p.vx / 1.5)},${Math.round(p.vy / 1.5)},v` :
+        onVine ? `${Math.round(p.x * 2)},${Math.round(p.y * 2)},${Math.round(p.vx / 2)},${Math.round(p.vy / 2)},v` :
         `${Math.round(p.x * 6)},${Math.round(p.y * 6)},${Math.round(p.vx)},${Math.round(p.vy / 2)},${p.grounded ? 1 : 0}${p.g},${p.climb ? 1 : 0}`;
     if (p.rope) k += `,r${p.rope}${L.byId[p.rope].type !== 'rope' ? ':' + Math.round(p.ropeR * 2) + (p.buf > 0 ? 'j' : '') : ''}`;
     if (p.warpCool > 0) k += ',W';

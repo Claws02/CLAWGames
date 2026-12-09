@@ -1,5 +1,5 @@
 // The Swing Room — the BONUS hub, through the gold door in the Toy Box. One floor of rope courses
-// (jungle vines: catch them anywhere, they keep their swing, JUMP flings you). The green door at the
+// (jungle vines are real ropes: HOLD JUMP to hang on, let go to fly, pump ◀ ▶ with the swing). The green door at the
 // left goes back out to the Toy Box; so does ✕. Like the Toy Box, kind 'hub': every door reachable.
 export default {
     id: 'swing', kind: 'hub', order: 100, name: 'The Swing Room',
@@ -25,6 +25,7 @@ export default {
         { type: 'portal', id: 'door-b2', x: 14, y: 9, to: 'b2' },
         { type: 'portal', id: 'door-b3', x: 20, y: 9, to: 'b3' },
         { type: 'portal', id: 'door-b4', x: 26, y: 9, to: 'b4' },
-        { type: 'vine', id: 'play-vine', x: 30.5, y: 1, len: 6 },
+        { type: 'sign', x: 30.5, y: 0.8, text: 'HOLD JUMP · ◀ ▶ PUMPS' },
+        { type: 'vine', id: 'play-vine', x: 30.5, y: 1.5, len: 6 },
     ],
 };

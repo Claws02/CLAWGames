@@ -55,7 +55,7 @@ export const SWING = {
     // a little speed every swing, and you build a swing by pumping ◀ ▶ the way you're swinging.
     VINE_GRAB: 0.9,                        // reach to catch a vine, tiles from its line
     VINE_TOP: 1,                           // …but not this close to its peg
-    VINE_SHORT: 3,                         // and you hold on at least this far down (catch it higher and it's slack until you drop)
+    VINE_SHORT: 5,                         // and you hold on at least this far down (catch it higher and it's slack until you drop)
     VINE_CATCH: 0.7,                       // catching a vine keeps this share of your speed (the jolt)
     VINE_PUMP: 9,                          // ◀ ▶ pushes this hard along the swing (tiles/s²): with the swing adds, against it brakes
     VINE_DAMP: 0.1,                        // a swing slowly dies out (per second)

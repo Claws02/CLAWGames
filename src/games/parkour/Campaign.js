@@ -54,7 +54,7 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
         if (pt.to === 'bonus') {
             if (!bonusOpen()) { const a = courseOf(BONUS_AFTER); return { head: 'BONUS · LOCKED', bad: true, lines: [`Finish ${num(a.id)} · ${a.name} to open the Swing Room.`] }; }
             const b = progress.bonusSummary();
-            return { head: 'BONUS · THE SWING ROOM', lines: ['Rope courses: grab the vines, swing, and fling!', `${b.done}/${b.total} cleared · ★ ${b.stars}/${b.max}`, 'Press ▲ to go in!'] };
+            return { head: 'BONUS · THE SWING ROOM', lines: ['Rope courses: hold on, pump the swing, and fly!', `${b.done}/${b.total} cleared · ★ ${b.stars}/${b.max}`, 'Press ▲ to go in!'] };
         }
         const c = courseOf(pt.to);
         const head = `${num(c.id)} · ${c.name.toUpperCase()}`;
@@ -135,7 +135,7 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
                 onEnter(pt) {
                     if (pt.to === 'bonus') {
                         if (!bonusOpen()) { game.flash(infoOf(pt).lines[0], 'LOCKED', 2.2, true); sfx?.('locked'); return; }
-                        sfx?.('door'); toSwing(null, progress.bonusSummary().done ? null : { head: 'THE SWING ROOM!', lines: ['Jungle vines: grab one anywhere, it keeps its swing, and JUMP flings you. Door B1 first!'] }); return;
+                        sfx?.('door'); toSwing(null, progress.bonusSummary().done ? null : { head: 'THE SWING ROOM!', lines: ['Jungle vines: HOLD JUMP to hang on, pump ◀ ▶ with the swing, let go to fly. Door B1 first!'] }); return;
                     }
                     if (pt.to === 'soon') { game.flash('More courses are on the way!', 'COMING SOON', 2, true); sfx?.('locked'); return; }
                     if (!progress.isUnlocked(pt.to)) { game.flash('Finish the course before it first.', 'LOCKED', 2, true); sfx?.('locked'); return; }
