@@ -1293,7 +1293,7 @@ function traps(w, ev) {
     }
     for (const c of L.dev.chase) {
         const b = chaseBox(w, c);
-        if (b && hit(b.x, b.y, b.w, b.h)) { respawn(w, ev, 'spikes'); return true; }
+        if (b && hit(b.x, b.y, b.w, b.h)) { respawn(w, ev, 'chase'); return true; }
     }
     for (const b of L.dev.ball) {
         // A wrecking ball knocks you the way it's swinging (and off a vine): never back to the flag by itself.

@@ -801,7 +801,7 @@ const box = (Wd, Hh, fill = () => '.') => Array.from({ length: Hh }, (_, y) => (
     // run and they don't; back to the flag and they wait again.
     const C = [{ type: 'chase', id: 'ch', x: 1, y: 1, w: 28, h: 9, dir: 'r', delay: 30 }];
     const w = compile(lvl(FLOOR, C)); const ev = run(w, NO_INPUT, 150);
-    ok(ev.some(e => e.type === 'chase') && ev.some(e => e.type === 'death' && e.why === 'spikes'), 'stand still and the spike chase catches you');
+    ok(ev.some(e => e.type === 'chase') && ev.some(e => e.type === 'death' && e.why === 'chase'), 'stand still and the spike chase catches you');
     ok(!chaseBox(w, C[0]) || Object.keys(w.s.chase).length <= 1, 'back to the flag, it starts again from the beginning');
     const w2 = compile(lvl(FLOOR, C)); const ev2 = run(w2, I({ r: true }), 230);
     ok(!ev2.some(e => e.type === 'death'), 'run and it never catches you (a run beats its creep)');
