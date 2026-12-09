@@ -13,7 +13,7 @@ export default {
     theme: 'castle',
     icon: '🏰',
     brief: 'Three puzzle rooms. Think before you run: ↺ puts a room back.',
-    par: {'seconds': 30},
+    par: {'seconds': 20},
     needs: ['lv-red2', 'cr-belt', 'pl-blue', 'cr-pit', 'key'],
     route: ['c1', 'lv-red2', 'f1', 'c2', 'pl-blue', 'f2', 'key', 'c3', 'lock'],
     map: [
