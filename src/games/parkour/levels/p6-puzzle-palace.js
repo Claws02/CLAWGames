@@ -1,8 +1,8 @@
 // PUZZLE 6 · Puzzle Palace — the hardest: every trick, and the order matters.
 //   A  push the crate over the green bridge onto the plate: green on opens the door and takes the bridge
 //      away (it's behind you by then, if you pushed it all the way)
-//   B  one crate, two jobs: drop it into the pit onto the blue plate (it holds the blue door open) and climb
-//      out on it with the key; then the blue door, the lock
+//   B  one crate, two jobs: push it off the block into the deep pit, right onto the blue plate (it holds the
+//      blue door open), grab the key and climb out on the crate (4 deep: too deep to jump); then the blue door, the lock
 //   C  two bridges: red off is bridge 1, red on is bridge 2. Push the crate off the island onto the barrel in
 //      pit 2; the blast flips the red lever down there and the bridges swap
 export default {
@@ -28,10 +28,10 @@ export default {
         '#..................#...............................#######....#',
         '#..................#..........................................#',
         '#...........................................................G.#',
-        '#.....................#####.....##########......###.......#####',
+        '#...............................##########......###.......#####',
         '#.....................#####.....##########......###.......#####',
         '#.S..................######.....##########......###.......#####',
-        '#######.......############################......###.......#####',
+        '#######.......#############.....##########......###.......#####',
         '#######^^^^^^^############################......###.......#####',
         '##########################################^^^^^^###^^^^^^^#####',
         '###############################################################',
@@ -43,9 +43,9 @@ export default {
         { type: 'door', id: 'dr-g', x: 19, y: 9, w: 1, h: 4, color: 'green' },
         { type: 'sign', x: 10, y: 6.5, text: 'GREEN ON: THE BRIDGE GOES' },
         { type: 'flag', id: 'f1', x: 20, y: 12 },
-        { type: 'crate', id: 'cr-b', x: 25, y: 9 },
-        { type: 'plate', id: 'pl-b', x: 29, y: 12, color: 'blue' },
-        { type: 'key', id: 'key', x: 31, y: 12 },
+        { type: 'crate', id: 'cr-b', x: 25, y: 10 },
+        { type: 'plate', id: 'pl-b', x: 27, y: 13, color: 'blue' },
+        { type: 'key', id: 'key', x: 31, y: 13 },
         { type: 'door', id: 'dr-b', x: 34, y: 7, w: 1, h: 3, color: 'blue' },
         { type: 'lock', id: 'lock', x: 38, y: 7, w: 1, h: 3 },
         { type: 'sign', x: 29, y: 4.5, text: 'ONE CRATE, TWO JOBS' },
@@ -57,7 +57,7 @@ export default {
         { type: 'door', id: 'bridge-2', x: 51, y: 10, w: 7, h: 1, color: 'red', shut: true },
         { type: 'sign', x: 52, y: 4.5, text: 'RED ON: THE BRIDGES SWAP' },
         { type: 'coin', id: 'c1', x: 10, y: 9 },
-        { type: 'coin', id: 'c2', x: 27, y: 12 },
+        { type: 'coin', id: 'c2', x: 29, y: 13 },
         { type: 'coin', id: 'c3', x: 54, y: 9 },
     ],
 };
