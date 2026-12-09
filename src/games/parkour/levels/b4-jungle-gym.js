@@ -71,6 +71,6 @@ export default {
         { type: 'vine', id: 'v15', x: 229.5, y: 4, len: 6 },
     ],
     route: ['k1', 'f1', 'k2', 'f2', 'k3', 'f3'],
-    par: { seconds: 80 },
+    par: { seconds: 65 },
     needs: ['s1', 'h1', 'r2', 'bump'],
 };

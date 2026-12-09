@@ -48,6 +48,6 @@ export default {
         { type: 'coin', id: 'k3', x: 94, y: 6 },
     ],
     route: ['k1', 'f1', 'k2', 'f2', 'k3'],
-    par: { seconds: 40 },
+    par: { seconds: 30 },
     needs: ['v2', 'h1', 'v7'],
 };
