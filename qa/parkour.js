@@ -152,7 +152,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); if 
     await page.screenshot({ path: 'qa/shot-parkour-bonus-door.png' });
     await page.click('.ppk-btn.enter'); await page.waitForTimeout(400);
     const room = await C(() => ({ scene: window.__ppkCampaign.scene, doors: window.__ppkCampaign.game.world.L.dev.portal.map(p => p.to).join() }));
-    ok(room.scene === 'swing' && room.doors === 'back,b1,b2,b3,b4,b5,b6', `▲ at the gold door opens the Swing Room (${room.doors})`);
+    ok(room.scene === 'swing' && room.doors === 'back,b1,b2,b3,b4,b5,b6,b7,b8,b9,b10', `▲ at the gold door opens the Swing Room (${room.doors})`);
     await page.screenshot({ path: 'qa/shot-parkour-swing-room.png' });
     const bonus = await page.evaluate(async () => (await import('/src/games/parkour/levels/index.js')).BONUS.map(c => ({ id: c.id, name: c.name })));
     for (let i = 0; i < bonus.length; i++) {
@@ -169,7 +169,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); if 
         ok(done && stars === '★★★' && at.scene === 'swing' && Math.abs(at.x - (door + 0.15)) < 0.2 && nextOpen, `B${i + 1} ${c.name}: COURSE CLEAR ${stars} in ${Math.round((Date.now() - t) / 1000)}s, back in the Swing Room at its door${next ? ', the next one open' : ''}`);
     }
     const bs = await C(() => window.__ppkCampaign.progress.bonusSummary()), ms = await C(() => window.__ppkCampaign.progress.summary());
-    ok(bs.done === 6 && bs.stars === 18 && ms.done === 20 && ms.stars === 60, `rope courses count on their own (${bs.done}/6, ${bs.stars}★) and the main total stays ${ms.done}/20 · ${ms.stars}★`);
+    ok(bs.done === 10 && bs.stars === 30 && ms.done === 20 && ms.stars === 60, `rope courses count on their own (${bs.done}/10, ${bs.stars}★) and the main total stays ${ms.done}/20 · ${ms.stars}★`);
     const t2 = await trav();
     await page.click('.ppk-hud .trav'); await page.waitForTimeout(400);
     const home = await C(() => { const g = window.__ppkCampaign.game, d = g.world.L.dev.portal.find(p => p.to === 'c20'); return { scene: window.__ppkCampaign.scene, dx: d ? Math.abs(g.world.s.p.x - (d.x + 0.15)) : 99 }; });

@@ -54,7 +54,7 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
         if (pt.to === 'bonus') {
             if (!bonusOpen()) { const a = courseOf(BONUS_AFTER); return { head: 'BONUS · LOCKED', bad: true, lines: [`Finish ${num(a.id)} · ${a.name} to open the Swing Room.`] }; }
             const b = progress.bonusSummary();
-            return { head: 'BONUS · THE SWING ROOM', lines: ['Ropes, spikes and stunts: hold on, steer, and fly!', `${b.done}/${b.total} cleared · ★ ${b.stars}/${b.max}`, 'Press ▲ to go in!'] };
+            return { head: 'BONUS · THE SWING ROOM', lines: ['Ropes, saws, wrecking balls and the spike chase: hold on and fly!', `${b.done}/${b.total} cleared · ★ ${b.stars}/${b.max}`, 'Press ▲ to go in!'] };
         }
         const c = courseOf(pt.to);
         const head = `${num(c.id)} · ${c.name.toUpperCase()}`;

@@ -162,6 +162,23 @@ export const TOYS = {
     DART_SPEED: 6,                         // a dart shooter's darts fly this fast (tiles/s; per-shooter speed)…
     DART_LEN: 0.7,                         // …and are this long
     DART_WARN: 30,                         // its muzzle glows this many frames before each shot
+    // Bonus round 3: saws, wrecking balls, the spike chase, glass, barrels
+    SAW_R: 0.9,                            // a buzzsaw's radius (tiles; per-saw r): touching it = back to the flag
+    BALL_R: 1.2,                           // a wrecking ball's radius (tiles; per-ball r)…
+    BALL_BONK: 15,                         // …it knocks you the way it's swinging this fast…
+    BALL_UP: 9,                            // …and up this fast (it never kills by itself: where it throws you might)
+    BALL_COOL: 30,                         // frames before the same ball can knock you again
+    CHASE_SPEED: 4.5,                      // the spike chase creeps this fast (tiles/s; a run is 6.5; per-chase speed)…
+    CHASE_DELAY: 45,                       // …starting this many frames after you step into its zone (per-chase delay)
+    GLASS_V: 17,                           // glass smashes under a landing this fast (a drop of ≈ 3.8 tiles; a jump lands at 14)…
+    GLASS_VX: 12,                          // …or hit side-on this fast (a boost; a run is 6.5), or by a barrel's blast…
+    GLASS_KEEP: 0.6,                       // …and you crash on through it with this share of your speed
+    GLASS_BACK: 360,                       // frames until a smashed pane is back
+    BARREL_R: 2.6,                         // a barrel's blast reaches this far from its middle…
+    BARREL_V: 14,                          // …throwing you away from it this fast…
+    BARREL_UP: 16,                         // …and up this fast (≈ 3.4 tiles; up to 6 more if you're above it)
+    BARREL_FUSE: 8,                        // a blast sets off barrels near it after this many frames (a chain)
+    BARREL_BACK: 300,                      // frames until a barrel is back
 };
 
 // Tile alphabet for maps. Anything else is a checker error.
@@ -214,5 +231,10 @@ export const DEVICES = {
     crusher: ['x', 'y', 'w', 'h', 'to', 'period'],     // a spiky block (top-left x, y; w × h) that slams to `to` [x, y] and lifts back, once a period; phase, slam, hold, rise; touching it = back to the flag
     boost:   ['x', 'y', 'dir'],            // a boost pad on the floor of tile (x, y), w wide (default 2): fires you dir ±1 at BOOST × power; lift (tiles/s up)
     mine:    ['x', 'y'],                   // a landmine on the floor of tile (x, y): touch it and BOOM, up you go (× power); rearms
-    shooter: ['x', 'y', 'dir', 'period'],  // a dart shooter in tile (x, y) firing 'l' | 'r' | 'u' | 'd' every period frames (phase, speed); darts fly till a wall
+    shooter: ['x', 'y', 'dir', 'period'],
+    saw:     ['x', 'y'],                   // a buzzsaw centred on (x, y), radius r (SAW_R); to [x, y] + period (+ phase): it slides along a rail and back
+    ball:    ['x', 'y', 'len', 'amp', 'period'],   // a wrecking ball on a chain: pivot (x, y), chain len, swings ±amp radians and back every period frames; phase; r (BALL_R)
+    chase:   ['x', 'y', 'w', 'h', 'dir'],  // the spike chase: step into zone (x, y, w, h) and after `delay` a wall of spikes sweeps it 'r' | 'l' | 'u' | 'd' at `speed`; back to the flag resets it
+    glass:   ['x', 'y', 'w', 'h'],         // a glass pane filling tiles (x, y, w, h): solid, but a hard landing, a fast side-on hit or a barrel's blast smashes it (you crash through); back after GLASS_BACK
+    barrel:  ['x', 'y'],                   // an explosive barrel standing in tile (x, y): touch it (or a dart, saw, ball, crusher, falling spike or another blast does) and KABOOM: it throws you away and up, smashes glass, sets off barrels near it  // a dart shooter in tile (x, y) firing 'l' | 'r' | 'u' | 'd' every period frames (phase, speed); darts fly till a wall
 };

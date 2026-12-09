@@ -78,6 +78,12 @@ function dataLayer(level, errors, warnings, { hub = false } = {}) {
         if (d.type === 'crusher' && (!Array.isArray(d.to) || !inside(d.to[0], d.to[1]) || (d.slam || 10) + (d.hold || 30) + (d.rise || 60) > d.period)) errors.push(`device ${d.id || 'crusher'}: needs 'to' inside the map and slam + hold + rise ≤ period`);
         if (d.type === 'boost' && d.dir !== 1 && d.dir !== -1) errors.push(`device ${d.id || 'boost'}: dir must be 1 or -1`);
         if (d.type === 'shooter' && !['l', 'r', 'u', 'd'].includes(d.dir)) errors.push(`device ${d.id || 'shooter'}: dir must be 'l', 'r', 'u' or 'd'`);
+        if (d.type === 'saw' && d.to && (!Array.isArray(d.to) || !inside(d.to[0], d.to[1]) || !(d.period > 0))) errors.push(`device ${d.id || 'saw'}: a saw on a rail needs 'to' inside the map and a period`);
+        if (d.type === 'ball' && (!(d.len > 0) || !(d.amp > 0 && d.amp <= 1.5) || !(d.period > 0))) errors.push(`device ${d.id || 'ball'}: needs len > 0, 0 < amp ≤ 1.5 (radians), a period`);
+        if (d.type === 'chase' && (!['r', 'l', 'u', 'd'].includes(d.dir) || !(d.w > 0 && d.h > 0) || !inside(d.x + d.w, d.y + d.h))) errors.push(`device ${d.id || 'chase'}: dir must be 'r', 'l', 'u' or 'd', and its zone inside the map`);
+        if (d.type === 'chase' && !d.id) errors.push('device chase: needs an id');
+        if ((d.type === 'glass' || d.type === 'barrel') && !d.id) errors.push(`device ${d.type}: needs an id`);
+        if (d.type === 'glass' && (!(d.w >= 1 && d.h >= 1) || !inside(d.x + d.w, d.y + d.h) || [...Array(d.h)].some((_, j) => [...map[d.y + j] || ''].slice(d.x, d.x + d.w).some(c => c !== '.')))) errors.push(`device ${d.id}: a glass pane needs w, h ≥ 1 over empty '.' tiles inside the map`);
         if (d.type === 'warp' && !(level.devices || []).some(o => o.type === 'warp' && o.id === d.to)) errors.push(`device ${d.id || 'warp'}: no warp box with id '${d.to}' to come out of`);
     }
     if (!hub) {

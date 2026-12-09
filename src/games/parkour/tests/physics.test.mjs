@@ -1,6 +1,6 @@
 // Physics checks for Playroom Parkour's engine: each mechanic does what it says.
 //   node src/games/parkour/tests/physics.test.mjs
-import { compile, step, NO_INPUT, hashState, coinCount, moverPos, solidAt, ridePos, toFlag, hammerAt, crusherAt, dartsAt, gateLeft } from '../core/World.js';
+import { compile, step, NO_INPUT, hashState, coinCount, moverPos, solidAt, ridePos, toFlag, hammerAt, crusherAt, dartsAt, gateLeft, sawAt, barrelUp, glassUp, chaseBox } from '../core/World.js';
 import { lintTraps } from '../core/Lint.js';
 import { P, GRAV, SLIP, SWING, BOUNCE, TOYS } from '../core/Rules.js';
 
@@ -777,6 +777,67 @@ const box = (Wd, Hh, fill = () => '.') => Array.from({ length: Hh }, (_, y) => (
     ok(ev.some(e => e.type === 'boost') && w.s.p.vx > P.RUN * 1.8, `a boost pad fires you along (${w.s.p.vx.toFixed(1)} tiles/s, a run is ${P.RUN})`);
     const w2 = compile(lvl(FLOOR, B)); for (let i = 0; i < 200 && w2.s.p.x < 6.3; i++) step(w2, I({ r: true })); const v0 = w2.s.p.vx; run(w2, I({ l: true }), 12);
     ok(w2.s.p.vx < v0 - 8, 'push against it and you brake hard');
+}
+
+// ── Bonus round 3: saws, wrecking balls, the spike chase, glass, barrels ──
+{
+    // A buzzsaw: touch it and you're back to the flag; one on a rail slides along it.
+    const w = compile(lvl(FLOOR, [{ type: 'saw', id: 's', x: 8, y: 9.4 }])); const ev = run(w, I({ r: true }), 90);
+    ok(ev.some(e => e.type === 'death' && e.why === 'saw'), 'running into a buzzsaw sends you back');
+    const v = { type: 'saw', id: 's2', x: 4, y: 5, to: [12, 5], period: 120 };
+    ok(sawAt(v, 0).x === 4 && Math.abs(sawAt(v, 60).x - 12) < 1e-9, 'a saw on a rail slides to its far end and back');
+}
+{
+    // A wrecking ball knocks you flying the way it swings, and never kills by itself.
+    const B = [{ type: 'ball', id: 'wb', x: 10, y: 1, len: 7.6, amp: 0.7, period: 120 }];
+    const w = compile(lvl(FLOOR, B)); Object.assign(w.s.p, { x: 9.65 });
+    let ev = [], vmax = 0;
+    for (let i = 0; i < 130; i++) { ev.push(...step(w, NO_INPUT)); vmax = Math.max(vmax, Math.abs(w.s.p.vx)); }
+    ok(ev.some(e => e.type === 'wham') && vmax >= TOYS.BALL_BONK - 1, `a wrecking ball knocks you flying (${vmax.toFixed(1)} tiles/s)`);
+    ok(!ev.some(e => e.type === 'death'), 'and doesn\'t send you back by itself');
+}
+{
+    // The spike chase: step in and, after a moment, spikes sweep after you. Stand still and they get you;
+    // run and they don't; back to the flag and they wait again.
+    const C = [{ type: 'chase', id: 'ch', x: 1, y: 1, w: 28, h: 9, dir: 'r', delay: 30 }];
+    const w = compile(lvl(FLOOR, C)); const ev = run(w, NO_INPUT, 150);
+    ok(ev.some(e => e.type === 'chase') && ev.some(e => e.type === 'death' && e.why === 'chase'), 'stand still and the spike chase catches you');
+    ok(!chaseBox(w, C[0]) || Object.keys(w.s.chase).length <= 1, 'back to the flag, it starts again from the beginning');
+    const w2 = compile(lvl(FLOOR, C)); const ev2 = run(w2, I({ r: true }), 230);
+    ok(!ev2.some(e => e.type === 'death'), 'run and it never catches you (a run beats its creep)');
+    ok(/,Cch:-?\d+/.test(hashState(w2)), 'the solver keys how far ahead of it you are');
+}
+{
+    // Glass: a jump lands on it fine; a big drop smashes it and you fall through; it comes back.
+    const map = FLOOR.map((r, y) => y === 5 ? '#.S..........................#'.slice(0, 30) : y === 9 ? '#............................G'.slice(0, 29) + '#' : r);
+    const G = [{ type: 'glass', id: 'gl', x: 1, y: 6, w: 28, h: 1 }];
+    const w = compile(lvl(map, G)); run(w, NO_INPUT, 5);
+    const ev = run(w, i => I({ j: i < 30 }), 90);
+    ok(!ev.some(e => e.type === 'smash') && glassUp(w, G[0]) && feet(w) <= 6.01, 'a jump lands on glass and it holds');
+    const w2 = compile(lvl(map, G)); Object.assign(w2.s.p, { y: 1, grounded: false }); const ev2 = run(w2, NO_INPUT, 60);
+    ok(ev2.some(e => e.type === 'smash') && feet(w2) > 9, `a big drop smashes it and you crash through (feet at ${feet(w2).toFixed(1)})`);
+    run(w2, NO_INPUT, TOYS.GLASS_BACK + 5);
+    ok(glassUp(w2, G[0]) && solidAt(w2, 5, 6), 'and the pane comes back');
+    // Side-on: a boost pad smashes you through a glass wall.
+    const W = [{ type: 'boost', id: 'b', x: 4, y: 9, dir: 1 }, { type: 'glass', id: 'gw', x: 12, y: 7, w: 1, h: 3 }];
+    const w3 = compile(lvl(FLOOR, W)); const ev3 = run(w3, I({ r: true }), 90);
+    ok(ev3.some(e => e.type === 'smash') && w3.s.p.x > 13, 'a boost smashes you through a glass wall');
+    const w4 = compile(lvl(FLOOR, [{ type: 'glass', id: 'gw', x: 12, y: 7, w: 1, h: 3 }])); run(w4, I({ r: true }), 90);
+    ok(w4.s.p.x < 12 && glassUp(w4, { id: 'gw' }), 'running into it just stops you');
+}
+{
+    // Barrels: touch one and KABOOM, you fly; it sets off a barrel next to it, smashes glass, and a dart sets one off.
+    const B = [{ type: 'barrel', id: 'b1', x: 6, y: 9 }, { type: 'barrel', id: 'b2', x: 8, y: 9 }, { type: 'glass', id: 'gl', x: 9, y: 6, w: 1, h: 2 }];
+    const w = compile(lvl(FLOOR, B)); run(w, NO_INPUT, 3);
+    const ground = feet(w); let ev = [], top = ground;
+    for (let i = 0; i < 120; i++) { ev.push(...step(w, I({ r: !ev.some(e => e.type === 'kaboom') }))); top = Math.min(top, feet(w)); }
+    ok(ev.some(e => e.type === 'kaboom' && e.id === 'b1') && ground - top > 2.5, `a barrel blows you ${(ground - top).toFixed(1)} tiles up`);
+    ok(ev.some(e => e.type === 'kaboom' && e.id === 'b2'), 'and sets off the barrel next to it');
+    ok(ev.some(e => e.type === 'smash'), 'and smashes the glass near it');
+    ok(!barrelUp(w, B[0]) && !ev.some(e => e.type === 'death'), 'it\'s gone for a while (a blast alone never sends you back)');
+    const w2 = compile(lvl(FLOOR, [{ type: 'barrel', id: 'b', x: 14, y: 9 }, { type: 'shooter', id: 'sh', x: 28, y: 9, dir: 'l', period: 200 }]));
+    Object.assign(w2.s.p, { x: 2 }); const ev2 = run(w2, NO_INPUT, 250);
+    ok(ev2.some(e => e.type === 'kaboom'), 'a dart sets a barrel off');
 }
 
 console.log(`\n${pass} passed${fail ? `, ${fail} FAILED` : ''}`);

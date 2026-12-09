@@ -1,22 +1,35 @@
-// The course checker: every layer, every course, and the toy-box hub.
-//   node src/games/parkour/tools/check.mjs                 # all courses + hub. Must be 0 errors, 0 warnings.
-//   node src/games/parkour/tools/check.mjs c2 --verbose    # one course, with route details
-//   node src/games/parkour/tools/check.mjs --write-tapes   # after a clean run: regenerate levels/tapes.js
+// The course checker: every layer, every course, and the hubs behind the picked courses.
+//   node src/games/parkour/tools/check.mjs                  # every course. Must be 0 errors, 0 warnings.
+//   node src/games/parkour/tools/check.mjs b7 b8 --verbose  # just these courses, with route details
+//   node src/games/parkour/tools/check.mjs --new            # courses with no tape yet (a course you just wrote)
+//   node src/games/parkour/tools/check.mjs --uses saw,mine  # every course with one of these device types (or tiles)
+//   ... --write-tapes                                       # a clean run writes levels/tapes.js: the courses it
+//                                                           # checked get new tapes, every other course keeps its own
+// Testing rule: a new course is checked on its own. A change to how a piece works (World.js for that piece, its
+// numbers in Rules.js) rechecks every course that uses it (--uses). A change to the hero's own movement (run, jump,
+// gravity, the solver) rechecks everything.
 import { writeFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { COURSES, HUB, BONUS, SWING_ROOM } from '../levels/index.js';
 import { lintCourse, lintHub } from '../core/Lint.js';
+import { TAPES } from '../levels/tapes.js';
 
 const args = process.argv.slice(2);
-const only = args.find(a => !a.startsWith('--'));
-const verbose = args.includes('--verbose'), write = args.includes('--write-tapes');
+const usesAt = args.findIndex(a => a === '--uses' || a.startsWith('--uses='));
+const uses = usesAt < 0 ? null : (args[usesAt].includes('=') ? args[usesAt].split('=')[1] : args[usesAt + 1] || '').split(',').filter(Boolean);
+const ids = args.filter((a, i) => !a.startsWith('--') && !(i === usesAt + 1 && args[usesAt] === '--uses'));
+const verbose = args.includes('--verbose'), write = args.includes('--write-tapes'), fresh = args.includes('--new');
+const usesPiece = c => uses.some(u => (c.devices || []).some(d => d.type === u) || (u.length === 1 && c.map.some(r => r.includes(u))));
+const ALL = [...COURSES, ...BONUS];
+const picked = ALL.filter(c => (!ids.length && !uses && !fresh) || ids.includes(c.id) || (uses && usesPiece(c)) || (fresh && !TAPES[c.id]));
+for (const id of ids) if (!ALL.some(c => c.id === id)) { console.log(`no course '${id}'`); process.exit(1); }
+if (!picked.length) { console.log('no courses picked'); process.exit(1); }
 const t0 = Date.now();
 let errors = 0, warnings = 0;
 const tapes = {};
 
-for (const c of [...COURSES, ...BONUS]) {
-    if (only && c.id !== only) continue;
+for (const c of picked) {
     const s = Date.now();
     const r = lintCourse(c);
     errors += r.errors.length; warnings += r.warnings.length;
@@ -28,26 +41,25 @@ for (const c of [...COURSES, ...BONUS]) {
     for (const e of r.warnings) console.log(`    warn  ${e}`);
     if (r.tapes) tapes[c.id] = r.tapes;
 }
-if (!only) {
-    const h = lintHub(HUB, COURSES);
+// The hubs walk to every door (minutes): each runs when a course behind its doors was picked.
+for (const [hub, set] of [[HUB, COURSES], [SWING_ROOM, BONUS]]) {
+    if (!picked.some(c => set.includes(c))) continue;
+    const h = lintHub(hub, set);
     errors += h.errors.length; warnings += h.warnings.length;
-    console.log(`${h.errors.length ? '✗' : '✓'} hub  ${HUB.name}: ${HUB.devices.filter(d => d.type === 'portal').length} doors`);
+    console.log(`${h.errors.length ? '✗' : '✓'} hub  ${hub.name}: ${hub.devices.filter(d => d.type === 'portal').length} doors`);
     for (const e of h.errors) console.log(`    ERROR ${e}`);
     for (const e of h.warnings) console.log(`    warn  ${e}`);
-    const b = lintHub(SWING_ROOM, BONUS);
-    errors += b.errors.length; warnings += b.warnings.length;
-    console.log(`${b.errors.length ? '✗' : '✓'} hub  ${SWING_ROOM.name}: ${SWING_ROOM.devices.filter(d => d.type === 'portal').length} doors`);
-    for (const e of b.errors) console.log(`    ERROR ${e}`);
-    for (const e of b.warnings) console.log(`    warn  ${e}`);
 }
-console.log(`\n${COURSES.length} courses + ${BONUS.length} bonus · ${errors} errors · ${warnings} warnings · ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+console.log(`\n${picked.length === ALL.length ? `${COURSES.length} courses + ${BONUS.length} bonus` : `${picked.length} of ${ALL.length} courses (${picked.map(c => c.id).join(' ')})`} · ${errors} errors · ${warnings} warnings · ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 
 if (write) {
-    if (errors || only) { console.log('Not writing tapes: needs a clean run over every course.'); process.exit(1); }
+    if (errors) { console.log('Not writing tapes: the run has errors.'); process.exit(1); }
+    const merged = {};
+    for (const c of ALL) { const t = tapes[c.id] || TAPES[c.id]; if (t) merged[c.id] = t; }   // the order of the courses
     const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'levels', 'tapes.js');
     writeFileSync(out, '// GENERATED by tools/check.mjs --write-tapes. Never hand-edit.\n' +
         '// Each course: goal = a route to the toy chest, all = a route through all 3 coins to it.\n' +
-        `export const TAPES = ${JSON.stringify(tapes)};\n`);
-    console.log(`wrote ${out}`);
+        `export const TAPES = ${JSON.stringify(merged)};\n`);
+    console.log(`wrote ${out} (${Object.keys(tapes).length} new, ${Object.keys(merged).length - Object.keys(tapes).length} kept)`);
 }
 process.exit(errors ? 1 : 0);
