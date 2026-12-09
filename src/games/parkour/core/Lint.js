@@ -26,11 +26,15 @@
 //   lintTraps(level, tapes) → { errors[], warnings[], floors }   (layer 7 on its own)
 //   lintHub(hub, courses) → { errors[], warnings[] }
 // ============================================================
-import { compile, step } from './World.js';
-import { TILE_CHARS, TILE, DEVICES, DT, SOLID_TILES, P } from './Rules.js';
-import { route, replay, search, navField, goalTarget, coinTarget, flagTarget, portalTarget, toInput } from './Solver.js';
+import { compile, step, snapshot } from './World.js';
+import { TILE_CHARS, TILE, DEVICES, DT, SOLID_TILES, P, COLORS } from './Rules.js';
+import { route, replay, search, navField, goalTarget, coinTarget, flagTarget, portalTarget, puzzleTarget, toInput } from './Solver.js';
 
 const fmt = b => (b ? `(${b.at.x.toFixed(1)}, ${b.at.y.toFixed(1)}), ${b.d.toFixed(1)} tiles away` : '?');
+
+const PUZZLE = new Set(['lever', 'plate', 'door', 'key', 'lock', 'crate']);
+/** Puzzle pieces you use (not the doors and locks they open): each must be in `needs`, or marked `extra: true`. */
+const TOOLS = new Set(['lever', 'plate', 'key', 'crate']);
 
 function dataLayer(level, errors, warnings, { hub = false } = {}) {
     const map = level.map;
@@ -84,6 +88,21 @@ function dataLayer(level, errors, warnings, { hub = false } = {}) {
         if (d.type === 'chase' && !d.id) errors.push('device chase: needs an id');
         if ((d.type === 'glass' || d.type === 'barrel') && !d.id) errors.push(`device ${d.type}: needs an id`);
         if (d.type === 'glass' && (!(d.w >= 1 && d.h >= 1) || !inside(d.x + d.w, d.y + d.h) || [...Array(d.h)].some((_, j) => [...map[d.y + j] || ''].slice(d.x, d.x + d.w).some(c => c !== '.')))) errors.push(`device ${d.id}: a glass pane needs w, h ≥ 1 over empty '.' tiles inside the map`);
+        if (PUZZLE.has(d.type)) {
+            const name = `device ${d.id || d.type}`;
+            if (!d.id) errors.push(`device ${d.type}: needs an id`);
+            if (d.color !== undefined && !COLORS.includes(d.color)) errors.push(`${name}: color must be one of ${COLORS.join(', ')}`);
+            const over = (x, y, ww, hh, ok) => inside(x + ww, y + hh) && [...Array(hh)].every((_, j) => [...map[y + j] || ''].slice(x, x + ww).every(c => ok.includes(c)));
+            if ((d.type === 'door' || d.type === 'lock') && (!(d.w >= 1 && d.h >= 1) || !over(d.x, d.y, d.w, d.h, '.'))) errors.push(`${name}: needs w, h ≥ 1 over empty '.' tiles inside the map`);
+            if ((d.type === 'lever' || d.type === 'plate' || d.type === 'key' || d.type === 'crate') && map[d.y]?.[d.x] !== '.') errors.push(`${name}: (${d.x},${d.y}) must be an empty '.' tile`);
+            if (d.type === 'plate' && !'#WI<>=TC'.includes(map[d.y + 1]?.[d.x] ?? '.')) errors.push(`${name}: a plate sits on floor (the tile under it must be solid)`);
+            const all = level.devices || [];
+            if (d.type === 'door' && !all.some(o => (o.type === 'lever' || o.type === 'plate') && (o.color || 'yellow') === (d.color || 'yellow'))) errors.push(`${name}: no lever or plate is ${d.color || 'yellow'}, so nothing opens it`);
+            if (d.type === 'lock' && !d.step) {
+                const c = d.color || 'yellow', keys = all.filter(o => o.type === 'key' && (o.color || 'yellow') === c).length, locks = all.filter(o => o.type === 'lock' && !o.step && (o.color || 'yellow') === c).length;   // (step: a box you climb, never meant to open)
+                if (keys < locks) errors.push(`${name}: ${locks} ${c} lock(s) but only ${keys} ${c} key(s)`);
+            }
+        }
         if (d.type === 'warp' && !(level.devices || []).some(o => o.type === 'warp' && o.id === d.to)) errors.push(`device ${d.id || 'warp'}: no warp box with id '${d.to}' to come out of`);
     }
     if (!hub) {
@@ -105,11 +124,16 @@ export function lintCourse(level, opts = {}) {
         const fi = L.dev.flag.findIndex(f => f.id === id), ci = L.dev.coin.findIndex(c => c.id === id);
         if (fi >= 0) return { kind: 'flag', i: fi, t: flagTarget(L, fi) };
         if (ci >= 0) return { kind: 'coin', i: ci, t: coinTarget(L, ci) };
-        errors.push(`route: '${id}' isn't a flag or coin id`);
+        const pt = puzzleTarget(L, id);
+        if (pt) return { kind: 'step', i: -1, t: pt };
+        errors.push(`route: '${id}' isn't a flag, coin or puzzle step (lever, key, lock, door, plate) id`);
         return null;
     }).filter(Boolean);
+    way.forEach((x, n) => { x.pos = n; });
+    for (const d of level.devices || []) if (level.puzzle && TOOLS.has(d.type) && !d.extra && !(level.needs || []).includes(d.id)) warnings.push(`puzzle: ${d.type} '${d.id}' isn't in needs (list it, so the checker proves it can't be skipped, or mark it extra: true)`);
     if (errors.length) return { errors, warnings, tapes: null, info };
-    const flagWay = way.filter(x => x.kind === 'flag');
+    // The route to the goal goes through every flag and puzzle step (coins are for ★★★).
+    const flagWay = way.filter(x => x.kind !== 'coin');
     info.waypoints = way.length;
 
     // 2. reach
@@ -117,13 +141,14 @@ export function lintCourse(level, opts = {}) {
     if (!g.found) { errors.push(`reach: no route to the goal found (${g.states} states${g.capped ? ', capped' : ''}; got closest at ${fmt(g.best)})`); return { errors, warnings, tapes: null, info }; }
     info.goalSeconds = +(g.frames * DT).toFixed(2); info.goalStates = g.states;
     // What you carry at each flag on that route (a pogo stick): a fall puts you back there with it.
-    const flagPogo = {};
+    const flagPogo = {}, flagPz = {}, flagLevers = {};
     {
         const w = compile(level);
-        let last = -1;
+        let last = -1, flipped = 0;
         outer: for (const [bits, n] of g.tape) for (let k = 0; k < n; k++) {
-            step(w, toInput(bits));
-            if (w.s.check !== last) { last = w.s.check; if (last >= 0 && !(last in flagPogo)) flagPogo[last] = w.s.checkPogo; }
+            const ev = step(w, toInput(bits));
+            for (const e of ev) if (e.type === 'lever') flipped |= 1 << w.L.byId[e.id]._i;
+            if (w.s.check !== last) { last = w.s.check; if (last >= 0 && !(last in flagPogo)) { flagPogo[last] = w.s.checkPogo; flagPz[last] = w.s.checkPz; flagLevers[last] = flipped; } }
             if (w.s.won) break outer;
         }
     }
@@ -136,14 +161,35 @@ export function lintCourse(level, opts = {}) {
     else { info.allSeconds = +(a.frames * DT).toFixed(2); info.allStates = a.states; }
 
     // 4. flags: from each checkpoint (as if you'd just respawned there), the goal
+    // From each flag (as ↺ leaves it: crates home, levers, keys and locks as the route had them there) the goal is
+    // reachable. In a puzzle course, also with any of the levers flipped before the flag the other way, and without
+    // a key in your pocket: whatever a kid did on the way, ↺ never leaves the course unwinnable.
     L.dev.flag.forEach((f, i) => {
-        const w = compile(level);
-        w.s.check = i; w.s.checkG = f.g || 1;
-        w.s.p = { ...w.s.p, x: f.x + 0.15, y: (f.g || 1) > 0 ? f.y + 0.1 : f.y, vx: 0, vy: 0, g: f.g || 1, pogo: !!flagPogo[i] };
-        w.s.checkPogo = !!flagPogo[i];
-        const after = flagWay.filter(x => x.i > i).map(x => x.t);
-        const r = route(level, [...after, goalTarget(L)], { ...so, from: w });
-        if (!r.found) errors.push(`flags: no route to the goal from checkpoint ${i + 1} at (${f.x},${f.y}) (stuck before ${r.failedAt}; got closest at ${fmt(r.best)})`);
+        const at = (pzSave, label) => {
+            const w = compile(level);
+            w.s.check = i; w.s.checkG = f.g || 1;
+            w.s.p = { ...w.s.p, x: f.x + 0.15, y: (f.g || 1) > 0 ? f.y + 0.1 : f.y, vx: 0, vy: 0, g: f.g || 1, pogo: !!flagPogo[i] };
+            w.s.checkPogo = !!flagPogo[i];
+            if (pzSave) { w.s.checkPz = pzSave; Object.assign(w.s.pz, { lv: pzSave.lv, kt: pzSave.kt, lo: pzSave.lo }); }
+            const me = way.find(x => x.kind === 'flag' && x.i === i);
+            const after = flagWay.filter(x => (me ? x.pos > me.pos : x.kind === 'flag' && x.i > i)).map(x => x.t);
+            const r = route(level, [...after, goalTarget(L)], { ...so, from: w });
+            if (!r.found) errors.push(`flags: no route to the goal from checkpoint ${i + 1} at (${f.x},${f.y})${label} (stuck before ${r.failedAt}; got closest at ${fmt(r.best)})`);
+            return r.found;
+        };
+        if (!at(flagPz[i], '') || !level.puzzle || !flagPz[i]) return;
+        const sv = flagPz[i], levers = L.dev.lever.filter(lv => (flagLevers[i] >> lv._i) & 1);
+        const masks = levers.length <= 3 ? [...Array(1 << levers.length).keys()].slice(1) : levers.map((_, n) => 1 << n);
+        for (const m of masks) {
+            let lv = sv.lv;
+            levers.forEach((x, n) => { if ((m >> n) & 1) lv ^= 1 << x._i; });
+            if (!at({ ...sv, lv }, ` with lever${levers.filter((_, n) => (m >> n) & 1).length > 1 ? 's' : ''} ${levers.filter((_, n) => (m >> n) & 1).map(x => x.id).join(', ')} flipped the other way`)) return;
+        }
+        for (const k of L.dev.key) {
+            if (!((sv.kt >> k._i) & 1)) continue;
+            const used = L.dev.lock.filter(o => o._c === k._c && (sv.lo >> o._i) & 1).length, had = L.dev.key.filter(o => o._c === k._c && (sv.kt >> o._i) & 1).length;
+            if (had > used && !at({ ...sv, kt: sv.kt & ~(1 << k._i) }, ` without key ${k.id}`)) return;
+        }
     });
 
     // 5. ghost + par
@@ -167,8 +213,8 @@ export function lintCourse(level, opts = {}) {
         const without = withoutPart(level, need);
         if (!without) { errors.push(`needs: '${need}' isn't a device id or tile in this course`); continue; }
         const LW = compile(without).L;
-        const ways = flagWay.map(x => flagTarget(LW, LW.dev.flag.findIndex(f => f.id === L.dev.flag[x.i].id))).filter(t => t);
-        const r = route(without, [...ways, goalTarget(LW)], { maxStates: opts.needStates ?? 6000 });
+        const ways = flagWay.filter(x => x.kind === 'flag').map(x => flagTarget(LW, LW.dev.flag.findIndex(f => f.id === L.dev.flag[x.i].id))).filter(t => t);
+        const r = route(without, [...ways, goalTarget(LW)], { maxStates: opts.needStates ?? (level.puzzle ? 30000 : 6000) });
         if (r.found) warnings.push(`needs: the course can be finished without '${need}' (in ${(r.frames * DT).toFixed(1)}s)`);
     }
 
@@ -186,10 +232,14 @@ export function lintCourse(level, opts = {}) {
  * must reach the goal, one of the fine floors, or a hazard (back to the flag
  * is a way out). A search that runs out of places to go is a proven trap: an
  * error. One that hits its cap couldn't decide: a warning.
- * Upside-down floors (ceilings in flip zones) aren't checked.
+ * Upside-down floors (ceilings in flip zones) aren't checked, and nor are puzzle courses (↺ puts a room back).
  */
 export function lintTraps(level, tapes, opts = {}) {
     const errors = [], warnings = [];
+    // The Puzzle Wing: a wrong move (dropping into the pit before the crate) is put right by ↺, which puts the room
+    // back as it was at the last flag (crates home). Its rooms are checked by the flags layer instead: from every
+    // flag, whatever the levers were left as, the goal is reachable.
+    if (level.puzzle) return { errors, warnings, floors: 0 };
     const L = compile(level).L, { W, H, grid } = L;
     const open = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !SOLID_TILES.has(grid[y][x]) && !'^vFRB'.includes(grid[y][x]);
     const floor = (x, y) => y < H && '#WI<>='.includes(grid[y][x]);
@@ -234,8 +284,10 @@ export function lintTraps(level, tapes, opts = {}) {
     return { errors, warnings, floors: segs.length };
 }
 
-/** The course with one part taken away: a device by id, or a tile kind (sponges become plain floor, belts plain floor…). */
+/** The course with one part taken away: a device by id (a lever: frozen as it starts), or a tile kind (sponges become plain floor, belts plain floor…). */
 function withoutPart(level, need) {
+    // A lever 'taken away' is a lever stuck the way it starts (taking it away would turn an on lever off).
+    if ((level.devices || []).some(d => d.id === need && d.type === 'lever')) return { ...level, devices: level.devices.map(d => (d.id === need ? { ...d, frozen: true } : d)) };
     if ((level.devices || []).some(d => d.id === need)) return { ...level, devices: level.devices.filter(d => d.id !== need) };
     const plain = { T: '#', '>': '#', '<': '#', I: '#', C: '#', '~': '.', R: '.', B: '.', W: '#' };
     if (plain[need] && level.map.some(r => r.includes(need))) return { ...level, map: level.map.map(r => r.split(need).join(plain[need])) };
@@ -251,7 +303,7 @@ export function lintHub(hub, courses, opts = {}) {
     const doors = L.dev.portal;
     const ids = new Set(courses.map(c => c.id));
     for (const c of courses) if (!doors.some(d => d.to === c.id)) errors.push(`hub: course ${c.id} has no door`);
-    const SPECIAL = new Set(['soon', 'bonus', 'back']);       // more-soon, the Toy Box's bonus door, the Swing Room's way out
+    const SPECIAL = new Set(['soon', 'bonus', 'puzzle', 'back']);   // more-soon, the Toy Box's bonus and puzzle doors, a wing's way out
     for (const d of doors) if (!SPECIAL.has(d.to) && !ids.has(d.to)) errors.push(`hub: door ${d.id} goes to '${d.to}', which isn't a course`);
     const so = { maxStates: opts.maxStates ?? 60000 };
     for (const d of doors) {

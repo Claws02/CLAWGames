@@ -179,6 +179,13 @@ export const TOYS = {
     BARREL_UP: 16,                         // …and up this fast (≈ 3.4 tiles; up to 6 more if you're above it)
     BARREL_FUSE: 8,                        // a blast sets off barrels near it after this many frames (a chain)
     BARREL_BACK: 300,                      // frames until a barrel is back
+    // The Puzzle Wing
+    LEVER_V: 0.5,                          // run through a lever faster than this (tiles/s) and it flips the way you're going
+    CRATE_WAIT: 5,                         // lean on a crate this many frames and it starts to slide…
+    CRATE_PUSH: 12,                        // …one tile in this many frames (you follow it)
+    CRATE_FALL: 5,                         // a crate falls one tile in this many frames
+    CRATE_BELT: 18,                        // a belt carries a crate one tile in this many frames
+    CRATE_SMASH: 3,                        // a crate that falls this many tiles smashes glass it lands on
 };
 
 // Tile alphabet for maps. Anything else is a checker error.
@@ -189,6 +196,8 @@ export const TILE = {
     VELCRO: 'W',                           // a velcro wall: solid; slide down it, jump off it
     FISH: 'F',                             // a pond full of snappy fish: fall in (below its surface's top half) and it's back to the flag
 };
+/** Puzzle colours (levers, plates, doors, keys, locks): each also has its own shape, so colour is never the only clue. */
+export const COLORS = ['red', 'blue', 'green', 'yellow'];
 export const TILE_CHARS = new Set(Object.values(TILE));
 /** Tiles you stand on (and bump into). Crumble blocks are solid until they fall; tick-tock blocks come and go (World.solidAt). */
 export const SOLID_TILES = new Set(['#', 'I', '<', '>', 'T', 'C', 'W']);
@@ -236,5 +245,12 @@ export const DEVICES = {
     ball:    ['x', 'y', 'len', 'amp', 'period'],   // a wrecking ball on a chain: pivot (x, y), chain len, swings ±amp radians and back every period frames; phase; r (BALL_R)
     chase:   ['x', 'y', 'w', 'h', 'dir'],  // the spike chase: step into zone (x, y, w, h) and after `delay` a wall of spikes sweeps it 'r' | 'l' | 'u' | 'd' at `speed`; back to the flag resets it
     glass:   ['x', 'y', 'w', 'h'],         // a glass pane filling tiles (x, y, w, h): solid, but a hard landing, a fast side-on hit or a barrel's blast smashes it (you crash through); back after GLASS_BACK
+    // The Puzzle Wing
+    lever:   ['x', 'y', 'color'],          // a lever standing in tile (x, y): run through it ▶ and it flips on, ◀ off (on: starts on; once: flips only once); a barrel's blast flips it too
+    plate:   ['x', 'y', 'color'],          // a pressure plate on the floor of tile (x, y): on while you or a crate is on it
+    door:    ['x', 'y', 'w', 'h', 'color'],// a colour door filling tiles (x, y, w, h): open while its colour is on (any lever on or plate pressed); shut: true is the other way round
+    key:     ['x', 'y'],                   // a key in tile (x, y): touch to take it (color, default yellow)
+    lock:    ['x', 'y', 'w', 'h'],         // a locked toy box filling tiles (x, y, w, h): walk into its side with a key of its colour and it opens for good; standing on it leaves it shut (step: true, a box you climb, never meant to open)
+    crate:   ['x', 'y'],                   // a toy crate in tile (x, y): lean on it to push it a tile at a time; falls, stacks, rides belts, holds plates down; lost in spikes, water or a pit → back home (↺ also sends crates home)
     barrel:  ['x', 'y'],                   // an explosive barrel standing in tile (x, y): touch it (or a dart, saw, ball, crusher, falling spike or another blast does) and KABOOM: it throws you away and up, smashes glass, sets off barrels near it  // a dart shooter in tile (x, y) firing 'l' | 'r' | 'u' | 'd' every period frames (phase, speed); darts fly till a wall
 };

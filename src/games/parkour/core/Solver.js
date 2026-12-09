@@ -14,7 +14,7 @@
 //
 //   Tape = [[bits, count], ...]   bits: l=1 r=2 u=4 d=8 j=16
 // ============================================================
-import { compile, step, snapshot, restore, hashState, portalHere, NO_INPUT } from './World.js';
+import { compile, step, snapshot, restore, hashState, portalHere, doorOpen, NO_INPUT } from './World.js';
 import { P, TILE, SOLID_TILES, BOUNCE, TOYS } from './Rules.js';
 const BOUNCE_G = P.G;
 
@@ -253,14 +253,14 @@ export function search(w0, reached, target, opts = {}) {
     const field = opts.field || null, L = w.L;
     if (L._ladders === undefined) L._ladders = L.grid.some(r => r.includes(TILE.LADDER));
     const macros = [...MACROS, ...(L._ladders ? LADDER_MACROS : []), ...(L.dev.hook.length ? HOOK_MACROS : []), ...(L.dev.vine?.length ? VINE_MACROS : [])];
-    const h = s => {
+    const h = opts.h || (s => {
         const c = centre(s);
         const e = Math.sqrt((c.x - target.x) ** 2 + (c.y - target.y) ** 2);
         if (!field) return e;
         const x = Math.floor(c.x), y = Math.floor(c.y);
         const f = x >= 0 && y >= 0 && x < L.W && y < L.H ? field[y * L.W + x] : Infinity;
         return f === Infinity ? e + 40 : f + 0.1 * e;
-    };
+    });
     open.push(h(w.s), 0);
     let capped = false, best = { d: h(w.s), at: centre(w.s) };
     while (open.size) {
@@ -345,6 +345,40 @@ function finish(nodes, gi, w, capped) {
 export const goalTarget = L => ({ at: { x: L.goals[0].x + 0.5, y: L.goals[0].y + 0.5 }, reached: w => w.s.won, name: 'the goal' });
 export const coinTarget = (L, i) => ({ at: { x: L.dev.coin[i].x + 0.5, y: L.dev.coin[i].y + 0.5 }, reached: w => !!(w.s.coins & (1 << i)), name: `coin ${i + 1}` });
 export const flagTarget = (L, i) => ({ at: { x: L.dev.flag[i].x + 0.5, y: L.dev.flag[i].y + 0.5 }, reached: w => w.s.check === i, name: `flag ${L.dev.flag[i].id || i + 1}` });
+/**
+ * A puzzle step as a route waypoint: a lever flipped (`id` = the other way from how it starts, `id:on`, `id:off`),
+ * a key taken, a lock opened, a door open, or a plate held down by a crate (steered by how far the nearest crate
+ * is from the plate, and you from that crate).
+ */
+export function puzzleTarget(L, ref) {
+    const [id, want] = String(ref).split(':'), d = L.byId[id];
+    if (!d) return null;
+    const mid = { x: d.x + (d.w || 1) / 2, y: d.y + (d.h || 1) / 2 }, name = `${d.type} ${ref}`;
+    if (d.type === 'lever') {
+        const on = want ? want === 'on' : !d.on;
+        return { at: mid, name, reached: w => ((w.s.pz.lv >> d._i) & 1) === (on ? 1 : 0) };
+    }
+    if (d.type === 'key') return { at: mid, name, reached: w => ((w.s.pz.kt >> d._i) & 1) === 1 };
+    if (d.type === 'lock') return { at: mid, name, reached: w => ((w.s.pz.lo >> d._i) & 1) === 1 };
+    if (d.type === 'door') return { at: mid, name, reached: w => doorOpen(w, d) };
+    if (d.type === 'plate') {
+        return {
+            at: mid, name, reached: w => ((w.s.pz.plc >> d._i) & 1) === 1,
+            h: s => {
+                const c = centre(s);
+                let best = Infinity;
+                for (const id in s.pz.cr) {
+                    const st = s.pz.cr[id], side = st.x < d.x ? -1 : st.x > d.x ? 1 : 0;
+                    const far = Math.abs(st.x - d.x) + Math.abs(st.y - d.y) * 0.5;
+                    const me = Math.hypot(c.x - (st.x + 0.5 + side * 0.9), c.y - (st.y + 0.5));
+                    best = Math.min(best, far * 3 + me);
+                }
+                return best;
+            },
+        };
+    }
+    return null;
+}
 export const portalTarget = (L, pt) => ({ at: { x: pt.x + 0.5, y: pt.y + 0.5 }, reached: w => portalHere(w)?.id === pt.id && w.s.p.grounded, name: `door ${pt.to}` });
 
 /**
@@ -357,7 +391,7 @@ export function route(level, targets, opts = {}) {
     let frames = 0, states = 0;
     for (const t of targets) {
         if (t.reached(w)) continue;
-        const r = search(w, t.reached, t.at, { ...opts, field: navField(w.L, t.at) });
+        const r = search(w, t.reached, t.at, { ...opts, field: navField(w.L, t.at), h: t.h });
         states += r.states;
         if (!r.found) return { found: false, failedAt: t.name, capped: r.capped, states, tape, frames, best: r.best };
         for (const seg of r.tape) {

@@ -16,11 +16,11 @@
 // Gravity can flip (flip zones): p.g = +1 falls down, −1 falls up. "Grounded"
 // means standing on whatever gravity pulls you toward.
 // ============================================================
-import { DT, P, BOUNCE, SLIP, SWING, GRAV, TOYS, TILE, SOLID_TILES, TICK_TILES } from './Rules.js';
+import { DT, P, BOUNCE, SLIP, SWING, GRAV, TOYS, TILE, SOLID_TILES, TICK_TILES, COLORS } from './Rules.js';
 
 const EPS = 1e-6;
 export const NO_INPUT = Object.freeze({ l: false, r: false, u: false, d: false, j: false });
-const TYPES = ['spring', 'cannon', 'fan', 'magnet', 'rope', 'vine', 'mover', 'seesaw', 'lowg', 'flip', 'coin', 'flag', 'portal', 'sign', 'bumper', 'bubble', 'train', 'plane', 'pogo', 'rack', 'button', 'gate', 'hook', 'duck', 'warp', 'slide', 'tube', 'wheel', 'hammer', 'dropper', 'crusher', 'boost', 'mine', 'shooter', 'saw', 'ball', 'chase', 'glass', 'barrel'];
+const TYPES = ['spring', 'cannon', 'fan', 'magnet', 'rope', 'vine', 'mover', 'seesaw', 'lowg', 'flip', 'coin', 'flag', 'portal', 'sign', 'bumper', 'bubble', 'train', 'plane', 'pogo', 'rack', 'button', 'gate', 'hook', 'duck', 'warp', 'slide', 'tube', 'wheel', 'hammer', 'dropper', 'crusher', 'boost', 'mine', 'shooter', 'saw', 'ball', 'chase', 'glass', 'barrel', 'lever', 'plate', 'door', 'key', 'lock', 'crate'];
 /** Things you ride on top of: toy cars, elevators, trains. */
 const isRide = d => !!d && (d.type === 'mover' || d.type === 'train' || d.type === 'duck');
 
@@ -116,6 +116,12 @@ export function compile(level) {
     // Glass panes: which cells each one fills (solid until smashed).
     const glassCell = dev.glass.length ? new Map() : null;
     for (const g of dev.glass) for (let y = g.y; y < g.y + g.h; y++) for (let x = g.x; x < g.x + g.w; x++) glassCell.set(y * W + x, g);
+    // The Puzzle Wing: doors and locks fill cells; levers, plates, keys and locks each get a bit; colours an index.
+    const doorCell = dev.door.length ? new Map() : null, lockCell = dev.lock.length ? new Map() : null;
+    for (const d of dev.door) for (let y = d.y; y < d.y + d.h; y++) for (let x = d.x; x < d.x + d.w; x++) doorCell.set(y * W + x, d);
+    for (const d of dev.lock) for (let y = d.y; y < d.y + d.h; y++) for (let x = d.x; x < d.x + d.w; x++) lockCell.set(y * W + x, d);
+    for (const t of ['lever', 'plate', 'door', 'key', 'lock']) dev[t].forEach((d, i) => { d._i = i; d._c = Math.max(0, COLORS.indexOf(d.color || 'yellow')); });
+    const puzzle = ['lever', 'plate', 'door', 'key', 'lock', 'crate'].some(t => dev[t].length);
     // Spike chases: how far each one sweeps.
     for (const c of dev.chase) c._len = c.dir === 'u' || c.dir === 'd' ? c.h : c.w;
     // Tick-tock blocks: the beat, and the cells near enough to one that its phase matters.
@@ -143,7 +149,7 @@ export function compile(level) {
         cycle = (cycle * per) / gcd(cycle, per);
         if (cycle > 100000) cycle = 100000;
     }
-    const L = { level, W, H, grid, start, goals, crumbles, ticks, tick, nearTick, gateCell, glassCell, boxes, dev, byId, owned, cycle, hub: level.kind === 'hub' };
+    const L = { level, W, H, grid, start, goals, crumbles, ticks, tick, nearTick, gateCell, glassCell, doorCell, lockCell, puzzle, boxes, dev, byId, owned, cycle, hub: level.kind === 'hub' };
     const w = { L, s: null };
     w.s = initialState(L);
     return w;
@@ -155,9 +161,19 @@ function initialState(L) {
     return {
         t: 0, p: spawnPlayer(L, L.start.x, L.start.y, 1),
         crumble: {}, seesaw, fired: {}, blown: {}, planes: {}, gates: {}, sink: {}, snapped: {}, drops: {}, chase: {}, glass: {}, fuse: {},
+        pz: freshPuzzle(L, null), checkPz: null,
         coins: 0, check: -1, checkG: 1, checkPogo: false,
         won: false, deaths: 0,
     };
+}
+
+/** Puzzle state: levers on (lv), keys taken (kt), locks open (lo) as bits; crates where they are. From a flag's save, or the start. */
+function freshPuzzle(L, save) {
+    let lv = 0;
+    for (const d of L.dev.lever) if (d.on) lv |= 1 << d._i;
+    const cr = {};
+    for (const c of L.dev.crate) cr[c.id] = { x: c.x, y: c.y, mx: 0, my: 0, f: 0, n: 0, fell: 0 };
+    return { lv: save ? save.lv : lv, kt: save ? save.kt : 0, lo: save ? save.lo : 0, on: 0, pl: 0, plc: 0, cr };
 }
 
 function spawnPlayer(L, tx, ty, g) {
@@ -167,7 +183,7 @@ function spawnPlayer(L, tx, ty, g) {
         coy: 0, buf: 0, prevJ: false, jumping: false,
         rope: null, ropeR: 0, cannon: null, cf: 0, regrab: 0, wet: false, lowg: false, bubble: null, bt: 0,
         wall: 0, wallSide: 0, wallT: 0, kick: 0, plane: null, fanV: 0, pogo: false, bounced: false, warpCool: 0,
-        tube: null, td: 0, tubeCool: 0, lastVine: null, vineCool: 0, vt: 0, zoom: 0,
+        tube: null, td: 0, tubeCool: 0, lastVine: null, vineCool: 0, vt: 0, zoom: 0, pushId: null, pushD: 0, pushF: 0, pushReq: null,
         peak: g > 0 ? ty + 1 : -ty,      // the highest point since you left the ground (along gravity)
     };
 }
@@ -308,11 +324,50 @@ export function solidAt(w, x, y) {
         const g = w.L.glassCell.get(y * w.L.W + x);
         if (g) return glassUp(w, g);
     }
+    if (w.L.puzzle && x >= 0 && x < w.L.W && y >= 0 && y < w.L.H) {
+        // Crates (where they're going, while they slide), shut colour doors (they let you out if they shut around you), locked boxes.
+        if (crateAt(w, x, y, false)) return true;
+        const k = y * w.L.W + x, d = w.L.doorCell?.get(k);
+        if (d && !doorOpen(w, d)) return !w.ghost?.has(k);
+        const lk = w.L.lockCell?.get(k);
+        if (lk && !((w.s.pz.lo >> lk._i) & 1)) return true;
+    }
     if (t === TILE.CRUMBLE) return (w.s.crumble[y * w.L.W + x]?.st || 0) < 2;
     // A tick-tock block that comes on around you lets you out first (w.ghost: the ones you were inside at the start of the frame).
     if (t === TILE.TICK_RED || t === TILE.TICK_BLUE) return tickOn(w.L, t, w.s.t) && !w.ghost?.has(y * w.L.W + x);
     if (SOLID_TILES.has(t)) return true;
     return w.L.owned.has(y * w.L.W + x) || !!w.L.boxes?.has(y * w.L.W + x);
+}
+/** Is a colour on (a lever of that colour on, or a plate of it pressed)? */
+export const colourOn = (w, c) => ((w.s.pz.on >> c) & 1) === 1;
+/** Is a colour door open right now? */
+export const doorOpen = (w, d) => colourOn(w, d._c) !== !!d.shut;
+/** Is a locked box open? */
+export const lockOpen = (w, d) => ((w.s.pz.lo >> d._i) & 1) === 1;
+/** Keys of colour c in your pocket (taken, not yet used on a lock). */
+export function keysHeld(w, c) {
+    const { L, s } = w;
+    let n = 0;
+    for (const k of L.dev.key) if (k._c === c && (s.pz.kt >> k._i) & 1) n++;
+    for (const k of L.dev.lock) if (k._c === c && (s.pz.lo >> k._i) & 1) n--;
+    return n;
+}
+/** Where a crate is drawn: its tile, or part-way to the next one while it slides or falls. */
+export function crateBox(w, c) {
+    const st = w.s.pz.cr[c.id], u = st.n ? st.f / st.n : 0;
+    return { x: st.x + st.mx * u, y: st.y + st.my * u };
+}
+/**
+ * The crate in cell (x, y), or null. `both`: a moving crate fills where it's from AND where it's going (for
+ * crates and the floor under them); otherwise only where it's going (you follow a crate you push).
+ */
+function crateAt(w, x, y, both) {
+    const cr = w.s.pz.cr;
+    for (const id in cr) {
+        const st = cr[id];
+        if (st.n ? (st.x + st.mx === x && st.y + st.my === y) || (both && st.x === x && st.y === y) : st.x === x && st.y === y) return id;
+    }
+    return null;
 }
 const isWaterTile = (L, x, y) => tileAt(L, x, y) === TILE.WATER;
 const isLadder = (L, x, y) => tileAt(L, x, y) === TILE.LADDER;
@@ -342,6 +397,7 @@ export function toFlag(w) {
     s.p = spawnPlayer(L, f.x, f.y, s.checkG);
     s.p.pogo = s.checkPogo;
     s.chase = {};
+    if (L.puzzle) s.pz = freshPuzzle(L, s.checkPz);
     return [{ type: 'retry' }];
 }
 /** Coins taken so far, as a count. */
@@ -409,7 +465,7 @@ function ghostTicks(w) {
     const { L, s } = w;
     const p = s.p, g = new Set();
     for (let ty = Math.floor(p.y + EPS); ty <= Math.floor(p.y + P.H - EPS); ty++) for (let tx = Math.floor(p.x + EPS); tx <= Math.floor(p.x + P.W - EPS); tx++) {
-        if (TICK_TILES.has(tileAt(L, tx, ty)) || L.gateCell?.has(ty * L.W + tx)) g.add(ty * L.W + tx);
+        if (TICK_TILES.has(tileAt(L, tx, ty)) || L.gateCell?.has(ty * L.W + tx) || L.doorCell?.has(ty * L.W + tx)) g.add(ty * L.W + tx);
     }
     w.ghost = g;
 }
@@ -442,6 +498,7 @@ function respawn(w, ev, why) {
     s.p = f ? spawnPlayer(L, f.x, f.y, s.checkG) : spawnPlayer(L, L.start.x, L.start.y, 1);
     if (f) s.p.pogo = s.checkPogo;                    // back at the flag with the pogo stick if you had it there
     s.chase = {};                                     // the spike chase waits for you to step in again
+    if (L.puzzle) s.pz = freshPuzzle(L, f ? s.checkPz : null);   // levers, keys and locks as they were at the flag; crates home
     s.deaths++;
     ev.push({ type: 'death', why });
 }
@@ -847,12 +904,26 @@ function movePlayer(w, input, ev, carry) {
     }
     {
         const y0 = Math.floor(p.y + EPS), y1 = Math.floor(p.y + P.H - EPS);
+        let hit = null;
         if (p.vx > 0) {
             const tx = Math.floor(p.x + P.W - EPS);
-            for (let ty = y0; ty <= y1; ty++) if (solidAt(w, tx, ty)) { p.x = tx - P.W; p.vx = 0; break; }
+            for (let ty = y0; ty <= y1; ty++) if (solidAt(w, tx, ty)) { p.x = tx - P.W; p.vx = 0; hit = [tx, ty, 1]; break; }
         } else if (p.vx < 0) {
             const tx = Math.floor(p.x + EPS);
-            for (let ty = y0; ty <= y1; ty++) if (solidAt(w, tx, ty)) { p.x = tx + 1; p.vx = 0; break; }
+            for (let ty = y0; ty <= y1; ty++) if (solidAt(w, tx, ty)) { p.x = tx + 1; p.vx = 0; hit = [tx, ty, -1]; break; }
+        }
+        if (L.puzzle && L.dev.crate.length) {
+            // Leaning on a crate (pushing into it, standing): it slides once you've leaned long enough. One already
+            // sliding away from you: you follow it, never into it.
+            if (hit && dir === hit[2]) { const id = crateAt(w, hit[0], hit[1], false); if (id) p.pushReq = { id, d: dir }; }
+            for (const id in s.pz.cr) {
+                const st = s.pz.cr[id];
+                if (!st.n || st.my) continue;
+                const b = crateBox(w, L.byId[id]);
+                if (!overlaps(p.x, p.y, P.W, P.H, b.x, b.y + 0.02, 1, 0.96)) continue;
+                if (st.mx > 0 && p.x < b.x) { p.x = b.x - P.W; p.vx = Math.min(p.vx, 1 / (st.n * DT)); if (dir > 0) p.pushReq = { id, d: 1 }; }
+                else if (st.mx < 0 && p.x > b.x) { p.x = b.x + 1; p.vx = Math.max(p.vx, -1 / (st.n * DT)); if (dir < 0) p.pushReq = { id, d: -1 }; }
+            }
         }
     }
 
@@ -1216,6 +1287,8 @@ function blast(w, ev, b) {
     ev.push({ type: 'kaboom', id: b.id, x: mx, y: my });
     for (const o of L.dev.barrel) if (o !== b && barrelUp(w, o) && (o.x - b.x) ** 2 + (o.y - b.y) ** 2 <= (R + 0.5) ** 2) s.fuse[o.id] = TOYS.BARREL_FUSE;
     for (const g of L.dev.glass) if (glassUp(w, g) && circleBox(mx, my, R, g.x, g.y, g.w, g.h)) smashPane(w, ev, g);
+    // A blast flips levers near it, away from it (a lever right of the barrel goes on, left of it off).
+    for (const lv of L.dev.lever) if (circleBox(mx, my, R, lv.x + 0.25, lv.y + 0.15, 0.5, 0.85)) setLever(w, ev, lv, lv.x + 0.5 > mx ? 1 : 0, 'boom');
     if (p.tube || p.cannon || !circleBox(mx, my, R, p.x, p.y, P.W, P.H)) return;
     const dx = p.x + P.W / 2 - mx, dy = p.y + P.H / 2 - my, d = Math.sqrt(dx * dx + dy * dy) || 1;
     knockLoose(w, ev, 'boom');
@@ -1238,6 +1311,7 @@ function barrels(w, ev) {
         for (const v of L.dev.saw) { if (go) break; const c = sawAt(v, s.t); go = circleBox(c.x, c.y, v.r || TOYS.SAW_R, bx, by, bw, bh); }
         for (const q of L.dev.ball) { if (go) break; const c = ballAt(q, s.t); go = circleBox(c.x, c.y, q.r || TOYS.BALL_R, bx, by, bw, bh); }
         for (const d of L.dev.dropper) { if (go) break; const db = dropBox(w, d); go = db.st === 2 && overlaps(db.x, db.y, db.w, db.h, bx, by, bw, bh); }
+        for (const c of L.dev.crate) { if (go) break; if (s.pz.cr[c.id].n) { const q = crateBox(w, c); go = overlaps(q.x, q.y, 1, 1, bx, by, bw, bh); } }   // a crate pushed or dropped into it
         if (go) blast(w, ev, b);
     }
 }
@@ -1349,7 +1423,7 @@ function zones(w, ev) {
     });
     L.dev.flag.forEach((f, i) => {
         if (s.check === i) return;
-        if (playerOver(p, f.x + 0.2, f.y, 0.6, 1)) { s.check = i; s.checkG = p.g; s.checkPogo = p.pogo; ev.push({ type: 'flag', i }); }
+        if (playerOver(p, f.x + 0.2, f.y, 0.6, 1)) { s.check = i; s.checkG = p.g; s.checkPogo = p.pogo; s.checkPz = { lv: s.pz.lv, kt: s.pz.kt, lo: s.pz.lo }; ev.push({ type: 'flag', i }); }
     });
     for (const pg of L.dev.pogo) if (!p.pogo && !p.plane && playerOver(p, pg.x + 0.15, pg.y, 0.7, 1)) { p.pogo = true; ev.push({ type: 'pogo_on', id: pg.id }); }
     for (const rk of L.dev.rack) if (p.pogo && playerOver(p, rk.x + 0.15, rk.y, 0.7, 1)) { p.pogo = false; ev.push({ type: 'pogo_off', why: 'rack' }); }
@@ -1358,6 +1432,119 @@ function zones(w, ev) {
         if (!playerOver(p, b.x + 0.1, b.y + 0.6, 0.8, 0.4)) continue;
         if (!(s.gates[b.gate] > 0)) ev.push({ type: 'click', id: b.id, gate: b.gate });
         s.gates[b.gate] = b.time || TOYS.GATE_TIME;
+    }
+}
+
+/** The Puzzle Wing, on touch: run through a lever to flip it, take a key, open a locked box you walk into (from the side). */
+function puzzleTouch(w, ev) {
+    const { L, s } = w;
+    const p = s.p, pz = s.pz;
+    for (const lv of L.dev.lever) {
+        if (!playerOver(p, lv.x + 0.25, lv.y + 0.15, 0.5, 0.85)) continue;
+        if (p.vx > TOYS.LEVER_V) setLever(w, ev, lv, 1, 'hero');
+        else if (p.vx < -TOYS.LEVER_V) setLever(w, ev, lv, 0, 'hero');
+    }
+    for (const k of L.dev.key) {
+        if ((pz.kt >> k._i) & 1 || !playerOver(p, k.x + 0.2, k.y + 0.15, 0.6, 0.7)) continue;
+        pz.kt |= 1 << k._i;
+        ev.push({ type: 'key', id: k.id });
+    }
+    for (const lk of L.dev.lock) {
+        // (Only walking into its side: standing on a locked box, or bumping it from below, leaves it shut, so a box is a step too.)
+        if (lockOpen(w, lk) || !overlaps(p.x - 0.06, p.y + 0.1, P.W + 0.12, P.H - 0.2, lk.x, lk.y, lk.w, lk.h) || keysHeld(w, lk._c) <= 0) continue;
+        pz.lo |= 1 << lk._i;
+        ev.push({ type: 'unlock', id: lk.id, x: lk.x + lk.w / 2, y: lk.y + lk.h / 2 });
+    }
+}
+/** Set a lever on (1) or off (0); `once` levers only leave the way they started. */
+function setLever(w, ev, lv, on, by) {
+    const pz = w.s.pz, cur = (pz.lv >> lv._i) & 1;
+    if (cur === on || lv.frozen || (lv.once && cur !== (lv.on ? 1 : 0))) return;   // (frozen: the checker's `needs`, a lever nobody can flip)
+    pz.lv ^= 1 << lv._i;
+    ev.push({ type: 'lever', id: lv.id, on: !!on, by });
+}
+/** Which plates are pressed (by you or a crate), so which colours are on. */
+function updateColours(w, ev) {
+    const { L, s } = w;
+    const p = s.p, pz = s.pz;
+    let pl = 0, plc = 0;
+    for (const pt of L.dev.plate) {
+        let crate = false;
+        for (const id in pz.cr) { const st = pz.cr[id]; if (!st.n && st.x === pt.x && st.y === pt.y) crate = true; }
+        if (crate) plc |= 1 << pt._i;
+        if (crate || (!p.tube && playerOver(p, pt.x + 0.05, pt.y + 0.75, 0.9, 0.25))) pl |= 1 << pt._i;
+    }
+    for (const pt of L.dev.plate) {
+        const b = 1 << pt._i;
+        if ((pl & b) !== (pz.pl & b)) ev.push({ type: pl & b ? 'plate' : 'unplate', id: pt.id });
+    }
+    let on = 0;
+    for (const lv of L.dev.lever) if ((pz.lv >> lv._i) & 1) on |= 1 << lv._c;
+    for (const pt of L.dev.plate) if ((pl >> pt._i) & 1) on |= 1 << pt._c;
+    pz.pl = pl; pz.plc = plc; pz.on = on;
+}
+/** Can a crate go into cell (x, y)? Not into walls, shut doors, locks, glass, other crates (where they are or are going), or you. */
+function crateFree(w, x, y) {
+    const { L, s } = w;
+    if (x < 0 || x >= L.W || y < 0) return false;
+    if (y >= L.H) return true;
+    if (solidAt(w, x, y) || crateAt(w, x, y, true)) return false;
+    const t = tileAt(L, x, y);
+    if (t === TILE.LADDER) return false;
+    const p = s.p;
+    return !overlaps(p.x, p.y, P.W, P.H, x + 0.02, y + 0.02, 0.96, 0.96);
+}
+/** A crate lost in spikes, water or a pit goes home (once nothing's in the way there: until then it's away, x -1). */
+function crateHome(w, ev, c) {
+    const st = w.s.pz.cr[c.id];
+    ev.push({ type: 'poof', id: c.id, x: st.x + 0.5, y: Math.min(w.L.H - 0.5, st.y + 0.5) });
+    Object.assign(st, { x: -1, y: -1, mx: 0, my: 0, f: 0, n: 0, fell: 0 });
+}
+/**
+ * Crates, a tile at a time: lean on one (standing, pushing into it) for CRATE_WAIT frames and it slides a tile
+ * (and the next straight away while you keep pushing); one with nothing under it falls; a belt carries it.
+ * Lower crates move first (a stack falls together). A crate that drops CRATE_SMASH tiles onto glass smashes it.
+ */
+function updateCrates(w, ev) {
+    const { L, s } = w;
+    const p = s.p, pz = s.pz;
+    const push = p.pushReq; p.pushReq = null;          // (in the state, not the world: the solver restores states)
+    if (push && p.grounded) { p.pushF = p.pushId === push.id && p.pushD === push.d ? p.pushF + 1 : 1; p.pushId = push.id; p.pushD = push.d; }
+    else { p.pushF = 0; p.pushId = null; p.pushD = 0; }
+    const list = L.dev.crate.slice().sort((a, b) => pz.cr[b.id].y - pz.cr[a.id].y || (a.x - b.x));
+    for (const c of list) {
+        const st = pz.cr[c.id];
+        if (st.x < 0) { if (crateFree(w, c.x, c.y)) { st.x = c.x; st.y = c.y; ev.push({ type: 'poof', id: c.id, x: c.x + 0.5, y: c.y + 0.5 }); } continue; }
+        if (st.n) {
+            if (++st.f < st.n) continue;
+            st.x += st.mx; st.y += st.my;
+            const fell = st.my > 0;
+            st.mx = 0; st.my = 0; st.f = 0; st.n = 0;
+            if (fell) st.fell++;
+            const t = tileAt(L, st.x, st.y);
+            if (st.y >= L.H || t === TILE.SPIKES || t === TILE.SPIKES_DOWN || t === TILE.WATER || t === TILE.FISH) { crateHome(w, ev, c); continue; }
+            if (fell && !crateFree(w, st.x, st.y + 1) && st.y + 1 < L.H) {
+                const g = L.glassCell?.get((st.y + 1) * L.W + st.x);
+                if (g && glassUp(w, g) && st.fell >= TOYS.CRATE_SMASH) smashPane(w, ev, g);
+                else ev.push({ type: 'thud', id: c.id, x: st.x + 0.5, y: st.y + 1 });
+            }
+        }
+        const below = st.y + 1;
+        const t = tileAt(L, st.x, below);
+        const support = below < L.H && (solidAt(w, st.x, below) || crateAt(w, st.x, below, true) || t === TILE.ONEWAY);
+        if (!support) {
+            const bad = below >= L.H || t === TILE.SPIKES || t === TILE.WATER || t === TILE.FISH;
+            if (bad || crateFree(w, st.x, below)) { st.my = 1; st.n = TOYS.CRATE_FALL; st.f = 0; }
+            continue;
+        }
+        st.fell = 0;
+        let d = 0, n = 0;
+        if (p.pushId === c.id && p.pushF >= TOYS.CRATE_WAIT) { d = p.pushD; n = TOYS.CRATE_PUSH; }
+        else if (t === TILE.BELT_L || t === TILE.BELT_R) { d = t === TILE.BELT_L ? -1 : 1; n = TOYS.CRATE_BELT; }
+        if (d && crateFree(w, st.x + d, st.y)) {
+            st.mx = d; st.n = n; st.f = 0;
+            if (n === TOYS.CRATE_PUSH) ev.push({ type: 'shove', id: c.id });
+        }
     }
 }
 
@@ -1389,7 +1576,7 @@ export function step(w, input = NO_INPUT) {
     const ev = [];
     if (s.won) return ev;
     s.t++;
-    if (L.ticks.length || L.gateCell) ghostTicks(w);
+    if (L.ticks.length || L.gateCell || L.doorCell) ghostTicks(w);
     updateCrumbles(w);
     updateSeesaws(w);
     updateBubbles(w);
@@ -1401,6 +1588,7 @@ export function step(w, input = NO_INPUT) {
     }
     for (const id in s.snapped) if (--s.snapped[id] <= 0) delete s.snapped[id];   // breakaway vines grow back
     if (L.dev.glass.length || L.dev.chase.length) updateRound3(w, ev);
+    if (L.puzzle) { updateCrates(w, ev); updateColours(w, ev); }
     const vx0 = p.vx, vy0 = p.vy;
     movePlayer(w, input, ev, carry);
     glassHits(w, ev, vx0, vy0);
@@ -1411,6 +1599,7 @@ export function step(w, input = NO_INPUT) {
     barrels(w, ev);
     if (traps(w, ev)) return ev;
     zones(w, ev);
+    if (L.puzzle) puzzleTouch(w, ev);
     hazards(w, ev);
     if (!L.hub) checkGoal(w, ev);
     return ev;
@@ -1426,7 +1615,9 @@ export function snapshot(s) {
     for (const k in s.drops || {}) drops[k] = { ...s.drops[k] };
     const chase = {};
     for (const k in s.chase || {}) chase[k] = { ...s.chase[k] };
-    return { ...s, p: { ...s.p }, crumble, seesaw, fired: { ...s.fired }, blown: { ...s.blown }, planes: { ...s.planes }, gates: { ...s.gates }, sink: { ...s.sink }, snapped: { ...(s.snapped || {}) }, drops, chase, glass: { ...(s.glass || {}) }, fuse: { ...(s.fuse || {}) } };
+    const pz = s.pz ? { ...s.pz, cr: {} } : null;
+    if (pz) for (const k in s.pz.cr) pz.cr[k] = { ...s.pz.cr[k] };
+    return { ...s, pz, p: { ...s.p }, crumble, seesaw, fired: { ...s.fired }, blown: { ...s.blown }, planes: { ...s.planes }, gates: { ...s.gates }, sink: { ...s.sink }, snapped: { ...(s.snapped || {}) }, drops, chase, glass: { ...(s.glass || {}) }, fuse: { ...(s.fuse || {}) } };
 }
 export function restore(w, snap) { w.s = snapshot(snap); }
 
@@ -1538,6 +1729,13 @@ export function hashState(w, withCoins = false) {
         if (Math.abs(p.x + P.W / 2 - sw.x) > sw.half + 2 || p.y + P.H > sw.y + sw.half * SWING.SEESAW_MAX + 0.5) continue;
         const st = s.seesaw[sw.id];
         k += `,${sw.id}:${Math.round(st.m * 10)}:${Math.round(st.w * 2)}`;
+    }
+    if (L.puzzle) {
+        // Puzzles: every lever, key, lock and crate matters wherever you are.
+        const pz = s.pz;
+        k += `,Z${pz.lv}.${pz.kt}.${pz.lo}`;
+        for (const c of L.dev.crate) { const st = pz.cr[c.id]; k += `,c${st.x}.${st.y}${st.n ? `>${st.mx}${st.my}:${st.f >> 2}` : ''}`; }
+        if (p.pushF > 0 || p.pushReq) k += `,F${Math.min(p.pushF, TOYS.CRATE_WAIT)}${p.pushReq ? p.pushReq.id + p.pushReq.d : ''}`;
     }
     if (withCoins) k += `,$${s.coins}`;
     return k;

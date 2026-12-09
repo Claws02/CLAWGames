@@ -6,6 +6,7 @@
 // doors follow the way you walk: left to right on the floor, the third shelf
 // and the top shelf, right to left on the second and fourth (you arrive at
 // the right there).
+// The gold door (x 34) goes to the Swing Room (bonus courses), the purple one (x 38) to the Puzzle Wing.
 // Not a course: kind 'hub' gets its own checks (every door reachable from
 // every door).
 export default {
@@ -60,6 +61,7 @@ export default {
         { type: 'portal', id: 'door-c3', x: 21, y: 37, to: 'c3' },
         { type: 'portal', id: 'door-c4', x: 27, y: 37, to: 'c4' },
         { type: 'portal', id: 'door-bonus', x: 34, y: 37, to: 'bonus' },
+        { type: 'portal', id: 'door-puzzle', x: 38, y: 37, to: 'puzzle' },
         { type: 'spring', id: 'upstairs', x: 42, y: 37, power: 1.15 },
         { type: 'sign', x: 40.5, y: 34.6, text: 'UPSTAIRS ↑' },
         { type: 'portal', id: 'door-c5', x: 27, y: 29, to: 'c5' },

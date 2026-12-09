@@ -6,8 +6,10 @@
 //      ▲ GO at door 1 starts the course; ✕ in a course goes back to the Toy Box at that door
 //   3. every course, played by the checker's ★★★ route: the hero cheers, then COURSE CLEAR with ★★★,
 //      BACK TO THE TOY BOX lands at that course's door and opens the next one
-//   3b. BONUS: the 🌿 button jumps to the gold door (and reads ↩ 20 there), ▲ opens the Swing Room,
-//      all six bonus courses on their ★★★ routes, ↩ goes back to the latest course's door, ✕ out
+//   3b. BONUS: the 🌿 button jumps to the gold door (and reads 🧩 PUZZLES there), ▲ opens the Swing Room,
+//      all ten bonus courses on their ★★★ routes, ↩ goes back to the latest course's door, ✕ out
+//   3c. PUZZLES: 🧩 at the gold door jumps to the purple door (↩ 20 there), ▲ opens the Puzzle Wing, all six
+//      puzzle courses on their ★★★ routes, counted on their own, ✕ out to the purple door
 //   4. progress survives a reload (the card shows 20/20 · 60★); ✕ in the Toy Box leaves to SOLO;
 //      the jack-in-the-boxes take you up a shelf at a time to doors 5–8, 9–12, 13–16 and 17–20
 //   no page errors throughout. The course checker is separate:
@@ -48,11 +50,11 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); if 
     const sub0 = await openGame();
     ok(sub0 === 'not played yet', `SOLO lists Playroom Parkour ("${sub0}")`);
     const hub = await C(() => ({ full: !!document.querySelector('.ppk-full .ppk canvas'), doors: window.__ppkCampaign.game.world.L.dev.portal.length, hero: !!document.querySelector('.ppk') }));
-    ok(hub.full && hub.doors === 22, `the Toy Box opens full screen with ${hub.doors} doors`);
+    ok(hub.full && hub.doors === 23, `the Toy Box opens full screen with ${hub.doors} doors`);
     // The doors follow the way you walk: left to right on the floor, the third shelf and the top shelf, right to
     // left on the second and fourth (the jacks drop you off at the right there).
     const order = await C(() => {
-        const ps = window.__ppkCampaign.game.world.L.dev.portal.filter(p => p.to !== 'soon' && p.to !== 'bonus');
+        const ps = window.__ppkCampaign.game.world.L.dev.portal.filter(p => p.to !== 'soon' && p.to !== 'bonus' && p.to !== 'puzzle');
         const floor = y => (y < 8 ? 5 : y < 16 ? 4 : y < 24 ? 3 : y < 32 ? 2 : 1);
         return [1, 2, 3, 4, 5].map(f => ps.filter(p => floor(p.y) === f).sort((a, b) => a.x - b.x).map(p => +p.to.slice(1)));
     });
@@ -148,7 +150,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); if 
     await page.click('.ppk-hud .trav'); await page.waitForTimeout(400);
     const atGold = await C(() => { const g = window.__ppkCampaign.game, d = g.world.L.dev.portal.find(p => p.to === 'bonus'); return { scene: window.__ppkCampaign.scene, dx: Math.abs(g.world.s.p.x - (d.x + 0.15)), state: 'bonus' }; });
     const t1 = await trav();
-    ok(t0.includes('BONUS') && atGold.scene === 'hub' && atGold.dx < 0.2 && /↩ 20/.test(t1), `the 🌿 BONUS button ("${t0}") jumps to the gold door; there it reads "${t1}"`);
+    ok(t0.includes('BONUS') && atGold.scene === 'hub' && atGold.dx < 0.2 && /PUZZLES/.test(t1), `the 🌿 BONUS button ("${t0}") jumps to the gold door; there it reads "${t1}"`);
     await page.screenshot({ path: 'qa/shot-parkour-bonus-door.png' });
     await page.click('.ppk-btn.enter'); await page.waitForTimeout(400);
     const room = await C(() => ({ scene: window.__ppkCampaign.scene, doors: window.__ppkCampaign.game.world.L.dev.portal.map(p => p.to).join() }));
@@ -179,6 +181,36 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); if 
     await page.click('.ppk-hud button[title="Back to the Toy Box"]'); await page.waitForTimeout(400);
     const out = await C(() => { const g = window.__ppkCampaign.game, d = g.world.L.dev.portal.find(p => p.to === 'bonus'); return { scene: window.__ppkCampaign.scene, dx: d ? Math.abs(g.world.s.p.x - (d.x + 0.15)) : 99 }; });
     ok(out.scene === 'hub' && out.dx < 0.2, '✕ in the Swing Room goes back out to the gold door');
+
+    // ── 3c. PUZZLES: 🧩 at the gold door → the purple door, the Puzzle Wing, every puzzle course, ✕ out ──
+    const t3 = await trav();
+    await page.click('.ppk-hud .trav'); await page.waitForTimeout(400);
+    const atPurple = await C(() => { const g = window.__ppkCampaign.game, d = g.world.L.dev.portal.find(p => p.to === 'puzzle'); return { scene: window.__ppkCampaign.scene, dx: Math.abs(g.world.s.p.x - (d.x + 0.15)) }; });
+    const t4 = await trav();
+    ok(/PUZZLES/.test(t3) && atPurple.scene === 'hub' && atPurple.dx < 0.2 && /↩ 20/.test(t4), `at the gold door "${t3}" jumps to the purple door; there it reads "${t4}"`);
+    await page.click('.ppk-btn.enter'); await page.waitForTimeout(400);
+    const wing = await C(() => ({ scene: window.__ppkCampaign.scene, doors: window.__ppkCampaign.game.world.L.dev.portal.map(p => p.to).join() }));
+    ok(wing.scene === 'wing' && wing.doors === 'back,p1,p2,p3,p4,p5,p6', `▲ at the purple door opens the Puzzle Wing (${wing.doors})`);
+    await page.screenshot({ path: 'qa/shot-parkour-puzzle-wing.png' });
+    const puzzles = await page.evaluate(async () => (await import('/src/games/parkour/levels/index.js')).PUZZLE.map(c => ({ id: c.id, name: c.name })));
+    for (let i = 0; i < puzzles.length; i++) {
+        const c = puzzles[i], t = Date.now();
+        await page.evaluate(id => window.__ppkCampaign.play(id), c.id);
+        if (i === 1) { await page.waitForTimeout(2500); await page.screenshot({ path: 'qa/shot-parkour-puzzle.png' }); }
+        const done = await page.waitForFunction(() => window.__ppkCampaign.game?.done, null, { timeout: 90000 }).then(() => true).catch(() => false);
+        await page.waitForSelector('.ppk-card.show', { timeout: 3000 }).catch(() => {});
+        const stars = await C(() => document.querySelector('.ppk-card .stars')?.textContent || '');
+        await page.click('.ppk-card button.go'); await page.waitForTimeout(350);
+        const at = await C(() => ({ scene: window.__ppkCampaign.scene, x: window.__ppkCampaign.game.world.s.p.x }));
+        const door = await page.evaluate(id => window.__ppkCampaign.game.world.L.dev.portal.find(d => d.to === id)?.x ?? -9, c.id);
+        const next = puzzles[i + 1], nextOpen = next ? await page.evaluate(id => window.__ppkCampaign.progress.isUnlocked(id), next.id) : true;
+        ok(done && stars === '★★★' && at.scene === 'wing' && Math.abs(at.x - (door + 0.15)) < 0.2 && nextOpen, `P${i + 1} ${c.name}: COURSE CLEAR ${stars} in ${Math.round((Date.now() - t) / 1000)}s, back in the Puzzle Wing at its door${next ? ', the next one open' : ''}`);
+    }
+    const ps2 = await C(() => window.__ppkCampaign.progress.puzzleSummary()), bs2 = await C(() => window.__ppkCampaign.progress.bonusSummary()), ms2 = await C(() => window.__ppkCampaign.progress.summary());
+    ok(ps2.done === 6 && ps2.stars === 18 && bs2.done === 10 && ms2.done === 20 && ms2.stars === 60, `puzzles count on their own (${ps2.done}/6, ${ps2.stars}★); bonus ${bs2.done}/10 and main ${ms2.done}/20 · ${ms2.stars}★ unchanged`);
+    await page.click('.ppk-hud button[title="Back to the Toy Box"]'); await page.waitForTimeout(400);
+    const out2 = await C(() => { const g = window.__ppkCampaign.game, d = g.world.L.dev.portal.find(p => p.to === 'puzzle'); return { scene: window.__ppkCampaign.scene, dx: d ? Math.abs(g.world.s.p.x - (d.x + 0.15)) : 99 }; });
+    ok(out2.scene === 'hub' && out2.dx < 0.2, '✕ in the Puzzle Wing goes back out to the purple door');
     await page.evaluate(() => { window.__ppkAutoplay = false; });
 
     // ── 4. Progress survives a reload; ✕ in the Toy Box leaves ──

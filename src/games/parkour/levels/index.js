@@ -34,10 +34,21 @@ import b8 from './b8-wrecking-yard.js';
 import b9 from './b9-spike-chase.js';
 import b10 from './b10-happy-havoc.js';
 import swing from './swing-room.js';
+// The PUZZLE WING: teaching rooms, then puzzle courses, behind the purple door. Outside the main run too:
+// p1 opens once c4 is done, each next one after the one before.
+import p1 from './p1-lever-lane.js';
+import p2 from './p2-crate-corner.js';
+import p3 from './p3-key-keep.js';
+import p4 from './p4-boom-room.js';
+import p5 from './p5-clockwork-castle.js';
+import p6 from './p6-puzzle-palace.js';
+import wing from './puzzle-wing.js';
 
 /** The hub (the Toy Box). Not in COURSES: it has no goal, only doors. */
 export const HUB = base;
 export const COURSES = [c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20].sort((a, b) => a.order - b.order);
 export const BONUS = [b1, b2, b3, b4, b5, b6, b7, b8, b9, b10].sort((a, b) => a.order - b.order);
 export const SWING_ROOM = swing;
-export const byId = Object.fromEntries([...COURSES, ...BONUS].map(c => [c.id, c]));
+export const PUZZLE = [p1, p2, p3, p4, p5, p6].sort((a, b) => a.order - b.order);
+export const PUZZLE_WING = wing;
+export const byId = Object.fromEntries([...COURSES, ...BONUS, ...PUZZLE].map(c => [c.id, c]));

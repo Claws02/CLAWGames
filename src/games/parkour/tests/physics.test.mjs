@@ -1,6 +1,6 @@
 // Physics checks for Playroom Parkour's engine: each mechanic does what it says.
 //   node src/games/parkour/tests/physics.test.mjs
-import { compile, step, NO_INPUT, hashState, coinCount, moverPos, solidAt, ridePos, toFlag, hammerAt, crusherAt, dartsAt, gateLeft, sawAt, barrelUp, glassUp, chaseBox } from '../core/World.js';
+import { compile, step, NO_INPUT, hashState, coinCount, moverPos, solidAt, ridePos, toFlag, hammerAt, crusherAt, dartsAt, gateLeft, sawAt, barrelUp, glassUp, chaseBox, keysHeld, lockOpen } from '../core/World.js';
 import { lintTraps } from '../core/Lint.js';
 import { P, GRAV, SLIP, SWING, BOUNCE, TOYS } from '../core/Rules.js';
 
@@ -838,6 +838,132 @@ const box = (Wd, Hh, fill = () => '.') => Array.from({ length: Hh }, (_, y) => (
     const w2 = compile(lvl(FLOOR, [{ type: 'barrel', id: 'b', x: 14, y: 9 }, { type: 'shooter', id: 'sh', x: 28, y: 9, dir: 'l', period: 200 }]));
     Object.assign(w2.s.p, { x: 2 }); const ev2 = run(w2, NO_INPUT, 250);
     ok(ev2.some(e => e.type === 'kaboom'), 'a dart sets a barrel off');
+}
+
+// ── The Puzzle Wing: levers, plates, colour doors, keys and locks, crates ──
+{
+    const lever = (o = {}) => ({ type: 'lever', id: 'lv', x: 5, y: 9, color: 'red', ...o });
+    const door = (o = {}) => ({ type: 'door', id: 'dr', x: 10, y: 6, w: 1, h: 4, color: 'red', ...o });
+    // A lever: run through it ▶ and it's on (its doors open), back through ◀ and it's off (they shut).
+    const w = compile(lvl(FLOOR, [lever(), door()]));
+    ok(solidAt(w, 10, 9), 'a red door is shut while nothing red is on');
+    let ev = run(w, I({ r: true }), 100);
+    ok(ev.some(e => e.type === 'lever' && e.on) && w.s.p.x > 11, `run through a lever ▶: on, and its door opens (you're at ${w.s.p.x.toFixed(1)})`);
+    ev = run(w, I({ l: true }), 90);
+    ok(ev.some(e => e.type === 'lever' && !e.on) && solidAt(w, 10, 9), 'back through it ◀: off, the door shuts');
+    const w1 = compile(lvl(FLOOR, [lever({ once: true }), door()]));
+    run(w1, I({ r: true }), 100); run(w1, I({ l: true }), 120);
+    ok(!solidAt(w1, 10, 9), 'a once lever stays on');
+    // A shut: true door is the other way round: open until its colour comes on.
+    const w2 = compile(lvl(FLOOR, [lever(), door({ shut: true })]));
+    ok(!solidAt(w2, 10, 9), 'a shut door is open while its colour is off…');
+    run(w2, I({ r: true }), 50);
+    ok(solidAt(w2, 10, 8), '…and shuts when it comes on');
+    // A door that shuts around you lets you out.
+    const w3 = compile(lvl(FLOOR, [{ type: 'plate', id: 'pl', x: 9, y: 9, color: 'blue' }, door({ color: 'blue', shut: true, x: 9, y: 6 })]));
+    Object.assign(w3.s.p, { x: 8.2 }); run(w3, I({ r: true }), 40);
+    ok(w3.s.p.x > 10, 'a door that shuts around you lets you walk out');
+}
+{
+    // A pressure plate: on while you stand on it.
+    const D = [{ type: 'plate', id: 'pl', x: 5, y: 9, color: 'blue' }, { type: 'door', id: 'dr', x: 10, y: 6, w: 1, h: 4, color: 'blue' }];
+    const w = compile(lvl(FLOOR, D));
+    Object.assign(w.s.p, { x: 5.15 }); let ev = run(w, NO_INPUT, 3);
+    ok(ev.some(e => e.type === 'plate') && !solidAt(w, 10, 9), 'stand on a plate: its door opens');
+    ev = run(w, I({ l: true }), 20);
+    ok(ev.some(e => e.type === 'unplate') && solidAt(w, 10, 9), 'step off: it shuts');
+}
+{
+    // Keys and locks: a locked box stops you; take a key and walk into it, it opens for good.
+    const D = [{ type: 'key', id: 'k', x: 12, y: 9 }, { type: 'lock', id: 'lk', x: 6, y: 7, w: 1, h: 3 }];
+    const w = compile(lvl(FLOOR, D));
+    run(w, I({ r: true }), 50);
+    ok(w.s.p.x < 6 && keysHeld(w, 3) === 0, 'a locked box stops you without a key');
+    const w2 = compile(lvl(FLOOR, D));
+    Object.assign(w2.s.p, { x: 14 });
+    let ev = run(w2, I({ l: true }), 120);
+    ok(ev.some(e => e.type === 'key') && ev.some(e => e.type === 'unlock') && w2.s.p.x < 5 && keysHeld(w2, 3) === 0, 'take the key, walk into the lock: it opens and the key is used');
+    const w3 = compile(lvl(FLOOR, [...D.map(d => ({ ...d, color: 'green' })), { type: 'key', id: 'k2', x: 13, y: 9, color: 'red' }]));
+    Object.assign(w3.s.p, { x: 14.5 }); run(w3, I({ l: true }), 120);
+    ok(keysHeld(w3, 0) === 1 && w3.s.p.x < 5, 'a key only opens a lock of its colour');
+    const w4 = compile(lvl(FLOOR, [{ type: 'key', id: 'k', x: 2, y: 9 }, { type: 'lock', id: 'lk', x: 5, y: 9, w: 2, h: 1 }]));
+    Object.assign(w4.s.p, { x: 5.6, y: 8 - P.H }); run(w4, NO_INPUT, 2); w4.s.pz.kt = 1; run(w4, NO_INPUT, 30);
+    ok(!lockOpen(w4, w4.L.byId.lk) && w4.s.p.grounded, 'standing on a locked box (with a key) leaves it shut: it\'s a step');
+}
+{
+    // Crates: lean on one and it slides a tile at a time; you follow it.
+    const w = compile(lvl(FLOOR, [{ type: 'crate', id: 'c', x: 5, y: 9 }]));
+    ok(solidAt(w, 5, 9), 'a crate is solid');
+    run(w, I({ r: true }), 120);
+    const st = w.s.pz.cr.c;
+    ok(st.x >= 11 && w.s.p.x > st.x - 1.2, `hold ▶ against a crate and it slides along (to x ${st.x}), you right behind it`);
+    const w2 = compile(lvl(FLOOR, [{ type: 'crate', id: 'c', x: 5, y: 9 }]));
+    run(w2, I({ r: true }), 12);
+    ok(w2.s.pz.cr.c.x === 5 && !w2.s.pz.cr.c.n, 'a bump doesn\'t move it (you have to lean on it)');
+    // Stand on a crate: it's a step up.
+    const w3 = compile(lvl(FLOOR, [{ type: 'crate', id: 'c', x: 3, y: 9 }]));
+    Object.assign(w3.s.p, { x: 3.15, y: 8 - P.H }); run(w3, NO_INPUT, 20);
+    ok(w3.s.p.grounded && Math.abs(feet(w3) - 9) < 0.01, 'you can stand on a crate');
+    // A crate on a plate holds it down.
+    const w4 = compile(lvl(FLOOR, [{ type: 'crate', id: 'c', x: 4, y: 9 }, { type: 'plate', id: 'pl', x: 6, y: 9, color: 'green' }, { type: 'door', id: 'dr', x: 14, y: 6, w: 1, h: 4, color: 'green' }]));
+    for (let i = 0; i < 200 && w4.s.pz.cr.c.x + w4.s.pz.cr.c.mx < 6; i++) step(w4, I({ r: true }));
+    run(w4, I({ l: true }), 40);
+    ok(w4.s.pz.cr.c.x === 6 && !solidAt(w4, 14, 9), 'a crate on a plate holds its door open after you walk away');
+}
+{
+    // Crates fall off ledges, stack, ride belts, go home from spikes, and smash glass from a height.
+    const M = [
+        '##############################',
+        '#............................#',
+        '#............................#',
+        '#............................#',
+        '#............................#',
+        '#S.......#...................#',
+        '#######..#...................#',
+        '#........#...................#',
+        '#........#.........>>>>>.....#',
+        '#.......^#...................#',
+        '##############################',
+    ];
+    const PIT = [
+        '##########',
+        '#........#',
+        '#S.......#',
+        '#####....#',
+        '#####....#',
+        '#####....#',
+        '#####....#',
+        '#####....#',
+        '#####^...#',
+        '##########',
+    ];
+    const w2 = compile(lvl(PIT, [{ type: 'crate', id: 'c', x: 4, y: 2 }, { type: 'glass', id: 'gl', x: 5, y: 7, w: 1, h: 1 }]));
+    let ev = run(w2, () => I({ r: w2.s.pz.cr.c.x + w2.s.pz.cr.c.mx <= 4 }), 120);
+    ok(ev.some(e => e.type === 'smash'), 'a crate pushed off a ledge 3+ tiles above glass smashes it');
+    ok(ev.some(e => e.type === 'poof') && w2.s.pz.cr.c.x === 4 && w2.s.pz.cr.c.y === 2 && !w2.s.deaths, '…and lost in the spikes under it, it goes back home');
+    const w4 = compile(lvl(M, [{ type: 'crate', id: 'c', x: 20, y: 6 }]));
+    run(w4, NO_INPUT, 200);
+    ok(w4.s.pz.cr.c.x === 24 && w4.s.pz.cr.c.y === 9, `a crate drops onto a belt and rides it off the end (to x ${w4.s.pz.cr.c.x})`);
+    const w5 = compile(lvl(FLOOR, [{ type: 'crate', id: 'a', x: 12, y: 9 }, { type: 'crate', id: 'b', x: 12, y: 5 }]));
+    run(w5, NO_INPUT, 40);
+    ok(w5.s.pz.cr.b.y === 8, 'a crate falls onto another and stacks');
+}
+{
+    // ↺ and falls: crates go home; levers, keys and locks are as they were at the flag.
+    const D = [{ type: 'lever', id: 'lv', x: 3, y: 9, color: 'red' }, { type: 'flag', id: 'f', x: 5, y: 9 }, { type: 'lever', id: 'lv2', x: 8, y: 9, color: 'blue' },
+        { type: 'crate', id: 'c', x: 12, y: 9 }, { type: 'key', id: 'k', x: 10, y: 9 }];
+    const w = compile(lvl(FLOOR, D));
+    run(w, I({ r: true }), 150);
+    ok(w.s.pz.lv === 3 && w.s.pz.kt === 1 && w.s.pz.cr.c.x > 12, '(levers on, key taken, crate pushed)');
+    toFlag(w); run(w, NO_INPUT, 1);
+    ok(w.s.pz.lv === 1 && w.s.pz.kt === 0 && w.s.pz.cr.c.x === 12, '↺: the lever before the flag stays on; the lever, key and crate after it go back');
+    const h1 = hashState(w); w.s.pz.cr.c.x = 13; ok(h1 !== hashState(w), 'where a crate is is part of the solver\'s key');
+}
+{
+    // Hazards as tools: a barrel's blast flips a lever (away from it); a crate pushed into a barrel sets it off.
+    const w = compile(lvl(FLOOR, [{ type: 'barrel', id: 'b', x: 10, y: 9 }, { type: 'lever', id: 'lv', x: 12, y: 9, color: 'red' }, { type: 'door', id: 'dr', x: 20, y: 6, w: 1, h: 4, color: 'red' }, { type: 'crate', id: 'c', x: 6, y: 9 }]));
+    const ev = run(w, I({ r: true }), 120);
+    ok(ev.some(e => e.type === 'kaboom') && ev.some(e => e.type === 'lever' && e.by === 'boom') && !solidAt(w, 20, 9), 'a crate pushed into a barrel sets it off, and the blast flips the lever beside it');
 }
 
 console.log(`\n${pass} passed${fail ? `, ${fail} FAILED` : ''}`);

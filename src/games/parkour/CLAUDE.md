@@ -18,6 +18,12 @@ back out to the gold door. The green **travel button** on the hub HUD jumps to t
 and from there or from the Swing Room back to the door of the last main course you played (↩ n).
 Bonus courses never count toward the main 20/20 · 60★ (`progress.bonusSummary()` has their own).
 
+**PUZZLES: the Puzzle Wing.** A purple door on the Toy Box floor (open once c4 is done) leads to a third
+hub: teaching rooms `p1`–`p4` (levers, crates + plates, keys + locks, barrels/glass as tools) and puzzle
+courses `p5`–`p6`. At the gold door the travel button reads 🧩 PUZZLES (jumps to the purple door), and
+there ↩ n. Puzzle courses count on their own (`progress.puzzleSummary()`). **Read
+`docs/PARKOUR_PUZZLES.md` before building one.**
+
 **Courses are written by Claude and proven by a checker before anyone plays them.**
 
 Play it in the app: SOLO → **Playroom Parkour**.
@@ -29,8 +35,8 @@ node src/games/parkour/tools/check.mjs b7 --verbose          # just the courses 
 node src/games/parkour/tools/check.mjs --new --write-tapes   # a course you just wrote (no tape yet): check it, write its tape
 node src/games/parkour/tools/check.mjs --uses saw,ball       # every course with these device types (or tiles)
 node src/games/parkour/tools/check.mjs --write-tapes         # every course (over an hour). Must be 0 errors, 0 warnings.
-node src/games/parkour/tests/physics.test.mjs                # each mechanic does what it says (164 checks)
-node qa/parkour.js                                           # the app: buttons, ↺, poses, doors, every floor up, all 20 courses + the 10 bonus courses on their ★★★ routes, the travel button, saves (needs :8140)
+node src/games/parkour/tests/physics.test.mjs                # each mechanic does what it says (190 checks)
+node qa/parkour.js                                           # the app: buttons, ↺, poses, doors, every floor up, all 20 courses + the 10 bonus + 6 puzzle courses on their ★★★ routes, the travel button, saves (needs :8140)
 node scripts/capture-clips.js parkour                  # re-record the card clip after changing how it looks
 ```
 
@@ -44,6 +50,7 @@ node scripts/capture-clips.js parkour                  # re-record the card clip
 | `core/Lint.js` | the checker: data, reach, coins, flags, ghost + par, needs, traps, hub (`lintTraps` runs the traps layer on its own) |
 | `levels/*.js` | one course per file; `levels/index.js` is the order + `HUB` |
 | `levels/b*.js`, `levels/swing-room.js` | BONUS courses (`bonus: true`, `after`: the course that opens them) and the Swing Room hub (doors `b1`–`b6` and `back`); `levels/index.js` exports `BONUS`, `SWING_ROOM` |
+| `levels/p*.js`, `levels/puzzle-wing.js` | PUZZLE courses (`puzzle: true`, `after`) and the Puzzle Wing hub (doors `p1`–`p6` and `back`); `levels/index.js` exports `PUZZLE`, `PUZZLE_WING` |
 | `levels/base.js` | **the Toy Box** (`kind: 'hub'`): five floors of doors (`portal`, `to` = course id or `soon`) numbered the way you walk (zig-zag up), four jack-in-the-boxes up (right wall, left wall, right wall, left wall), signs |
 | `levels/tapes.js` | GENERATED checker routes (QA autoplay, the clip). Never hand-edit |
 | `Render.js` | the toy room on a canvas; cosmetic only (may use Math.random / Math.sin). Picks the hero's pose each frame (`heroPose`), comic words, the OOF ghost |
@@ -69,6 +76,8 @@ node scripts/capture-clips.js parkour                  # re-record the card clip
 | **BONUS** (the Swing Room) | `vine` (a jungle vine hanging from (x, y), `len` long: a real rope. **HOLD JUMP** as you pass it to catch it (anywhere below `VINE_TOP`; you hold on at least `VINE_SHORT` down, slack until you drop to it); **let go of JUMP** to fly (×`VINE_FLING` + a lift). It only pulls: swing above the peg and it goes slack until it snaps tight. It keeps its energy (only `VINE_DAMP`), and ◀ ▶ pumps along the swing only while it's tight, so you build a big swing by pumping *with* the swing in rhythm (holding one way barely moves it). `snap`: a frayed vine breaks that many frames after you catch it (back after `VINE_GROW`). `to` + `period` (+ `phase`): its peg rides a rail like a toy car. A hammer or a mine knocks you off. The same vine won't catch you again for `VINE_REGRAB` frames). Bonus courses draw 15 tiles across (not 9.5) and look 4 ahead while you're on a vine | b1 Vine Hop, b2 Under the Beams, b3 Canopy Climb, b4 Jungle Gym |
 | **BONUS: round 3** | `saw` (a buzzsaw centred on (x, y), radius `r` (`SAW_R`); `to` + `period`: it slides along a rail and back; touching it is back to the flag), `ball` (a wrecking ball: pivot (x, y), chain `len`, swings ±`amp`; it knocks you the way it swings (`BALL_BONK`) and off a vine, never kills by itself), `chase` (the spike chase: step into its zone (x, y, w, h) and after `delay` a wall of spikes sweeps it `dir` 'r'/'l'/'u'/'d' at `speed`; back to the flag resets it), `glass` (a pane filling tiles over `.`: solid, but a hard landing (≥ `GLASS_V`, a drop of ~3.8), a fast side-on hit (a boost) or a barrel's blast smashes it and you crash through; back after `GLASS_BACK`), `barrel` (touch it, or a dart, saw, ball, crusher or falling spike does: KABOOM, it throws you away and up, smashes glass and sets off barrels near it) | b7 Saw Mill, b8 Wrecking Yard, b9 Spike Chase, b10 Happy Havoc |
 | **BONUS: Happy Wheels pieces** | `dropper` (a falling spike in tile (x, y): pass under it, within `reach`, and it shakes `DROP_WARN` frames, then drops and breaks on the floor; back after `DROP_BACK`; touching it is back to the flag), `crusher` (a spiky block w × h that waits, slams to `to` in `slam` frames, holds, lifts in `rise`, once a `period`; touching it is back to the flag; a dashed outline shows where it lands), `boost` (a pad on the floor, w wide: fires you `dir` at `BOOST` × power; for `BOOST_TIME` frames the floor only drags you gently; `lift` throws you up too), `mine` (a landmine: touch it and BOOM, up `MINE_V` and away from its middle; rearms after `MINE_BACK`), `shooter` (a dart shooter in its tile firing `dir` 'l'/'r'/'u'/'d' every `period` at `speed`; darts fly to the first wall; its muzzle glows before each shot; a dart is back to the flag), timed `gate` (`period` + `open` (+ `phase`): a door open for the first `open` frames of each period, no button) | b5 Spike Fall, b6 Stunt Park (and the doors in b2, b4) |
+
+| **PUZZLES** (the Puzzle Wing) | `lever` (run through ▶ on, ◀ off; `on` start state; `once`; a barrel blast flips it away from the barrel), `plate` (on while you or a crate stand on it), `door` (solid unless its colour is on; `shut: true` = solid while on), `key` + `lock` (walk into a lock's side carrying its colour; standing on it keeps it shut, `step: true` for one meant as a step), `crate` (lean on it 5 frames to push one tile; falls, stacks, rides belts, presses plates, smashes glass from ≥ 3 up, sets off barrels; lost → POOF, back home). Colours red ● blue ■ green ▲ yellow ★; a colour is on if any lever or plate of it is. Flags save levers/keys/locks; ↺ restores them and sends every crate home (so no traps layer for `puzzle: true`). `needs` freezes a lever instead of removing it; every puzzle piece must be in `needs` or `extra: true`; `route` takes puzzle steps (`lv-red:on`, key, lock, door, plate). Puzzle courses draw up to 24 tiles across | p1 Lever Lane, p2 Crate Corner, p3 Key Keep, p4 Boom Room, p5 Clockwork Castle, p6 Puzzle Palace |
 
 Also: `coin` (exactly 3 per course), `flag` (checkpoint; falls put you back there), spikes `^` `v`,
 shelves `=` (one-way), ladders `H`, the toy chest `G` (the goal), `sign` (text in the world).

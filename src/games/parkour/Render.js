@@ -53,7 +53,7 @@ function puff(view, x, y, n, color, speed = 3, life = 0.6, size = 0.12, g = 0) {
     }
 }
 
-const WORDS = { bonk: ['BONK!', '#ff8c42'], fling: ['WHEEE!', '#2fd67b'], boom: ['BOOM!', '#ff8c42'], boost: ['ZOOM!', '#3b9dff'], crash: ['CRASH!', '#8f95a3'], smash: ['SMASH!', '#7fb8e6'], kaboom: ['KABOOM!', '#ff5a1f'], wham: ['WHAM!', '#ff8c42'], chase: ['RUN!', '#ff3b3b'], snap: ['SNAP!', '#ff5a5f'], whee: ['WHEE!', '#ff5a9e'], tube_out: ['ZOOM!', '#3b9dff'], hand: ['THWIP!', '#ff4d8d'], warp: ['POOF!', '#a970ff'], click: ['CLICK!', '#2fd67b'], plane: ['WHOOSH!', '#3b9dff'], walljump: ['HUP!', '#ff9f43'], bump: ['BONK!', '#ff4d6d'], pop: ['POP!', '#d98cff'], bounce: ['BOING!', '#ff5a9e'], spring: ['BOING!', '#ff5a5f'], cannon_fire: ['WHEEE!', '#3b9dff'], splash: ['SPLOSH!', '#3b9dff'], flip: ['WHOA!', '#a970ff'], win: ['YAY!', '#2fd67b'], death: ['OOF!', '#8f95a3'] };
+const WORDS = { bonk: ['BONK!', '#ff8c42'], fling: ['WHEEE!', '#2fd67b'], boom: ['BOOM!', '#ff8c42'], boost: ['ZOOM!', '#3b9dff'], crash: ['CRASH!', '#8f95a3'], smash: ['SMASH!', '#7fb8e6'], kaboom: ['KABOOM!', '#ff5a1f'], wham: ['WHAM!', '#ff8c42'], chase: ['RUN!', '#ff3b3b'], snap: ['SNAP!', '#ff5a5f'], whee: ['WHEE!', '#ff5a9e'], tube_out: ['ZOOM!', '#3b9dff'], hand: ['THWIP!', '#ff4d8d'], warp: ['POOF!', '#a970ff'], click: ['CLICK!', '#2fd67b'], plane: ['WHOOSH!', '#3b9dff'], walljump: ['HUP!', '#ff9f43'], bump: ['BONK!', '#ff4d6d'], pop: ['POP!', '#d98cff'], bounce: ['BOING!', '#ff5a9e'], spring: ['BOING!', '#ff5a5f'], cannon_fire: ['WHEEE!', '#3b9dff'], splash: ['SPLOSH!', '#3b9dff'], flip: ['WHOA!', '#a970ff'], win: ['YAY!', '#2fd67b'], death: ['OOF!', '#8f95a3'], lever: ['CLUNK!', '#ffb347'], key: ['GOT IT!', '#ffd84a'], unlock: ['CLICK!', '#ffd84a'], plate: ['CLICK!', '#2fd67b'], poof: ['POOF!', '#c98b4b'] };
 
 /** React to this frame's events: dust, sparkles, splashes, squashes, somersaults, comic words. */
 export function fx(view, events, w) {
@@ -88,6 +88,8 @@ export function fx(view, events, w) {
         if (e.type === 'bonk') { puff(view, cx, p.y + P.H / 2, 12, '#ffd84a', 4, 0.45, 0.1); view.hv.bonkT = 0.45; }
         if (e.type === 'tube_in') { const m = w.L.byId[e.id].path[0]; puff(view, m[0], m[1], 8, '#ffffffcc', 2, 0.35, 0.09); }
         if (e.type === 'tube_out') puff(view, cx, p.y + P.H / 2, 12, '#ffffffdd', 3.5, 0.45, 0.11);
+        if (e.type === 'unlock' || e.type === 'poof') puff(view, e.x, e.y, 14, e.type === 'poof' ? '#c98b4b' : '#ffd84a', 3, 0.5, 0.11);
+        if (e.type === 'smash' && e.x !== undefined) puff(view, e.x, e.y, 10, '#bfe6ffcc', 3, 0.5, 0.1);
         if (e.type === 'whee') puff(view, cx, feet, 6, '#ffffffbb', 2, 0.35, 0.09);
         if (e.type === 'win') for (let i = 0; i < 40; i++) view.particles.push({ x: cx + rnd(-1, 1), y: p.y, vx: rnd(-4, 4), vy: rnd(-9, -3), life: 1.6, max: 1.6, color: ['#ffd84a', '#ff5a5f', '#3b9dff', '#2fd67b'][i % 4], size: 0.14, g: 9 });
     }
@@ -101,8 +103,10 @@ export function draw(ctx, w, view, cssW, cssH, top = 0, bottom = 0, dt = 1 / 60)
     // Portrait: the whole course height (16 rows) in view. Landscape: closer in, 11 rows.
     const rows = cssW > cssH ? 11 : 16;
     // Bonus courses pull back (15 tiles across, not 9.5), and look ahead while you hang on a vine: the next hazard is on screen while you swing.
-    const across = L.level.bonus ? 15 : 9.5;
-    const T = view.tile = Math.max(18, Math.floor(Math.min(playH / Math.min(L.H, L.level.bonus ? rows + 3 : rows), cssW / across)));
+    // Puzzle Wing rooms pull back further still: a whole room (up to 24 × 14) in view, so you can read the puzzle.
+    const pz = L.level.puzzle;
+    const across = pz ? Math.min(L.W, 24) : L.level.bonus ? 15 : 9.5;
+    const T = view.tile = Math.max(16, Math.floor(Math.min(playH / Math.min(L.H, pz ? 14 : L.level.bonus ? rows + 3 : rows), cssW / across)));
     const p = s.p;
     if (p.vx > 0.3) view.face = 1; else if (p.vx < -0.3) view.face = -1;
     const px = p.x + P.W / 2, py = p.y + P.H / 2;
@@ -907,6 +911,7 @@ function drawTraps(ctx, w, view, T, th) {
         }
     }
     drawRound3(ctx, w, view, T, blink);
+    drawPuzzle(ctx, w, view, T);
 }
 
 /** Bonus round 3: glass panes, barrels, buzzsaws, wrecking balls and the spike chase. */
@@ -992,6 +997,99 @@ function drawRound3(ctx, w, view, T, blink) {
     }
 }
 
+/** Puzzle colours and the shape each one wears (so colour is never the only clue): red ●, blue ■, green ▲, yellow ★. */
+const PZ = [['#e5484d', '#8f1d22', 'circle'], ['#3e8ef7', '#1a4c99', 'square'], ['#2fb36a', '#16673a', 'triangle'], ['#f5c400', '#8a6d00', 'star']];
+function pzShape(ctx, c, x, y, r) {
+    const kind = PZ[c][2];
+    ctx.beginPath();
+    if (kind === 'circle') ctx.arc(x, y, r, 0, Math.PI * 2);
+    else if (kind === 'square') ctx.rect(x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7);
+    else if (kind === 'triangle') { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r * 0.8); ctx.lineTo(x - r, y + r * 0.8); ctx.closePath(); }
+    else for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    ctx.fill();
+}
+function drawKey(ctx, c, X, Y, T) {
+    // A chunky toy key: a ring with the colour's shape in it, a shaft and two teeth.
+    ctx.fillStyle = PZ[c][1]; ctx.fillRect(X - T * 0.02, Y - T * 0.06, T * 0.42, T * 0.12); ctx.fillRect(X + T * 0.26, Y, T * 0.07, T * 0.16); ctx.fillRect(X + T * 0.34, Y, T * 0.06, T * 0.12);
+    ctx.fillStyle = PZ[c][0]; circle(ctx, X - T * 0.12, Y, T * 0.17);
+    ctx.fillStyle = '#ffffff'; pzShape(ctx, c, X - T * 0.12, Y, T * 0.08);
+}
+/** The Puzzle Wing: colour doors, locked boxes, levers, plates, keys and crates. */
+function drawPuzzle(ctx, w, view, T) {
+    const { L, s } = w;
+    if (!L.puzzle || !s.pz || !World.doorOpen) return;      // (an older World.js still cached)
+    const { doorOpen, lockOpen, crateBox } = World;
+    const lw = Math.max(1, T * 0.06);
+    for (const d of L.dev.door) {
+        const X = d.x * T, Y = d.y * T, Wd = d.w * T, Hd = d.h * T, [col, dark] = PZ[d._c];
+        if (doorOpen(w, d)) {
+            // Open: just a dashed outline in its colour, and its shape, faint.
+            ctx.save(); ctx.setLineDash([T * 0.16, T * 0.12]); ctx.strokeStyle = col + '88'; ctx.lineWidth = lw; ctx.strokeRect(X + lw, Y + lw, Wd - 2 * lw, Hd - 2 * lw); ctx.restore();
+            ctx.fillStyle = col + '44';
+            for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) pzShape(ctx, d._c, X + (i + 0.5) * T, Y + (j + 0.5) * T, T * 0.16);
+        } else {
+            // Shut: solid toy blocks in its colour, each with its shape.
+            for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) {
+                const bx = X + i * T, by = Y + j * T;
+                ctx.fillStyle = dark; roundRect(ctx, bx + T * 0.03, by + T * 0.03, T * 0.94, T * 0.94, T * 0.12);
+                ctx.fillStyle = col; roundRect(ctx, bx + T * 0.1, by + T * 0.08, T * 0.8, T * 0.78, T * 0.1);
+                ctx.fillStyle = '#ffffffdd'; pzShape(ctx, d._c, bx + T * 0.5, by + T * 0.47, T * 0.2);
+            }
+        }
+    }
+    for (const d of L.dev.lock) {
+        const X = d.x * T, Y = d.y * T, Wd = d.w * T, Hd = d.h * T, [col, dark] = PZ[d._c];
+        if (lockOpen(w, d)) {
+            ctx.save(); ctx.setLineDash([T * 0.1, T * 0.16]); ctx.strokeStyle = '#8d5a2b66'; ctx.lineWidth = lw; ctx.strokeRect(X + lw, Y + lw, Wd - 2 * lw, Hd - 2 * lw); ctx.restore();
+            continue;
+        }
+        // A locked toy box: wooden boards, metal corners, a padlock in its colour in the middle.
+        ctx.fillStyle = '#6b4220'; roundRect(ctx, X, Y, Wd, Hd, T * 0.1);
+        ctx.fillStyle = '#a8703b';
+        for (let j = 0; j < d.h * 2; j++) ctx.fillRect(X + T * 0.08, Y + j * T * 0.5 + T * 0.06, Wd - T * 0.16, T * 0.38);
+        ctx.fillStyle = '#c9ced8'; for (const [cx, cy] of [[X, Y], [X + Wd - T * 0.2, Y], [X, Y + Hd - T * 0.2], [X + Wd - T * 0.2, Y + Hd - T * 0.2]]) ctx.fillRect(cx, cy, T * 0.2, T * 0.2);
+        const mx = X + Wd / 2, my = Y + Hd / 2;
+        ctx.strokeStyle = dark; ctx.lineWidth = Math.max(2, T * 0.09); ctx.beginPath(); ctx.arc(mx, my - T * 0.12, T * 0.17, Math.PI, 0); ctx.stroke();
+        ctx.fillStyle = col; roundRect(ctx, mx - T * 0.27, my - T * 0.12, T * 0.54, T * 0.42, T * 0.08);
+        ctx.fillStyle = '#ffffff'; pzShape(ctx, d._c, mx, my + T * 0.09, T * 0.12);
+    }
+    for (const d of L.dev.plate) {
+        // A pressure plate: a flat button in its colour that sinks while something's on it.
+        const down = (s.pz.pl >> d._i) & 1, X = d.x * T, Y = (d.y + 1) * T, [col, dark] = PZ[d._c];
+        ctx.fillStyle = '#5c6372'; roundRect(ctx, X + T * 0.02, Y - T * 0.12, T * 0.96, T * 0.12, T * 0.04);
+        ctx.fillStyle = down ? dark : col; roundRect(ctx, X + T * 0.1, Y - (down ? T * 0.14 : T * 0.26), T * 0.8, down ? T * 0.06 : T * 0.16, T * 0.05);
+        ctx.fillStyle = '#ffffffcc'; if (!down) pzShape(ctx, d._c, X + T * 0.5, Y - T * 0.18, T * 0.06);
+    }
+    for (const d of L.dev.lever) {
+        // A lever: a base on the floor (with its colour's shape) and a handle leaning left (off) or right (on).
+        const on = (s.pz.lv >> d._i) & 1, X = (d.x + 0.5) * T, Y = (d.y + 1) * T, [col, dark] = PZ[d._c];
+        const a = (on ? 1 : -1) * 0.6, hx = X + Math.sin(a) * T * 0.62, hy = Y - T * 0.2 - Math.cos(a) * T * 0.62;
+        ctx.strokeStyle = '#5c6372'; ctx.lineWidth = Math.max(2, T * 0.1); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(X, Y - T * 0.2); ctx.lineTo(hx, hy); ctx.stroke(); ctx.lineCap = 'butt';
+        ctx.fillStyle = on ? col : dark; circle(ctx, hx, hy, T * 0.16);
+        ctx.fillStyle = '#4a4f5c'; roundRect(ctx, X - T * 0.36, Y - T * 0.28, T * 0.72, T * 0.28, T * 0.08);
+        ctx.fillStyle = col; pzShape(ctx, d._c, X, Y - T * 0.14, T * 0.09);
+        if (d.once && on !== (d.on ? 1 : 0)) { ctx.fillStyle = '#ffffffcc'; circle(ctx, X, Y - T * 0.2, T * 0.05); }
+    }
+    for (const d of L.dev.key) {
+        if ((s.pz.kt >> d._i) & 1) continue;
+        drawKey(ctx, d._c, (d.x + 0.45) * T, (d.y + 0.5 + Math.sin(view.t * 3 + d.x) * 0.08) * T, T);
+    }
+    for (const c of L.dev.crate) {
+        // A toy crate: a wooden box with a frame and a cross brace.
+        if (s.pz.cr[c.id].x < 0) continue;                 // (lost: on its way home)
+        const b = crateBox(w, c), X = b.x * T, Y = b.y * T;
+        ctx.fillStyle = '#7a4a22'; roundRect(ctx, X + T * 0.02, Y + T * 0.02, T * 0.96, T * 0.96, T * 0.08);
+        ctx.fillStyle = '#c98b4b'; ctx.fillRect(X + T * 0.14, Y + T * 0.14, T * 0.72, T * 0.72);
+        ctx.strokeStyle = '#7a4a22'; ctx.lineWidth = Math.max(2, T * 0.1);
+        ctx.beginPath(); ctx.moveTo(X + T * 0.16, Y + T * 0.16); ctx.lineTo(X + T * 0.84, Y + T * 0.84); ctx.moveTo(X + T * 0.84, Y + T * 0.16); ctx.lineTo(X + T * 0.16, Y + T * 0.84); ctx.stroke();
+    }
+    // Keys in your pocket ride above your head.
+    const p = s.p;
+    let n = 0;
+    for (let c = 0; c < PZ.length; c++) for (let k = World.keysHeld(w, c); k > 0; k--, n++) drawKey(ctx, c, (p.x + P.W / 2 - 0.1 + n * 0.5) * T, (p.y - 0.45 * p.g) * T, T * 0.7);
+}
+
 /** A swinging toy hammer: the pivot bolt, the arm, and the big soft mallet head. */
 function drawHammer(ctx, hm, s, T, th) {
     const h = hammerAt(hm, s.t), r = (hm.r || TOYS.HAMMER_HEAD) * T;
@@ -1047,7 +1145,7 @@ function drawPortals(ctx, w, view, T) {
         const X = pt.x * T, Y = pt.y * T;
         const locked = st === 'locked' || st === 'soon';
         // An arched toy-box door.
-        ctx.fillStyle = locked ? '#8f95a3' : st === 'bonus' ? '#ffb300' : st === 'back' ? '#2fd67b' : st === 'star' ? '#ffc928' : st === 'done' ? '#2fd67b' : '#3b9dff';
+        ctx.fillStyle = locked ? '#8f95a3' : st === 'bonus' ? '#ffb300' : st === 'puzzle' ? '#9b6bff' : st === 'back' ? '#2fd67b' : st === 'star' ? '#ffc928' : st === 'done' ? '#2fd67b' : '#3b9dff';
         ctx.beginPath();
         ctx.moveTo(X - T * 0.2, Y + T); ctx.lineTo(X - T * 0.2, Y - T * 0.6); ctx.arc(X + T * 0.5, Y - T * 0.6, T * 0.7, Math.PI, 0); ctx.lineTo(X + T * 1.2, Y + T); ctx.closePath(); ctx.fill();
         ctx.fillStyle = locked ? '#5c6170' : '#1b2a44';
@@ -1067,9 +1165,9 @@ function drawPortals(ctx, w, view, T) {
             ctx.fillStyle = '#ffd84a';
             ctx.fillText(info.sub, X + T * 0.5, Y + T * 0.55);
         }
-        if (st === 'bonus') {
-            // the gold door glints
-            ctx.strokeStyle = '#fff6c2'; ctx.lineWidth = Math.max(2, T * 0.07);
+        if (st === 'bonus' || st === 'puzzle') {
+            // the gold (and the purple) door glints
+            ctx.strokeStyle = st === 'puzzle' ? '#e6dbff' : '#fff6c2'; ctx.lineWidth = Math.max(2, T * 0.07);
             ctx.beginPath(); ctx.arc(X + T * 0.5, Y - T * 0.6, T * 0.82 + Math.sin(view.t * 3) * T * 0.04, Math.PI, 0); ctx.stroke();
         }
         if (info?.stars != null) {
