@@ -43,7 +43,7 @@ export default {
         { type: 'flag', id: 'f2', x: 50, y: 11 },
         { type: 'sign', x: 50.5, y: 5, text: 'ROPE TO ROPE!' },
         { type: 'vine', id: 'v3', x: 59.5, y: 4, len: 9 },
-        { type: 'vine', id: 'v4', x: 67.5, y: 4, len: 9, snap: 240 },
+        { type: 'vine', id: 'v4', x: 67.5, y: 4, len: 9, snap: 330 },
         { type: 'sign', x: 67.5, y: 2.2, text: 'FRAYED: DON\'T HANG AROUND' },
         { type: 'vine', id: 'v5', x: 75.5, y: 4, len: 9 },
         { type: 'coin', id: 'k3', x: 75.5, y: 15 },
