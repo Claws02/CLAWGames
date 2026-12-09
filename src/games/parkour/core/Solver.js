@@ -41,6 +41,16 @@ for (const d of [-1, 0, 1]) for (const [j1, t2] of [[16, 20], [16, 28], [20, 36]
     HOOK_MACROS.push({ n: t2 + 2, bits: f => dirBits(d) | (f < j1 || f >= t2 ? B.j : 0), air: dirBits(d) });
 }
 // Ladders: climb up or down (only courses with ladders get these).
+// Jungle vines: let go of JUMP for a few frames (the fling), then hold it again in the air to catch the
+// next vine as you pass it. Steering in the air: the same way, none, or back.
+const VINE_MACROS = [];
+for (const k of [1, 6, 14]) for (const d of [-1, 0, 1]) for (const d2 of d === 0 ? [0, -1, 1] : [d, 0]) VINE_MACROS.push({ n: k, bits: () => dirBits(d), air: dirBits(d2) | B.j });
+// On a vine, a smaller set: pump with the swing (◀ ▶ the way you're moving, JUMP held), hang, or let go
+// now and steer (holding JUMP again to catch the next vine, or not, to land). Pumping reads the swing.
+const _withSwing = w => (w.s.p.vx >= 0 ? B.r : B.l) | B.j;
+const ON_VINE_MACROS = [{ n: 6, bits: () => B.j, air: 0 }, { n: 20, bits: () => B.j, air: 0 }];
+for (const n of [12, 30]) ON_VINE_MACROS.push({ n, bits: (f, w) => _withSwing(w), air: 0 });
+for (const d2 of [-1, 0, 1]) for (const jj of [0, B.j]) ON_VINE_MACROS.push({ n: 1, bits: () => dirBits(d2), air: dirBits(d2) | jj });
 const LADDER_MACROS = [];
 for (const n of [8, 20]) for (const v of [B.u, B.d]) LADDER_MACROS.push({ n, bits: () => v, air: 0 });
 for (const d of [-1, 0, 1]) MACROS.push({ n: 45, bits: () => dirBits(d) | B.j, air: dirBits(d) | B.j });
@@ -241,7 +251,7 @@ export function search(w0, reached, target, opts = {}) {
     const open = heap();
     const field = opts.field || null, L = w.L;
     if (L._ladders === undefined) L._ladders = L.grid.some(r => r.includes(TILE.LADDER));
-    const macros = [...MACROS, ...(L._ladders ? LADDER_MACROS : []), ...(L.dev.hook.length ? HOOK_MACROS : [])];
+    const macros = [...MACROS, ...(L._ladders ? LADDER_MACROS : []), ...(L.dev.hook.length ? HOOK_MACROS : []), ...(L.dev.vine?.length ? VINE_MACROS : [])];
     const h = s => {
         const c = centre(s);
         const e = Math.sqrt((c.x - target.x) ** 2 + (c.y - target.y) ** 2);
@@ -256,7 +266,8 @@ export function search(w0, reached, target, opts = {}) {
         const ni = open.pop();
         const node = nodes[ni];
         if (opts.trace) opts.trace(node.snap, node.frames);
-        for (const mac of (node.snap.p.bubble ? BUBBLE_MACROS : macros)) {
+        const onVine = node.snap.p.rope && L.byId[node.snap.p.rope]?.type === 'vine';
+        for (const mac of (node.snap.p.bubble ? BUBBLE_MACROS : onVine ? ON_VINE_MACROS : macros)) {
             restore(w, node.snap);
             const deaths = w.s.deaths;
             const tape = [];
@@ -264,7 +275,7 @@ export function search(w0, reached, target, opts = {}) {
             const was = { rope: w.s.p.rope, cannon: w.s.p.cannon, bubble: w.s.p.bubble, plane: w.s.p.plane, tube: w.s.p.tube };
             const push = bits => { step(w, toInput(bits)); const last = tape[tape.length - 1]; if (last && last[0] === bits) last[1]++; else tape.push([bits, 1]); };
             for (let f = 0; f < mac.n; f++) {
-                push(mac.bits(f));
+                push(mac.bits(f, w));
                 if (w.s.deaths !== deaths) break;
                 if (reached(w)) { hit = true; break; }
                 const p = w.s.p;

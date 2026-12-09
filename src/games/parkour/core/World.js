@@ -124,7 +124,7 @@ export function compile(level) {
     // the solver keys states by the phase within it.
     let cycle = 1;
     const gcd = (a, b) => (b ? gcd(b, a % b) : a);
-    for (const d of [...dev.mover, ...dev.hammer, ...dev.cannon.filter(c => c.aim.length > 1), ...(ticks.length ? [{ period: tick }] : [])]) {
+    for (const d of [...dev.mover, ...dev.vine.filter(v => v.to), ...dev.hammer, ...dev.cannon.filter(c => c.aim.length > 1), ...(ticks.length ? [{ period: tick }] : [])]) {
         const per = Math.max(1, Math.round(d.period || 1));
         cycle = (cycle * per) / gcd(cycle, per);
         if (cycle > 100000) cycle = 100000;
@@ -140,7 +140,7 @@ function initialState(L) {
     for (const sw of L.dev.seesaw) seesaw[sw.id] = { m: sw.tilt || 0, pm: sw.tilt || 0, w: 0 };
     return {
         t: 0, p: spawnPlayer(L, L.start.x, L.start.y, 1),
-        crumble: {}, seesaw, fired: {}, blown: {}, planes: {}, gates: {}, sink: {},
+        crumble: {}, seesaw, fired: {}, blown: {}, planes: {}, gates: {}, sink: {}, snapped: {},
         coins: 0, check: -1, checkG: 1, checkPogo: false,
         won: false, deaths: 0,
     };
@@ -153,7 +153,7 @@ function spawnPlayer(L, tx, ty, g) {
         coy: 0, buf: 0, prevJ: false, jumping: false,
         rope: null, ropeR: 0, cannon: null, cf: 0, regrab: 0, wet: false, lowg: false, bubble: null, bt: 0,
         wall: 0, wallSide: 0, wallT: 0, kick: 0, plane: null, fanV: 0, pogo: false, bounced: false, warpCool: 0,
-        tube: null, td: 0, tubeCool: 0, lastVine: null, vineCool: 0,
+        tube: null, td: 0, tubeCool: 0, lastVine: null, vineCool: 0, vt: 0,
         peak: g > 0 ? ty + 1 : -ty,      // the highest point since you left the ground (along gravity)
     };
 }
@@ -461,17 +461,89 @@ function inTube(w, ev) {
     ev.push({ type: 'tube_out', id: tb.id });
 }
 
+/** Where a vine's peg is now: fixed, or riding its rail (to + period, eased like a toy car). */
+export function vineAnchor(R, t) { return R.to ? moverPos(R, t) : { x: R.x, y: R.y }; }
+
+/**
+ * Hanging on a jungle vine. A real rope: it only pulls. HOLD JUMP to hang on; let go to fly with the
+ * swing's speed. ◀ ▶ pushes along the swing: the way you're swinging builds it, the other way brakes.
+ * Swing up past the peg and the rope goes slack (you fly free, still holding it) until it snaps tight
+ * again, and the jolt takes the speed along the rope away. A breakaway vine (snap) gives way after
+ * `snap` frames; a vine on a rail (to + period) carries its peg, and you, along.
+ */
+function onVine(w, input, ev) {
+    const { L, s } = w;
+    const p = s.p, R = L.byId[p.rope];
+    p.vt++;
+    if (!input.j) {
+        // Let go: off you fly with the swing's speed, and a little lift.
+        p.rope = null; p.vx *= SWING.VINE_FLING; p.vy = p.vy * SWING.VINE_FLING - p.g * SWING.VINE_UP;
+        p.lastVine = R.id; p.vineCool = SWING.VINE_REGRAB; p.jumping = false; p.buf = 0;
+        p.peak = p.g > 0 ? p.y + P.H : -p.y;
+        ev.push({ type: 'fling', id: R.id });
+        return;
+    }
+    if (R.snap && p.vt >= R.snap) {
+        // A frayed vine gives way: you keep your speed and fall.
+        s.snapped[R.id] = SWING.VINE_GROW;
+        p.rope = null; p.lastVine = R.id; p.vineCool = SWING.VINE_REGRAB;
+        p.peak = p.g > 0 ? p.y + P.H : -p.y;
+        ev.push({ type: 'snap', id: R.id });
+        return;
+    }
+    const A = vineAnchor(R, s.t), A0 = vineAnchor(R, s.t - 1);
+    const avx = (A.x - A0.x) / DT, avy = (A.y - A0.y) / DT;
+    const prev = { x: p.x, y: p.y };
+    let cx = p.x + P.W / 2, cy = p.y + P.H / 2;
+    let dx = cx - A.x, dy = cy - A.y, d = Math.sqrt(dx * dx + dy * dy) || 1e-6;
+    const dir = (input.r ? 1 : 0) - (input.l ? 1 : 0);
+    const taut0 = d >= p.ropeR - 0.05, cy0 = cy, s0 = (p.vx - avx) ** 2 + (p.vy - avy) ** 2;
+    let pumpW = 0;
+    p.vy += P.G * p.g * DT;
+    if (taut0 && dir) {
+        // Pumping: a push along the swing (perpendicular to the rope), only while it's tight.
+        const tx = dy / d, ty = -dx / d;                 // the tangent that points right under the peg
+        p.vx += tx * dir * SWING.VINE_PUMP * DT; p.vy += ty * dir * SWING.VINE_PUMP * DT;
+        pumpW = dir * SWING.VINE_PUMP * ((p.vx - avx) * tx + (p.vy - avy) * ty) * DT;    // the work your push does
+    }
+    if (!taut0) { p.vx *= 1 - SWING.VINE_DAMP * DT; p.vy *= 1 - SWING.VINE_DAMP * DT; }
+    cx += p.vx * DT; cy += p.vy * DT;
+    dx = cx - A.x; dy = cy - A.y; d = Math.sqrt(dx * dx + dy * dy) || 1e-6;
+    if (d > p.ropeR) {
+        // Tight: back onto the rope's circle, and the speed pulling away from the peg is gone.
+        const nx = dx / d, ny = dy / d;
+        cx = A.x + nx * p.ropeR; cy = A.y + ny * p.ropeR;
+        const vr = (p.vx - avx) * nx + (p.vy - avy) * ny;
+        if (vr > 0) { p.vx -= vr * nx; p.vy -= vr * ny; }
+        if (taut0) {
+            // Swinging on a tight rope keeps its energy (the step above alone would leak speed every
+            // frame): only the drop or climb, your pumping and the gentle damping change it. A slack rope
+            // snapping tight is NOT corrected: that jolt really does cost you.
+            const rvx = p.vx - avx, rvy = p.vy - avy, sp = Math.sqrt(rvx * rvx + rvy * rvy);
+            const want = Math.sqrt(Math.max(0, s0 + 2 * P.G * p.g * (cy - cy0) + 2 * pumpW)) * (1 - SWING.VINE_DAMP * DT);
+            if (sp > 1e-4) { p.vx = avx + rvx * want / sp; p.vy = avy + rvy * want / sp; }
+        }
+    }
+    const sp = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+    if (sp > SWING.VINE_MAX) { p.vx *= SWING.VINE_MAX / sp; p.vy *= SWING.VINE_MAX / sp; }
+    p.x = cx - P.W / 2; p.y = cy - P.H / 2;
+    if (boxHits(w, p.x, p.y)) {
+        // Swung into a wall: you lose your grip there.
+        p.x = prev.x; p.y = prev.y; p.vx = 0; p.vy = 0; p.rope = null;
+        p.lastVine = R.id; p.vineCool = SWING.VINE_REGRAB;
+        ev.push({ type: 'letgo', id: R.id });
+    }
+}
+
 function onRope(w, input, jEdge, ev) {
     const { L, s } = w;
     const p = s.p, R = L.byId[p.rope];
     if (R.pull) p.ropeR = Math.max(TOYS.HAND_NEAR, p.ropeR - TOYS.HAND_PULL * DT);   // a pull hook reels you in
     const dir = (input.r ? 1 : 0) - (input.l ? 1 : 0);
-    const prev = { x: p.x, y: p.y }, vine = R.type === 'vine';
-    const s0 = vine ? p.vx * p.vx + p.vy * p.vy : 0;
+    const prev = { x: p.x, y: p.y };
     p.vy += P.G * p.g * DT;
-    p.vx += dir * (vine ? SWING.VINE_PUMP : SWING.PUMP) * DT;
-    const damp = vine ? SWING.VINE_DAMP : SWING.DAMP;
-    p.vx *= 1 - damp * DT; p.vy *= 1 - damp * DT;
+    p.vx += dir * SWING.PUMP * DT;
+    p.vx *= 1 - SWING.DAMP * DT; p.vy *= 1 - SWING.DAMP * DT;
     let cx = p.x + P.W / 2 + p.vx * DT, cy = p.y + P.H / 2 + p.vy * DT;
     const dx = cx - R.x, dy = cy - R.y;
     const d = Math.sqrt(dx * dx + dy * dy) || 1e-6;
@@ -479,35 +551,18 @@ function onRope(w, input, jEdge, ev) {
     cx = R.x + nx * p.ropeR; cy = R.y + ny * p.ropeR;
     const vr = p.vx * nx + p.vy * ny;
     p.vx -= vr * nx; p.vy -= vr * ny;
-    if (vine) {
-        // A vine keeps its energy: the new speed is the old one, plus what the drop (or climb) gave,
-        // plus your pumping, less the gentle damping (the step above alone leaks speed every frame).
-        const drop = (cy - (prev.y + P.H / 2)) * p.g, sp = Math.sqrt(p.vx * p.vx + p.vy * p.vy) || 1e-6;
-        const pump = dir * SWING.VINE_PUMP * (p.vx / sp) * Math.sqrt(s0) * DT;
-        let want = Math.sqrt(Math.max(0, s0 + 2 * P.G * drop + 2 * pump)) * (1 - SWING.VINE_DAMP * DT);
-        want = Math.min(want, SWING.VINE_MAX);
-        if (sp > 1e-4) { p.vx *= want / sp; p.vy *= want / sp; }
-    }
     p.x = cx - P.W / 2; p.y = cy - P.H / 2;
     // A swing that would put the hero inside a wall stops there and lets go. A pull hook drags you
     // along the wall instead (up the face, or along the ceiling): it never drops you for touching one.
     if (boxHits(w, p.x, p.y)) {
         if (R.pull && !boxHits(w, prev.x, p.y)) { p.x = prev.x; p.vx = 0; }
         else if (R.pull && !boxHits(w, p.x, prev.y)) { p.y = prev.y; p.vy = 0; }
-        else { p.x = prev.x; p.y = prev.y; p.vx = 0; p.vy = 0; p.rope = null; if (vine) { p.lastVine = R.id; p.vineCool = SWING.VINE_REGRAB; } else p.regrab = SWING.REGRAB; ev.push({ type: 'letgo', id: R.id }); return; }
+        else { p.x = prev.x; p.y = prev.y; p.vx = 0; p.vy = 0; p.rope = null; p.regrab = SWING.REGRAB; ev.push({ type: 'letgo', id: R.id }); return; }
     }
     // JUMP lets go. On a pull hook it hops you up off it (a full jump), and a press while it's still
     // reeling you in is kept: you hop the moment you arrive (like a cannon's press while loading).
     const reeling = R.pull && p.ropeR > TOYS.HAND_NEAR + EPS;
     if (reeling) { if (jEdge) p.buf = TOYS.HAND_KEEP; return; }
-    if (jEdge && vine) {
-        // The fling: off you go with the swing's speed (a little more), and a lift.
-        p.rope = null; p.vx *= SWING.VINE_FLING; p.vy = p.vy * SWING.VINE_FLING - p.g * SWING.VINE_UP;
-        p.lastVine = R.id; p.vineCool = SWING.VINE_REGRAB; p.jumping = false; p.buf = 0;
-        p.peak = p.g > 0 ? p.y + P.H : -p.y;
-        ev.push({ type: 'fling', id: R.id });
-        return;
-    }
     if (jEdge || (R.pull && p.buf > 0)) {
         p.rope = null; p.vy -= p.g * (R.pull ? TOYS.HAND_HOP : SWING.LET_GO_UP); p.regrab = SWING.REGRAB; p.jumping = false; p.buf = 0;
         ev.push({ type: 'letgo', id: R.id });
@@ -616,7 +671,7 @@ function movePlayer(w, input, ev, carry) {
 
     if (p.tube) return inTube(w, ev);
     if (p.cannon) return inCannon(w, input, jEdge, ev);
-    if (p.rope) return onRope(w, input, jEdge, ev);
+    if (p.rope) return L.byId[p.rope].type === 'vine' ? onVine(w, input, ev) : onRope(w, input, jEdge, ev);
     if (p.bubble) return inBubble(w, input, jEdge, ev);
     if (p.plane) return onPlane(w, input, jEdge, ev);
     // The sticky hand: JUMP in the air (not a jump off the ground or a wall) fires it at a hook in range.
@@ -922,13 +977,19 @@ function grabs(w, ev) {
     }
     if (!p.grounded) {
         for (const R of L.dev.vine) {
-            // A vine hangs straight down from (x, y): catch it anywhere along it, and swing from there.
+            // Hold JUMP as you pass a vine to catch it, anywhere along it: the rope to your hands is how long your swing is.
+            if (!w.input?.j || s.snapped[R.id] > 0) continue;
             if (R.id === p.lastVine && p.vineCool > 0) continue;
-            if (Math.abs(cx - R.x) > SWING.VINE_GRAB) continue;
-            if (cy < R.y + SWING.VINE_TOP || cy > R.y + R.len + SWING.VINE_GRAB) continue;
-            const dx = cx - R.x, dy = cy - R.y;
+            const A = vineAnchor(R, s.t);
+            if (Math.abs(cx - A.x) > SWING.VINE_GRAB) continue;
+            if (cy < A.y + SWING.VINE_TOP || cy > A.y + R.len + SWING.VINE_GRAB) continue;
+            const dx = cx - A.x, dy = cy - A.y;
             const d = Math.sqrt(dx * dx + dy * dy) || 1e-6;
-            p.rope = R.id; p.ropeR = Math.max(SWING.VINE_TOP, Math.min(R.len, d));
+            p.rope = R.id; p.ropeR = Math.max(Math.min(SWING.VINE_SHORT, R.len), Math.min(R.len, d)); p.vt = 0;
+            // The jolt of catching: only the speed along the swing carries on, and not all of it.
+            const nx = dx / d, ny = dy / d, vr = p.vx * nx + p.vy * ny;
+            if (vr > 0) { p.vx -= vr * nx; p.vy -= vr * ny; }
+            p.vx *= SWING.VINE_CATCH; p.vy *= SWING.VINE_CATCH;
             p.jumping = false; p.climb = false;
             ev.push({ type: 'grab', id: R.id });
             return;
@@ -1003,7 +1064,7 @@ function hammers(w, ev) {
         const was = hammerAt(h, s.t - 1);
         const swing = Math.abs(hd.x - was.x) > 0.01 ? Math.sign(hd.x - was.x) : Math.sign(cx - hd.x) || 1;
         if (p.bubble) { ev.push({ type: 'pop', id: p.bubble, why: 'bonk' }); p.bubble = null; }
-        if (p.rope) p.rope = null;
+        if (p.rope) { if (L.byId[p.rope].type === 'vine') { p.lastVine = p.rope; p.vineCool = SWING.VINE_REGRAB; } p.rope = null; }
         if (p.plane) { s.planes[p.plane] = TOYS.PLANE_BACK; ev.push({ type: 'unplane', id: p.plane, why: 'bonk' }); p.plane = null; }
         p.vx = swing * TOYS.HAMMER_BONK; p.vy = -p.g * TOYS.HAMMER_UP;
         p.grounded = false; p.coy = 0; p.jumping = false; p.buf = 0; p.climb = false; p.regrab = 12;
@@ -1079,7 +1140,9 @@ export function step(w, input = NO_INPUT) {
         const m = L.byId[p.ground], a = ridePos(w, m, s.t - 1), b = ridePos(w, m, s.t);
         carry = { dx: b.x - a.x, dy: b.y - a.y };
     }
+    for (const id in s.snapped) if (--s.snapped[id] <= 0) delete s.snapped[id];   // breakaway vines grow back
     movePlayer(w, input, ev, carry);
+    w.input = input;
     grabs(w, ev);
     bumpers(w, ev);
     hammers(w, ev);
@@ -1095,7 +1158,7 @@ export function snapshot(s) {
     for (const k in s.crumble) crumble[k] = { st: s.crumble[k].st, f: s.crumble[k].f };
     const seesaw = {};
     for (const k in s.seesaw) seesaw[k] = { ...s.seesaw[k] };
-    return { ...s, p: { ...s.p }, crumble, seesaw, fired: { ...s.fired }, blown: { ...s.blown }, planes: { ...s.planes }, gates: { ...s.gates }, sink: { ...s.sink } };
+    return { ...s, p: { ...s.p }, crumble, seesaw, fired: { ...s.fired }, blown: { ...s.blown }, planes: { ...s.planes }, gates: { ...s.gates }, sink: { ...s.sink }, snapped: { ...(s.snapped || {}) } };
 }
 export function restore(w, snap) { w.s = snapshot(snap); }
 
@@ -1121,6 +1184,13 @@ function timedKey(L, s, p) {
         if (dx < h.len + 1.5 && dy > -2 && dy < h.len + 2) k += `,${h.id}${ph(h, h.period)}`;
         else if (dx < h.len + 8 && dy > -3 && dy < h.len + 3) k += `,${h.id}~${Math.floor(((((s.t + (h.phase || 0)) % h.period) + h.period) % h.period) / Math.max(6, Math.round(h.period / 12)))}`;
     }
+    for (const v of L.dev.vine) {
+        // A vine on a rail: where its peg is matters while you're on it or near it.
+        if (!v.to) continue;
+        const a = vineAnchor(v, s.t);
+        if (p.rope === v.id || (Math.abs(p.x - a.x) < v.len + 4 && p.y > a.y - 3 && p.y < a.y + v.len + 4)) k += `,${v.id}${ph(v, v.period)}`;
+        else if (Math.abs(p.x - a.x) < v.len + 12) k += `,${v.id}~${Math.floor(((((s.t + (v.phase || 0)) % v.period) + v.period) % v.period) / Math.max(6, Math.round(v.period / 12)))}`;
+    }
     if (L.nearTick) {
         const cx = Math.floor(p.x + P.W / 2), cy = Math.floor(p.y + P.H / 2);
         if (cx >= 0 && cy >= 0 && cx < L.W && cy < L.H && L.nearTick[cy * L.W + cx]) k += `,k${Math.floor((s.t % L.tick) / 6)}`;
@@ -1133,11 +1203,16 @@ export function hashState(w, withCoins = false) {
     const { L, s } = w;
     const p = s.p;
     // In a bubble you drift slowly and your height follows from how long you've been in: a coarser key.
+    // On a vine the swing is a point on a circle and its speed: a coarser key too.
+    const onVine = p.rope && L.byId[p.rope].type === 'vine';
     let k = p.bubble ? `${Math.round(p.x * 3)},${Math.round(p.y * 3)},${Math.round(p.vx)},b` :
+        onVine ? `${Math.round(p.x * 3)},${Math.round(p.y * 3)},${Math.round(p.vx / 1.5)},${Math.round(p.vy / 1.5)},v` :
         `${Math.round(p.x * 6)},${Math.round(p.y * 6)},${Math.round(p.vx)},${Math.round(p.vy / 2)},${p.grounded ? 1 : 0}${p.g},${p.climb ? 1 : 0}`;
     if (p.rope) k += `,r${p.rope}${L.byId[p.rope].type !== 'rope' ? ':' + Math.round(p.ropeR * 2) + (p.buf > 0 ? 'j' : '') : ''}`;
     if (p.warpCool > 0) k += ',W';
     if (p.vineCool > 0) k += `,V${p.lastVine}`;
+    if (p.rope && L.byId[p.rope].snap) k += `,h${Math.floor(p.vt / 8)}`;
+    for (const id in s.snapped) { const v = L.byId[id]; if (Math.abs(v.x - p.x) < 14) k += `,x${id}:${Math.floor(s.snapped[id] / 30)}`; }
     if (p.tube) k += `,u${p.tube}:${Math.floor(p.td * 2)}`;
     else if (p.tubeCool > 0) k += ',U';
     for (const id in s.sink) { const d = L.byId[id], at = moverPos(d, s.t); if (Math.abs(at.x - p.x) < 8 && Math.abs(at.y - p.y) < 6) k += `,s${id}:${Math.round(s.sink[id] * 5)}`; }

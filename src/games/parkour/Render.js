@@ -8,6 +8,7 @@
 // ============================================================
 import { P, TILE, SOLID_TILES, TOYS } from './core/Rules.js';
 import { moverPos, ridePos, cannonAim, tileAt, tickOn, hammerAt, tubeAt, slideY } from './core/World.js';
+import * as World from './core/World.js';      // namespace: a phone with an older World.js cached still draws (vines then hang still)
 
 // Each course has its own wallpaper and blocks; the hub is the inside of the toy box.
 const THEMES = {
@@ -52,7 +53,7 @@ function puff(view, x, y, n, color, speed = 3, life = 0.6, size = 0.12, g = 0) {
     }
 }
 
-const WORDS = { bonk: ['BONK!', '#ff8c42'], fling: ['WHEEE!', '#2fd67b'], whee: ['WHEE!', '#ff5a9e'], tube_out: ['ZOOM!', '#3b9dff'], hand: ['THWIP!', '#ff4d8d'], warp: ['POOF!', '#a970ff'], click: ['CLICK!', '#2fd67b'], plane: ['WHOOSH!', '#3b9dff'], walljump: ['HUP!', '#ff9f43'], bump: ['BONK!', '#ff4d6d'], pop: ['POP!', '#d98cff'], bounce: ['BOING!', '#ff5a9e'], spring: ['BOING!', '#ff5a5f'], cannon_fire: ['WHEEE!', '#3b9dff'], splash: ['SPLOSH!', '#3b9dff'], flip: ['WHOA!', '#a970ff'], win: ['YAY!', '#2fd67b'], death: ['OOF!', '#8f95a3'] };
+const WORDS = { bonk: ['BONK!', '#ff8c42'], fling: ['WHEEE!', '#2fd67b'], snap: ['SNAP!', '#ff5a5f'], whee: ['WHEE!', '#ff5a9e'], tube_out: ['ZOOM!', '#3b9dff'], hand: ['THWIP!', '#ff4d8d'], warp: ['POOF!', '#a970ff'], click: ['CLICK!', '#2fd67b'], plane: ['WHOOSH!', '#3b9dff'], walljump: ['HUP!', '#ff9f43'], bump: ['BONK!', '#ff4d6d'], pop: ['POP!', '#d98cff'], bounce: ['BOING!', '#ff5a9e'], spring: ['BOING!', '#ff5a5f'], cannon_fire: ['WHEEE!', '#3b9dff'], splash: ['SPLOSH!', '#3b9dff'], flip: ['WHOA!', '#a970ff'], win: ['YAY!', '#2fd67b'], death: ['OOF!', '#8f95a3'] };
 
 /** React to this frame's events: dust, sparkles, splashes, squashes, somersaults, comic words. */
 export function fx(view, events, w) {
@@ -636,29 +637,41 @@ function drawDevices(ctx, w, view, T, th) {
         if (!on) { ctx.strokeStyle = '#ffc928'; ctx.lineWidth = Math.max(2, T * 0.08); ctx.beginPath(); ctx.arc(hx * T, hy * T, T * 0.2, 0, Math.PI * 2); ctx.stroke(); }
     }
     for (const R of L.dev.vine) {
-        // A braided climbing rope from a peg: it hangs (and sways a little) until you swing on it.
-        const p = s.p, on = p.rope === R.id;
-        let ex = R.x + Math.sin(view.t * 0.9 + R.x * 0.7) * 0.25, ey = R.y + R.len;
-        if (on) {
-            const mx = p.x + P.W / 2, my = p.y + P.H / 2, d = Math.hypot(mx - R.x, my - R.y) || 1, k = (R.len) / d;
-            ex = R.x + (mx - R.x) * k; ey = R.y + (my - R.y) * k;        // the rope runs on past your hands
+        // A braided climbing rope from a peg (or a toy trolley on a rail). Frayed vines are brown with a
+        // red band and shake before they give way; a snapped one is a stub until it grows back.
+        const p = s.p, on = p.rope === R.id, A = World.vineAnchor ? World.vineAnchor(R, s.t) : { x: R.x, y: R.y };
+        const X0 = A.x * T, Y0 = A.y * T;
+        if (R.to) {
+            // the rail, and the trolley riding it
+            ctx.strokeStyle = '#8f95a3'; ctx.lineWidth = Math.max(2, T * 0.1);
+            ctx.beginPath(); ctx.moveTo(R.x * T, R.y * T); ctx.lineTo(R.to[0] * T, R.to[1] * T); ctx.stroke();
+            ctx.fillStyle = '#3b9dff'; ctx.fillRect(X0 - T * 0.45, Y0 - T * 0.32, T * 0.9, T * 0.4);
+            ctx.fillStyle = '#2b2f3a'; circle(ctx, X0 - T * 0.25, Y0 - T * 0.34, T * 0.11); circle(ctx, X0 + T * 0.25, Y0 - T * 0.34, T * 0.11);
         }
-        const X0 = R.x * T, Y0 = R.y * T, X1 = ex * T, Y1 = ey * T;
+        const gone = s.snapped && s.snapped[R.id] > 0;
+        let ex = A.x + Math.sin(view.t * 0.9 + R.x * 0.7) * 0.25, ey = A.y + (gone ? 0.8 : R.len);
+        let sag = 0;
+        if (on) {
+            const mx = p.x + P.W / 2, my = p.y + P.H / 2, d = Math.hypot(mx - A.x, my - A.y) || 1;
+            ex = mx; ey = my; sag = Math.max(0, p.ropeR - d);        // a slack rope hangs in a loop
+        }
+        const frayed = !!R.snap, shake = on && frayed ? Math.max(0, p.vt / R.snap - 0.5) * 2 : 0;
+        if (shake > 0) { ex += Math.sin(view.t * 60) * 0.06 * shake; }
+        const X1 = ex * T, Y1 = ey * T, MX = (X0 + X1) / 2, MY = (Y0 + Y1) / 2 + sag * T * 0.8;
+        const line = () => { ctx.beginPath(); ctx.moveTo(X0, Y0); ctx.quadraticCurveTo(MX, MY, X1, Y1); ctx.stroke(); };
         ctx.lineCap = 'round';
-        ctx.strokeStyle = '#3f7d3a'; ctx.lineWidth = Math.max(3, T * 0.2);
-        ctx.beginPath(); ctx.moveTo(X0, Y0); ctx.lineTo(X1, Y1); ctx.stroke();
-        ctx.strokeStyle = '#7ed957'; ctx.lineWidth = Math.max(2, T * 0.12);
-        ctx.beginPath(); ctx.moveTo(X0, Y0); ctx.lineTo(X1, Y1); ctx.stroke();
-        // braid stripes and a knot every tile and a half
-        const n = Math.max(1, Math.floor(R.len / 1.5)), ux = (X1 - X0) / R.len, uy = (Y1 - Y0) / R.len;
-        ctx.fillStyle = '#ffd23f';
-        for (let i = 1; i <= n; i++) { const t = i * 1.5; ctx.beginPath(); ctx.ellipse(X0 + ux * t, Y0 + uy * t, T * 0.15, T * 0.1, Math.atan2(uy, ux), 0, Math.PI * 2); ctx.fill(); }
+        ctx.strokeStyle = frayed ? '#7a4a24' : '#3f7d3a'; ctx.lineWidth = Math.max(3, T * 0.2); line();
+        ctx.strokeStyle = frayed ? '#c98b4f' : '#7ed957'; ctx.lineWidth = Math.max(2, T * 0.12); line();
+        if (!gone) {
+            // knots along it, and on a frayed vine a red band where it will break
+            const n = Math.max(1, Math.floor(R.len / 1.5));
+            ctx.fillStyle = '#ffd23f';
+            for (let i = 1; i <= n; i++) { const u = Math.min(1, (i * 1.5) / R.len), qx = (1 - u) * (1 - u) * X0 + 2 * u * (1 - u) * MX + u * u * X1, qy = (1 - u) * (1 - u) * Y0 + 2 * u * (1 - u) * MY + u * u * Y1; if (on && u > 0.97) break; ctx.beginPath(); ctx.ellipse(qx, qy, T * 0.15, T * 0.1, 0, 0, Math.PI * 2); ctx.fill(); }
+            if (frayed) { const u = 0.3, qx = (1 - u) * (1 - u) * X0 + 2 * u * (1 - u) * MX + u * u * X1, qy = (1 - u) * (1 - u) * Y0 + 2 * u * (1 - u) * MY + u * u * Y1; ctx.fillStyle = shake > 0.5 ? '#ff2d55' : '#ff5a5f'; ctx.beginPath(); ctx.ellipse(qx, qy, T * 0.2, T * 0.13, 0, 0, Math.PI * 2); ctx.fill(); }
+        }
         ctx.lineCap = 'butt';
-        // the peg it hangs from
-        ctx.fillStyle = '#8b5a2b'; circle(ctx, X0, Y0, T * 0.3);
-        ctx.fillStyle = '#c98b4f'; circle(ctx, X0, Y0, T * 0.14);
-        // a tassel at the bottom
-        if (!on) { ctx.fillStyle = '#ff8c42'; ctx.beginPath(); ctx.moveTo(X1 - T * 0.18, Y1); ctx.lineTo(X1 + T * 0.18, Y1); ctx.lineTo(X1, Y1 + T * 0.35); ctx.closePath(); ctx.fill(); }
+        if (!R.to) { ctx.fillStyle = '#8b5a2b'; circle(ctx, X0, Y0, T * 0.3); ctx.fillStyle = '#c98b4f'; circle(ctx, X0, Y0, T * 0.14); }
+        if (!on && !gone) { ctx.fillStyle = frayed ? '#c98b4f' : '#ff8c42'; ctx.beginPath(); ctx.moveTo(X1 - T * 0.18, Y1); ctx.lineTo(X1 + T * 0.18, Y1); ctx.lineTo(X1, Y1 + T * 0.35); ctx.closePath(); ctx.fill(); }
     }
     L.dev.coin.forEach((c, i) => {
         if (s.coins & (1 << i)) return;
@@ -1010,8 +1023,8 @@ function drawHero(ctx, w, view, T, dt) {
     ctx.rotate(hv.rot);                                    // gravity flips: a half turn, not a snap
     if (p.rope) {
         // Hang along the string, gloves toward the yo-yo.
-        const R = w.L.byId[p.rope];
-        const dx = p.x + P.W / 2 - R.x, dy = p.y + P.H / 2 - R.y;
+        const R = w.L.byId[p.rope], A = R.type === 'vine' && World.vineAnchor ? World.vineAnchor(R, w.s.t) : R;
+        const dx = p.x + P.W / 2 - A.x, dy = p.y + P.H / 2 - A.y;
         ctx.rotate(Math.atan2(-dx, dy) - hv.rot);
     }
     if (hv.spin > 0) ctx.rotate(hv.spin * TAU * hv.spinDir);
