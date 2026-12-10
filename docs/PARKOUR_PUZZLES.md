@@ -123,7 +123,13 @@ device removed, `route`, then `replay` and print the positions every 10 frames).
   stays on for good too.
 - **The `needs` check and big courses.** A search that runs out of states proves nothing. For a puzzle
   course whose whole-course search is capped, the checker goes room by room (each leg from a flag as the
-  route left it, to the next flag): one leg failing outright proves the need, a capped leg is a warning.
+  route left it, to the next flag): one leg failing outright proves the need, every leg passing is a
+  warning (skippable), and a capped leg is printed as `note  needs undecided`. Prove an undecided need by
+  hand: crop the room out of the map (walls at its edges, `S` at its entrance, levers and held keys as you
+  arrive), search it with and without the part on a big budget, and write down why in the course header.
+- **Only parts that HELP go in `needs`.** A door that blocks the way, or a barrel in the way, is an
+  obstacle: taking it away makes the course easier, so it always "fails" the check. List what opens it
+  (the plate, the lever) and mark the obstacle `extra` with a comment (P6's barrel).
 - **Lever-only puzzles never force backtracking.** A brute-force search over corridors, chamber chains and
   towers of levers and doors found none where you had to go back: real difficulty comes from what you
   can't undo (a `once` lever, a crate pushed off a ledge, a key spent, a lever you have to jump over, a
