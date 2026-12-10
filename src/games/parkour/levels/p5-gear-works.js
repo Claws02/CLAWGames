@@ -6,6 +6,8 @@
 //      push the crate onto the belt and wait: it rides to the green plate, which opens the way out up top
 //   C  the gear stack: two crates up the last wall. The belt brings the bottom one to the wall; only then the
 //      red lever (it only goes on) drops the top one onto it
+//   needs, proved room by room (a cropped copy of each room searched with and without the part, up to 300k
+//   states; the checker's whole-course search is too big): every part needed.
 export default {
     id: 'clock5',
     order: 205,

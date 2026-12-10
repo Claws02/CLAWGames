@@ -6,6 +6,10 @@
 //      the crate on to the last wall and climb over: its bottom is a red lock, and bumping it wastes the key
 //   C  the clock face: two crates up the last wall. The belt brings the bottom one; only then bump the red
 //      lock over it (carrying the key), and the top crate drops into place
+//   needs, proved room by room (a cropped copy of each room searched with and without the part; the checker's
+//   whole-course search is too big): every part needed. cr-d by hand (the search ran out at 300k states): without
+//   it the only lift is cr-c (top y18) and the next ledge, the closed lock and the wall, is at y15, 3 up: the hero
+//   climbs 2.
 export default {
     id: 'clock6',
     order: 206,
