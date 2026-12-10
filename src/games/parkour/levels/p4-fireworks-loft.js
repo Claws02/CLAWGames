@@ -17,7 +17,7 @@ export default {
     theme: 'workshop',
     icon: '🎆',
     brief: 'Chapter 4 · The fourth cog is in the fireworks loft. Blasts smash glass and push levers away from them.',
-    par: { seconds: 60 },
+    par: { seconds: 32 },
     needs: ['cr-a', 'br-red', 'lv-red', 'cr-b', 'br-right', 'br-mid', 'lv-green', 'lv-yellow', 'bridge'],
     route: ['c1', 'lv-red:off', 'f1', 'c2', 'f2', 'lv-green:off', 'c3'],
     map: [
