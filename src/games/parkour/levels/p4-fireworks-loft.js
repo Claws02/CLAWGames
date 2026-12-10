@@ -19,7 +19,7 @@ export default {
     icon: '🎆',
     brief: 'Chapter 4 · The fourth cog is in the fireworks loft. Blasts smash glass and push levers away from them.',
     par: { seconds: 32 },
-    needs: ['cr-a', 'br-red', 'lv-red', 'cr-b', 'br-right', 'br-mid', 'lv-green', 'lv-yellow', 'bridge'],
+    needs: ['cr-a', 'br-red', 'lv-red', 'cr-b', 'br-mid', 'lv-green', 'lv-yellow', 'bridge'],
     route: ['c1', 'lv-red:off', 'f1', 'c2', 'f2', 'lv-green:off', 'c3'],
     map: [
         '################################################################################################',
@@ -64,7 +64,7 @@ export default {
         { type: 'lever', id: 'lv-green', x: 64, y: 16, color: 'green', on: true },
         { type: 'barrel', id: 'br-mid', x: 66, y: 16 },
         { type: 'lever', id: 'lv-yellow', x: 68, y: 16, color: 'yellow', once: true },
-        { type: 'barrel', id: 'br-right', x: 69, y: 16 },
+        { type: 'barrel', id: 'br-right', x: 69, y: 16, extra: true },
         { type: 'glass', id: 'gl-mid', x: 66, y: 14, w: 1, h: 1 },
         { type: 'glass', id: 'gl-right', x: 69, y: 14, w: 1, h: 1 },
         { type: 'crate', id: 'cr-left', x: 60, y: 10, extra: true },
