@@ -126,7 +126,7 @@ export function lintCourse(level, opts = {}) {
         if (ci >= 0) return { kind: 'coin', i: ci, t: coinTarget(L, ci) };
         const pt = puzzleTarget(L, id);
         if (pt) return { kind: 'step', i: -1, t: pt };
-        errors.push(`route: '${id}' isn't a flag, coin or puzzle step (lever, key, lock, door, plate) id`);
+        errors.push(`route: '${id}' isn't a flag, coin or puzzle step (lever, key, lock, door, plate, crate@x,y) id`);
         return null;
     }).filter(Boolean);
     way.forEach((x, n) => { x.pos = n; });

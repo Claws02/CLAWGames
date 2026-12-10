@@ -351,6 +351,23 @@ export const flagTarget = (L, i) => ({ at: { x: L.dev.flag[i].x + 0.5, y: L.dev.
  * is from the plate, and you from that crate).
  */
 export function puzzleTarget(L, ref) {
+    // A crate to a cell: 'cr-a@12,9' is reached once crate cr-a rests in tile (12, 9).
+    const at = String(ref).match(/^(.+)@(\d+),(\d+)$/);
+    if (at) {
+        const c = L.byId[at[1]], gx = +at[2], gy = +at[3];
+        if (!c || c.type !== 'crate') return null;
+        return {
+            at: { x: gx + 0.5, y: gy + 0.5 }, name: `crate ${ref}`,
+            reached: w => { const st = w.s.pz.cr[c.id]; return st.x === gx && st.y === gy && !st.n; },
+            h: s => {
+                const st = s.pz.cr[c.id], q = centre(s);
+                if (st.x < 0) return 999;
+                const side = st.x < gx ? -1 : st.x > gx ? 1 : 0;
+                const far = Math.abs(st.x - gx) + Math.abs(st.y - gy) * 0.5;
+                return far * 3 + Math.hypot(q.x - (st.x + 0.5 + side * 0.9), q.y - (st.y + 0.5));
+            },
+        };
+    }
     const [id, want] = String(ref).split(':'), d = L.byId[id];
     if (!d) return null;
     const mid = { x: d.x + (d.w || 1) / 2, y: d.y + (d.h || 1) / 2 }, name = `${d.type} ${ref}`;

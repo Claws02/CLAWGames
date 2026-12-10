@@ -1,0 +1,65 @@
+// PUZZLE 2 · The Block Cellar — chapter 2 of The Stopped Clock.
+//   The second cog rolled down into the cellar, where the building blocks are kept. Lean on a crate to push it.
+//   A  the lift: the wall is 4 high, so stack two crates. Push the floor crate to the wall under the red
+//      trapdoor first, THEN run through the red lever (jump over it on the way in, or the top crate drops too soon)
+//   B  the ferry: push the crate over the blue bridge onto the plate (the gate opens, the bridge goes). The blue
+//      lever past the gate only goes on: it holds the gate while you push the crate through, the step up the wall
+//   C  lost and found: the crate on the green plate opens the gate over the last wall AND is the step up it.
+//      Jump the spikes, turn on the yellow lever (a striped bridge), and bring the crate across
+export default {
+    id: 'p2',
+    order: 202,
+    puzzle: true,
+    after: 'p1',
+    name: 'The Block Cellar',
+    theme: 'workshop',
+    icon: '📦',
+    brief: 'Chapter 2 · The second cog rolled into the cellar. Lean on a crate to push it. Crates hold plates down.',
+    par: { seconds: 60 },
+    needs: ['cr-a', 'cr-b', 'lv-red', 'trap', 'cr-c', 'bridge', 'pl-blue', 'lv-blue', 'cr-d', 'bridge-y', 'lv-yellow', 'pl-green'],
+    route: ['cr-a@19,14', 'c1', 'lv-red', 'f1', 'c2', 'pl-blue', 'lv-blue', 'cr-c@46,14', 'f2', 'c3', 'lv-yellow', 'pl-green'],
+    map: [
+        '##############################################################################',
+        '#......................................#...............................#.....#',
+        '#......................................#...............................#.....#',
+        '#......................................#...............................#.....#',
+        '#......................................#...............................#.....#',
+        '#......................................#...............................#.....#',
+        '#......................................#...............................#.....#',
+        '#......................................#...............................#.....#',
+        '#......................................#...............................#.....#',
+        '#......................................#.....................................#',
+        '#......................................#.....................................#',
+        '#...................#..................#.....................................#',
+        '#...................#..........................########................#.....#',
+        '#...................#..........................########................#.....#',
+        '#.S.................#..........................########................#...G.#',
+        '###########################.......##########################...###############',
+        '###########################^^^^^^^##########################^^^###############',
+        '##############################################################################',
+    ],
+    devices: [
+        { type: 'sign', x: 4.5, y: 8.5, text: 'THE BLOCK CELLAR' },
+        { type: 'lever', id: 'lv-red', x: 6, y: 14, color: 'red' },
+        { type: 'crate', id: 'cr-a', x: 11, y: 14 },
+        { type: 'door', id: 'trap', x: 19, y: 10, w: 1, h: 1, color: 'red' },
+        { type: 'crate', id: 'cr-b', x: 19, y: 9 },
+        { type: 'coin', id: 'c1', x: 15, y: 12 },
+        { type: 'flag', id: 'f1', x: 22, y: 14 },
+        { type: 'crate', id: 'cr-c', x: 24, y: 14 },
+        { type: 'door', id: 'bridge', x: 27, y: 15, w: 7, h: 1, color: 'blue' },
+        { type: 'plate', id: 'pl-blue', x: 36, y: 14, color: 'blue' },
+        { type: 'door', id: 'gate-blue', x: 39, y: 12, w: 1, h: 3, color: 'blue' },
+        { type: 'lever', id: 'lv-blue', x: 43, y: 14, color: 'blue', once: true },
+        { type: 'sign', x: 43.5, y: 9.5, text: 'THIS ONE ONLY GOES ON' },
+        { type: 'coin', id: 'c2', x: 30, y: 12 },
+        { type: 'flag', id: 'f2', x: 49, y: 11 },
+        { type: 'crate', id: 'cr-d', x: 57, y: 14 },
+        { type: 'door', id: 'bridge-y', x: 60, y: 15, w: 3, h: 1, color: 'yellow', shut: true },
+        { type: 'lever', id: 'lv-yellow', x: 65, y: 14, color: 'yellow', once: true },
+        { type: 'plate', id: 'pl-green', x: 70, y: 14, color: 'green' },
+        { type: 'door', id: 'gate-green', x: 71, y: 9, w: 1, h: 3, color: 'green' },
+        { type: 'sign', x: 56.5, y: 8.5, text: 'LOST BLOCKS GO HOME' },
+        { type: 'coin', id: 'c3', x: 61, y: 11 },
+    ],
+};
