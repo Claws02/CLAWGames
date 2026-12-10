@@ -9,6 +9,9 @@
 //      beside the barrels. Land hard on the glass over a barrel (drop the crate, or jump off a loft yourself):
 //      the middle barrel's blast pushes green off and yellow on, and sets off the other barrel, whose blast would
 //      push yellow back off: yellow is a `once` lever (it only goes on), so it stays
+//   needs, proved room by room (cropped rooms searched with and without each part): A's all searched. C's by hand
+//   (the search ran out): without br-mid nothing reaches green (5 from br-right, blasts reach 2.6), so the bridge
+//   never comes; green frozen on, the bridge missing, or yellow frozen off each leave an 11-wide pit or a shut gate.
 export default {
     id: 'clock4',
     order: 204,
