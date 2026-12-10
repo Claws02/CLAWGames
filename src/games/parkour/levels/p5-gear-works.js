@@ -1,7 +1,7 @@
 // PUZZLE 5 · The Gear Works — chapter 5 of The Stopped Clock.
 //   The fifth cog fell into the works, where belts carry everything along whether you like it or not.
-//   A  the sorting belt: the crate is the step up the wall, and the belt takes it there over a spike pit. Cross
-//      and turn the yellow lever on (the striped bridge), JUMP over it coming back, then drop the crate on the belt
+//   A  the sorting belt: the crate is the step up the wall, and the belt takes it there over a spike pit. The
+//      yellow lever past the pit raises the striped bridge: turn it on and JUMP over it coming back, or race the crate
 //   B  the ferry: the blue gate under the works is only open while you stand on the blue plate. Stand there,
 //      push the crate onto the belt and wait: it rides to the green plate, which opens the way out up top
 //   C  the gear stack: two crates up the last wall. The belt brings the bottom one to the wall; only then the
@@ -19,7 +19,7 @@ export default {
     brief: 'Chapter 5 · The fifth cog fell into the works. Belts carry crates (and you). Think about WHEN.',
     par: { seconds: 60 },
     needs: ['cr-a', 'bridge', 'lv-yellow', 'cr-b', 'pl-blue', 'pl-green', 'cr-c', 'cr-d', 'trap', 'lv-red', '>'],
-    route: ['lv-yellow:on', 'c1', 'cr-a@29,16', 'f1', 'c2', 'pl-green', 'f2', 'cr-c@77,16', 'lv-red:on', 'c3'],
+    route: ['c1', 'lv-yellow:on', 'cr-a@29,16', 'f1', 'c2', 'pl-green', 'f2', 'cr-c@77,16', 'lv-red:on', 'c3'],
     map: [
         '####################################################################################',
         '#.......................................................#..........................#',
@@ -36,7 +36,7 @@ export default {
         '#........................................################..........................#',
         '#.......#####.......................#....################...####..............#....#',
         '#.......#####.................#.....#...................#...####..............#....#',
-        '#......######.................#...#.#==.................#..#####..............#....#',
+        '#......######..==.............#...#.#==.................#..#####..............#....#',
         '#.S....######.................#...#.#...................#..#####..............#..G.#',
         '#############>>>>>>>>>>...>>>>###########>>>>>>>>>>>>>>>########>>>>>>>>>>>>>#######',
         '#######################^^^##########################################################',
