@@ -7,10 +7,10 @@
 //   C  lost and found: the crate on the green plate opens the gate over the last wall AND is the step up it.
 //      Jump the spikes, turn on the yellow lever (a striped bridge), and bring the crate across
 export default {
-    id: 'p2',
+    id: 'clock2',
     order: 202,
     puzzle: true,
-    after: 'p1',
+    after: 'clock1',
     name: 'The Block Cellar',
     theme: 'workshop',
     icon: '📦',

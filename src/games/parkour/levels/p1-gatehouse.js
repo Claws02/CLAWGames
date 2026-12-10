@@ -8,7 +8,7 @@
 //   C  the keep: yellow ON raises a striped step to the blue lever; the gates out want blue ON and yellow OFF again
 //      (and jump over the yellow lever, or running past turns it back on)
 export default {
-    id: 'p1',
+    id: 'clock1',
     order: 201,
     puzzle: true,
     after: 'c4',

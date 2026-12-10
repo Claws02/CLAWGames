@@ -20,8 +20,8 @@ Bonus courses never count toward the main 20/20 · 60★ (`progress.bonusSummary
 
 **PUZZLES: the Puzzle Wing.** A purple door on the Toy Box floor (open once c4 is done) leads to a third
 hub: the six chapters of one story, **The Stopped Clock** (the great clock stopped at midnight; each chapter's
-chest holds one of its golden cogs): `p1` The Gatehouse, `p2` The Block Cellar, `p3` The Keymaker's Stair,
-`p4` The Fireworks Loft, `p5` The Gear Works, `p6` The Clock Face. All hard, three rooms each. The camera
+chest holds one of its golden cogs): `clock1` The Gatehouse, `clock2` The Block Cellar, `clock3` The Keymaker's Stair,
+`clock4` The Fireworks Loft, `clock5` The Gear Works, `clock6` The Clock Face (shown as P1–P6). All hard, three rooms each. The camera
 follows you (13 tiles across). At the gold door the travel button reads 🧩 PUZZLES (jumps to the purple door),
 and there ↩ n. Puzzle courses count on their own (`progress.puzzleSummary()`). **Read
 `docs/PARKOUR_PUZZLES.md` before building one.**
@@ -52,7 +52,7 @@ node scripts/capture-clips.js parkour                  # re-record the card clip
 | `core/Lint.js` | the checker: data, reach, coins, flags, ghost + par, needs, traps, hub (`lintTraps` runs the traps layer on its own) |
 | `levels/*.js` | one course per file; `levels/index.js` is the order + `HUB` |
 | `levels/b*.js`, `levels/swing-room.js` | BONUS courses (`bonus: true`, `after`: the course that opens them) and the Swing Room hub (doors `b1`–`b6` and `back`); `levels/index.js` exports `BONUS`, `SWING_ROOM` |
-| `levels/p*.js`, `levels/puzzle-wing.js` | PUZZLE courses (`puzzle: true`, `after`) and the Puzzle Wing hub (doors `p1`–`p6` and `back`); `levels/index.js` exports `PUZZLE`, `PUZZLE_WING` |
+| `levels/p*.js`, `levels/puzzle-wing.js` | PUZZLE courses (`puzzle: true`, `after`) and the Puzzle Wing hub (doors `clock1`–`clock6` and `back`); `levels/index.js` exports `PUZZLE`, `PUZZLE_WING` |
 | `levels/base.js` | **the Toy Box** (`kind: 'hub'`): five floors of doors (`portal`, `to` = course id or `soon`) numbered the way you walk (zig-zag up), four jack-in-the-boxes up (right wall, left wall, right wall, left wall), signs |
 | `levels/tapes.js` | GENERATED checker routes (QA autoplay, the clip). Never hand-edit |
 | `Render.js` | the toy room on a canvas; cosmetic only (may use Math.random / Math.sin). Picks the hero's pose each frame (`heroPose`), comic words, the OOF ghost |

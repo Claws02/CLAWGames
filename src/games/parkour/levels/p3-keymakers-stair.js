@@ -7,10 +7,10 @@
 //   C  the cage: the crate is penned on the shelf by the yellow box. Hop over to its far side and bump it open,
 //      then hop back and push the crate off onto the green plate: it holds the last gate open
 export default {
-    id: 'p3',
+    id: 'clock3',
     order: 203,
     puzzle: true,
-    after: 'p2',
+    after: 'clock2',
     name: "The Keymaker's Stair",
     theme: 'castle',
     icon: '🗝️',

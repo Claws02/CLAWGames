@@ -13,8 +13,8 @@ skipped, and the design lessons from building them.
 | P2 The Block Cellar | the building blocks | the lift (push the floor crate under the trapdoor BEFORE the lever), the ferry (a `once` lever holds the gate), lost and found (bridge first, then the crate) |
 | P3 The Keymaker's Stair | boxes only a key opens | don't knock (a lock is the only step), the pit key (drop the crate in first), the cage (open it from its far side) |
 | P4 The Fireworks Loft | blasts and glass | the fuse (crate off the loft onto a barrel), hard landing (smash the glass floor from the perch), two fuses (sealed levers flipped by a barrel chain) |
-| P5 The Gear Works | belts carry everything | sorting belt (raise the stop, jump the lever coming back), the ferry (hold a plate while the belt carries the crate), gear stack (bottom crate first, then a `once` lever) |
-| P6 The Clock Face | everything at once | escapement (jump a lever; a barrel undoes another), mainspring (a decoy lock that eats the only key), clock face (belt, then bump the lock holding the top crate) |
+| P5 The Gear Works | belts carry everything | sorting belt (raise the bridge over the belt's spike pit, jump the lever coming back, the crate is the step), the ferry (hold a plate while the belt carries the crate), gear stack (bottom crate first, then a `once` lever) |
+| P6 The Clock Face | everything at once | escapement (jump a lever; a barrel in a low tunnel undoes another), mainspring (a decoy lock that eats the only key), clock face (belt, then bump the lock holding the top crate) |
 
 The story is told only by the hub signs, each course's `brief` and header, its signs and the clear
 messages ("Cog n of 6 found!", and the clock starting again after the last). No cutscenes.
@@ -98,9 +98,9 @@ device removed, `route`, then `replay` and print the positions every 10 frames).
 | Crate onto a barrel | push it off the loft onto glass over a barrel: the blast flips a sealed lever | P4 A |
 | Hard landing | glass floor over the only way on: jump off the perch (a crate's the step up) | P4 B |
 | Barrel chain | two sealed levers between two barrels; a `once` lever keeps the second blast from undoing it | P4 C |
-| Belt and stop | a belt takes the crate over the plate and on into spikes unless a `shut` stop is up | P5 A |
+| Belt over a pit | the belt carries the crate (your step up the wall) over a spike pit: raise the `shut` bridge first, from the far side | P5 A |
 | Hold the plate | stand on a plate (its gate is on the belt's path) while the belt carries the crate through | P5 B |
-| The barrel undoes it | a lever beside a barrel you must pass: set the barrel off first, then the lever | P6 A |
+| The barrel undoes it | a lever beside a barrel in a low tunnel (you can't jump it): set the barrel off first, then the lever, and run through before it's back | P6 A |
 | Decoy lock | a lock (`step: true, extra: true`) that would spend the only key: climb over it on a crate | P6 B |
 | Bump to drop | a lock holding a crate up high: bump it (with the key) only once the bottom crate is there | P6 C |
 
@@ -118,6 +118,12 @@ device removed, `route`, then `replay` and print the positions every 10 frames).
   there while ON (a bridge you make). Draw it before you build it.
 - A lever that starts ON with nothing else of its colour: freezing it in `needs` is the same as
   leaving it, so the checker uses freeze, not remove.
+- **One colour per job across the whole course.** A colour left on in one room stays on: P5's first draft
+  used yellow for room A's lever and room B's exit, so doing room A opened room B. A plate held by a crate
+  stays on for good too.
+- **The `needs` check and big courses.** A search that runs out of states proves nothing. For a puzzle
+  course whose whole-course search is capped, the checker goes room by room (each leg from a flag as the
+  route left it, to the next flag): one leg failing outright proves the need, a capped leg is a warning.
 - **Lever-only puzzles never force backtracking.** A brute-force search over corridors, chamber chains and
   towers of levers and doors found none where you had to go back: real difficulty comes from what you
   can't undo (a `once` lever, a crate pushed off a ledge, a key spent, a lever you have to jump over, a
@@ -132,7 +138,7 @@ device removed, `route`, then `replay` and print the positions every 10 frames).
 - **A blast flips every lever in range.** Two barrels in chain range (3.1) both go off; the second blast
   can undo what the first did. Make the lever that has to end ON `once` (P4 C).
 - **Loft jumps go far.** From 6 up, a 7-wide pit is easy: P4's bridge pit is 11 wide.
-- Puzzle courses are big (80–100 wide): the camera follows you, 13 tiles across.
+- Puzzle courses are big (78–100 wide): the camera follows you, 13 tiles across.
 - Give each puzzle course 3 coins like every course: one on the way, one in a corner that needs the
   room solved, one that needs the trick done well.
 - Par: same rule (≥ route and ★★★ route, ≤ 2.5× route). Puzzle routes are short because the

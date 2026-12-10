@@ -7,12 +7,13 @@
 //      (the crate's the step up) and land hard
 //   C  two fuses: the exit wants green OFF (the bridge) and yellow ON (the gate), and both levers are sealed in
 //      beside the barrels. Land hard on the glass over a barrel (drop the crate, or jump off a loft yourself):
-//      the blast sets off the other barrel too, and between them they flip both levers
+//      the middle barrel's blast pushes green off and yellow on, and sets off the other barrel, whose blast would
+//      push yellow back off: yellow is a `once` lever (it only goes on), so it stays
 export default {
-    id: 'p4',
+    id: 'clock4',
     order: 204,
     puzzle: true,
-    after: 'p3',
+    after: 'clock3',
     name: 'The Fireworks Loft',
     theme: 'workshop',
     icon: '🎆',

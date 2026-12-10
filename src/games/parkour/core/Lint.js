@@ -214,8 +214,16 @@ export function lintCourse(level, opts = {}) {
         if (!without) { errors.push(`needs: '${need}' isn't a device id or tile in this course`); continue; }
         const LW = compile(without).L;
         const ways = flagWay.filter(x => x.kind === 'flag').map(x => flagTarget(LW, LW.dev.flag.findIndex(f => f.id === L.dev.flag[x.i].id))).filter(t => t);
-        const r = route(without, [...ways, goalTarget(LW)], { maxStates: opts.needStates ?? (level.puzzle ? 30000 : 6000) });
-        if (r.found) warnings.push(`needs: the course can be finished without '${need}' (in ${(r.frames * DT).toFixed(1)}s)`);
+        const budget = opts.needStates ?? (level.puzzle ? 30000 : 6000);
+        const r = route(without, [...ways, goalTarget(LW)], { maxStates: budget });
+        if (r.found) { warnings.push(`needs: the course can be finished without '${need}' (in ${(r.frames * DT).toFixed(1)}s)`); continue; }
+        if (!r.capped || !level.puzzle) continue;
+        // A puzzle course too big to search whole: a capped search proves nothing, so go room by room. Each leg runs
+        // from a flag (as the real route left it there) to the next flag or the goal, without the part. One leg that
+        // fails outright proves the need; every leg passing means it can be skipped; a capped leg is undecided.
+        const legs = needLegs(level, without, L, LW, flagWay, flagPz, flagPogo, budget);
+        if (legs.every(x => x.found)) warnings.push(`needs: the course can be finished without '${need}' (room by room)`);
+        else if (!legs.some(x => !x.found && !x.capped)) warnings.push(`needs: couldn't decide '${need}' (the search ran out room by room, from ${legs.find(x => x.capped).from})`);
     }
 
     // 7. traps
@@ -285,6 +293,34 @@ export function lintTraps(level, tapes, opts = {}) {
 }
 
 /** The course with one part taken away: a device by id (a lever: frozen as it starts), or a tile kind (sponges become plain floor, belts plain floor…). */
+// The legs of a puzzle course without one part: start → flag 1 → flag 2 … → the goal, each starting from that flag as
+// the real route left it (levers, keys, locks matched by id, since taking a part away renumbers the rest).
+function needLegs(level, without, L, LW, flagWay, flagPz, flagPogo, budget) {
+    const order = flagWay.filter(x => x.kind === 'flag').map(x => x.i);
+    const remap = (mask, from, to) => { let m = 0; from.forEach((d, i) => { if ((mask >> i) & 1) { const j = to.findIndex(o => o.id === d.id); if (j >= 0) m |= 1 << j; } }); return m; };
+    const legs = [];
+    for (let n = 0; n <= order.length; n++) {
+        let w = compile(without), from = 'the start';
+        if (n > 0) {
+            const i = order[n - 1], f = L.dev.flag[i], j = LW.dev.flag.findIndex(o => o.id === f.id), sv = flagPz[i];
+            from = `flag ${f.id || i + 1}`;
+            w.s.check = j; w.s.checkG = f.g || 1; w.s.checkPogo = !!flagPogo[i];
+            w.s.p = { ...w.s.p, x: f.x + 0.15, y: (f.g || 1) > 0 ? f.y + 0.1 : f.y, vx: 0, vy: 0, g: f.g || 1, pogo: !!flagPogo[i] };
+            if (sv) {
+                let lv = remap(sv.lv, L.dev.lever, LW.dev.lever);
+                LW.dev.lever.forEach((d, k) => { if (d.frozen) lv = d.on ? lv | (1 << k) : lv & ~(1 << k); });   // a frozen lever stays as it starts
+                const pz = { lv, kt: remap(sv.kt, L.dev.key, LW.dev.key), lo: remap(sv.lo, L.dev.lock, LW.dev.lock) };
+                w.s.checkPz = { ...sv, ...pz }; Object.assign(w.s.pz, pz);
+            }
+        }
+        const next = n < order.length ? flagTarget(LW, LW.dev.flag.findIndex(o => o.id === L.dev.flag[order[n]].id)) : goalTarget(LW);
+        const r = route(without, [next], { maxStates: budget, from: w });
+        legs.push({ found: r.found, capped: !!r.capped, from });
+        if (!r.found && !r.capped) break;
+    }
+    return legs;
+}
+
 function withoutPart(level, need) {
     // A lever 'taken away' is a lever stuck the way it starts (taking it away would turn an on lever off).
     if ((level.devices || []).some(d => d.id === need && d.type === 'lever')) return { ...level, devices: level.devices.map(d => (d.id === need ? { ...d, frozen: true } : d)) };
