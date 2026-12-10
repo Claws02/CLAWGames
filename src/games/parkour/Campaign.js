@@ -15,7 +15,7 @@
 // from the Swing Room) back to the door of the last main course you played.
 //
 // PUZZLES: the purple door beside it (open once course 4 is done) leads to the Puzzle Wing
-// (levels/puzzle-wing.js): teaching rooms and puzzle courses. Same rules: its green door and ✕ go back out to
+// (levels/puzzle-wing.js): six chapters of one story, The Stopped Clock. Same rules: its green door and ✕ go back out to
 // the purple door. The travel button goes 🌿 BONUS → (at the gold door) 🧩 PUZZLES → (at the purple door) ↩ n.
 // ============================================================
 import { COURSES, HUB, BONUS, SWING_ROOM, PUZZLE, PUZZLE_WING } from './levels/index.js';
@@ -68,7 +68,7 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
         if (pt.to === 'puzzle') {
             if (!puzzleOpen()) { const a = courseOf(PUZZLE_AFTER); return { head: 'PUZZLE WING · LOCKED', bad: true, lines: [`Finish ${num(a.id)} · ${a.name} to open the Puzzle Wing.`] }; }
             const b = progress.puzzleSummary();
-            return { head: 'THE PUZZLE WING', lines: ['Levers, crates, keys and barrels: think first, then jump!', `${b.done}/${b.total} cleared · ★ ${b.stars}/${b.max}`, 'Press ▲ to go in!'] };
+            return { head: 'THE PUZZLE WING', lines: ['The great clock has stopped. Find its six golden cogs!', `${b.done}/${b.total} cleared · ★ ${b.stars}/${b.max}`, 'Press ▲ to go in!'] };
         }
         const c = courseOf(pt.to);
         const head = `${num(c.id)} · ${c.name.toUpperCase()}`;
@@ -163,7 +163,7 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
                     }
                     if (pt.to === 'puzzle') {
                         if (!puzzleOpen()) { game.flash(infoOf(pt).lines[0], 'LOCKED', 2.2, true); sfx?.('locked'); return; }
-                        sfx?.('door'); toWing(null, progress.puzzleSummary().done ? null : { head: 'THE PUZZLE WING!', lines: ['Each room teaches one trick. Stuck? ↺ puts the room back as it was at the last flag. Door P1 first!'] }); return;
+                        sfx?.('door'); toWing(null, progress.puzzleSummary().done ? null : { head: 'THE PUZZLE WING!', lines: ['The great clock stopped at midnight, and its six golden cogs rolled away into the works. Each door is a chapter: find a cog in each.', 'Stuck? ↺ puts the room back as it was at the last flag. Chapter 1 first!'] }); return;
                     }
                     if (pt.to === 'soon') { game.flash('More courses are on the way!', 'COMING SOON', 2, true); sfx?.('locked'); return; }
                     if (!progress.isUnlocked(pt.to)) { game.flash('Finish the course before it first.', 'LOCKED', 2, true); sfx?.('locked'); return; }
@@ -190,13 +190,14 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
             cardExtra: () => {
                 const out = [];
                 if (isBonus(id) && rec?.unlocked) out.push(`Rope course ${num(rec.unlocked.id)} is open: ${rec.unlocked.name}!`);
-                if (isPuzzle(id) && rec?.unlocked) out.push(`Puzzle ${num(rec.unlocked.id)} is open: ${rec.unlocked.name}!`);
+                if (isPuzzle(id) && rec?.firstClear) out.push(`Cog ${num(id).slice(1)} of ${PUZZLE.length} found!`);
+                if (isPuzzle(id) && rec?.unlocked) out.push(`Chapter ${num(rec.unlocked.id).slice(1)} is open: ${rec.unlocked.name}!`);
                 if (rec?.newBest && !rec.firstClear) out.push('New best time!');
                 if (rec?.newStars > 0 && !rec.firstClear) out.push(`+${rec.newStars} ★ for this course`);
                 if (rec?.unlocked && !isBonus(id) && !isPuzzle(id)) out.push(`Door ${num(rec.unlocked.id)} is open: ${rec.unlocked.name}!`);
                 if (rec?.opened?.some(c => isBonus(c.id))) out.push('The gold BONUS door is open: the Swing Room!');
                 if (rec?.opened?.some(c => isPuzzle(c.id))) out.push('The purple door is open: the Puzzle Wing!');
-                if (rec?.bonusDone && rec.firstClear) out.push(isPuzzle(id) ? 'Every puzzle cleared!' : 'Every rope course cleared!');
+                if (rec?.bonusDone && rec.firstClear) out.push(isPuzzle(id) ? 'All six cogs are back: TICK, TOCK, the great clock is running again!' : 'Every rope course cleared!');
                 if (rec?.allDone && rec.firstClear) out.push('Every course cleared! Can you get every ★?');
                 return out;
             },

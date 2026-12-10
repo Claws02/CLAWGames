@@ -190,7 +190,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); if 
     ok(/PUZZLES/.test(t3) && atPurple.scene === 'hub' && atPurple.dx < 0.2 && /↩ 20/.test(t4), `at the gold door "${t3}" jumps to the purple door; there it reads "${t4}"`);
     await page.click('.ppk-btn.enter'); await page.waitForTimeout(400);
     const wing = await C(() => ({ scene: window.__ppkCampaign.scene, doors: window.__ppkCampaign.game.world.L.dev.portal.map(p => p.to).join() }));
-    ok(wing.scene === 'wing' && wing.doors === 'back,p1,p2,p3,p4,p5,p6', `▲ at the purple door opens the Puzzle Wing (${wing.doors})`);
+    ok(wing.scene === 'wing' && wing.doors === 'back,clock1,clock2,clock3,clock4,clock5,clock6', `▲ at the purple door opens the Puzzle Wing (${wing.doors})`);
     await page.screenshot({ path: 'qa/shot-parkour-puzzle-wing.png' });
     const puzzles = await page.evaluate(async () => (await import('/src/games/parkour/levels/index.js')).PUZZLE.map(c => ({ id: c.id, name: c.name })));
     for (let i = 0; i < puzzles.length; i++) {

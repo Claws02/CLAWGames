@@ -103,10 +103,10 @@ export function draw(ctx, w, view, cssW, cssH, top = 0, bottom = 0, dt = 1 / 60)
     // Portrait: the whole course height (16 rows) in view. Landscape: closer in, 11 rows.
     const rows = cssW > cssH ? 11 : 16;
     // Bonus courses pull back (15 tiles across, not 9.5), and look ahead while you hang on a vine: the next hazard is on screen while you swing.
-    // Puzzle Wing rooms pull back further still: a whole room (up to 24 × 14) in view, so you can read the puzzle.
+    // Puzzle courses follow you like any course, a little wider (13 across) so the lever and the door it works fit on screen together.
     const pz = L.level.puzzle;
-    const across = pz ? Math.min(L.W, 24) : L.level.bonus ? 15 : 9.5;
-    const T = view.tile = Math.max(16, Math.floor(Math.min(playH / Math.min(L.H, pz ? 14 : L.level.bonus ? rows + 3 : rows), cssW / across)));
+    const across = pz ? 13 : L.level.bonus ? 15 : 9.5;
+    const T = view.tile = Math.max(16, Math.floor(Math.min(playH / Math.min(L.H, pz ? rows + 2 : L.level.bonus ? rows + 3 : rows), cssW / across)));
     const p = s.p;
     if (p.vx > 0.3) view.face = 1; else if (p.vx < -0.3) view.face = -1;
     const px = p.x + P.W / 2, py = p.y + P.H / 2;
@@ -1008,6 +1008,14 @@ function pzShape(ctx, c, x, y, r) {
     else for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
     ctx.fill();
 }
+/** Striped doors (shut: true) work the other way round, solid while their colour is ON: diagonal stripes say so. */
+function pzStripes(ctx, X, Y, Wd, Hd, T, colour) {
+    ctx.save(); ctx.beginPath(); ctx.rect(X, Y, Wd, Hd); ctx.clip();
+    ctx.strokeStyle = colour; ctx.lineWidth = Math.max(2, T * 0.12);
+    ctx.beginPath();
+    for (let k = -Hd; k < Wd; k += T * 0.5) { ctx.moveTo(X + k, Y + Hd); ctx.lineTo(X + k + Hd, Y); }
+    ctx.stroke(); ctx.restore();
+}
 function drawKey(ctx, c, X, Y, T) {
     // A chunky toy key: a ring with the colour's shape in it, a shaft and two teeth.
     ctx.fillStyle = PZ[c][1]; ctx.fillRect(X - T * 0.02, Y - T * 0.06, T * 0.42, T * 0.12); ctx.fillRect(X + T * 0.26, Y, T * 0.07, T * 0.16); ctx.fillRect(X + T * 0.34, Y, T * 0.06, T * 0.12);
@@ -1027,6 +1035,7 @@ function drawPuzzle(ctx, w, view, T) {
             ctx.save(); ctx.setLineDash([T * 0.16, T * 0.12]); ctx.strokeStyle = col + '88'; ctx.lineWidth = lw; ctx.strokeRect(X + lw, Y + lw, Wd - 2 * lw, Hd - 2 * lw); ctx.restore();
             ctx.fillStyle = col + '44';
             for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) pzShape(ctx, d._c, X + (i + 0.5) * T, Y + (j + 0.5) * T, T * 0.16);
+            if (d.shut) pzStripes(ctx, X, Y, Wd, Hd, T, col + '55');
         } else {
             // Shut: solid toy blocks in its colour, each with its shape.
             for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) {
@@ -1035,6 +1044,7 @@ function drawPuzzle(ctx, w, view, T) {
                 ctx.fillStyle = col; roundRect(ctx, bx + T * 0.1, by + T * 0.08, T * 0.8, T * 0.78, T * 0.1);
                 ctx.fillStyle = '#ffffffdd'; pzShape(ctx, d._c, bx + T * 0.5, by + T * 0.47, T * 0.2);
             }
+            if (d.shut) pzStripes(ctx, X, Y, Wd, Hd, T, '#ffffff66');
         }
     }
     for (const d of L.dev.lock) {

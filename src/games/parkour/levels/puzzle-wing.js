@@ -1,10 +1,10 @@
-// The Puzzle Wing — the puzzle hub, through the purple door in the Toy Box. One floor of doors: four
-// teaching rooms (levers, crates, keys, hazards as tools), then two puzzle courses that mix them. The green
+// The Puzzle Wing — the puzzle hub, through the purple door in the Toy Box. One floor of doors: the six
+// chapters of The Stopped Clock (the great clock stopped at midnight; each chapter hides one of its golden cogs). The green
 // door at the left goes back out to the Toy Box; so does ✕. A crate to push about at the right end.
 // Like the Toy Box, kind 'hub': every door reachable.
 export default {
     id: 'wing', kind: 'hub', order: 200, name: 'The Puzzle Wing', theme: 'castle',
-    brief: 'Puzzle rooms. Walk to a door and press ▲.',
+    brief: 'The great clock has stopped. Find its six cogs: walk to a door and press ▲.',
     map: [
         '##################################################',
         '#................................................#',
@@ -21,13 +21,15 @@ export default {
     ],
     devices: [
         { type: 'sign', x: 23, y: 3.2, text: 'THE PUZZLE WING', big: true },
+        { type: 'sign', x: 23, y: 5.4, text: 'THE CLOCK STOPPED AT MIDNIGHT' },
+        { type: 'sign', x: 23, y: 6.6, text: 'FIND ITS SIX GOLDEN COGS' },
         { type: 'portal', id: 'door-back', x: 1, y: 9, to: 'back' },
-        { type: 'portal', id: 'door-p1', x: 8, y: 9, to: 'p1' },
-        { type: 'portal', id: 'door-p2', x: 14, y: 9, to: 'p2' },
-        { type: 'portal', id: 'door-p3', x: 20, y: 9, to: 'p3' },
-        { type: 'portal', id: 'door-p4', x: 26, y: 9, to: 'p4' },
-        { type: 'portal', id: 'door-p5', x: 32, y: 9, to: 'p5' },
-        { type: 'portal', id: 'door-p6', x: 38, y: 9, to: 'p6' },
+        { type: 'portal', id: 'door-p1', x: 8, y: 9, to: 'clock1' },
+        { type: 'portal', id: 'door-p2', x: 14, y: 9, to: 'clock2' },
+        { type: 'portal', id: 'door-p3', x: 20, y: 9, to: 'clock3' },
+        { type: 'portal', id: 'door-p4', x: 26, y: 9, to: 'clock4' },
+        { type: 'portal', id: 'door-p5', x: 32, y: 9, to: 'clock5' },
+        { type: 'portal', id: 'door-p6', x: 38, y: 9, to: 'clock6' },
         { type: 'sign', x: 44.5, y: 5.5, text: 'PUSH ME' },
         { type: 'crate', id: 'play-crate', x: 44, y: 9, extra: true },
     ],
