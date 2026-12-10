@@ -1,0 +1,58 @@
+// PUZZLE 4 · Boom Room — hazards as tools.
+//   A  the red lever is shut in a glass case: walk into the barrel and its blast smashes the case and flips it
+//   B  a crate in the crawl space: push it off the end and it drops onto the glass (you're too light to smash
+//      it, the crate isn't) and you follow it down the hole
+//   C  no way over the pit: push the crate in onto the barrel; the blast flips the blue lever, and blue on is
+//      a bridge
+export default {
+    id: 'p4',
+    order: 204,
+    puzzle: true,
+    after: 'p3',
+    name: 'Boom Room',
+    theme: 'workshop',
+    icon: '💥',
+    brief: 'Barrels flip levers, dropped crates smash glass. Use them!',
+    par: {'seconds': 12},
+    needs: ['br-a', 'lv-red', 'cr-b', 'cr-c', 'lv-blue'],
+    route: ['c1', 'lv-red', 'f1', 'c2', 'f2', 'lv-blue', 'c3'],
+    map: [
+        '############################',
+        '#...........#.#............#',
+        '#.......#####.#............#',
+        '#S............#............#',
+        '############..#............#',
+        '############..#..#######...#',
+        '############..#..#######...#',
+        '############..#..#######...#',
+        '############...............#',
+        '############.............G.#',
+        '#################.......####',
+        '#################.......####',
+        '#################.......####',
+        '#################.......####',
+        '#################^^^^^^^####',
+        '############################',
+    ],
+    devices: [
+        { type: 'sign', x: 3.5, y: 6.5, text: 'BLASTS FLIP LEVERS' },
+        { type: 'barrel', id: 'br-a', x: 4, y: 3 },
+        { type: 'glass', id: 'gl-a', x: 5, y: 3, w: 1, h: 1 },
+        { type: 'glass', id: 'gl-a2', x: 5, y: 2, w: 2, h: 1 },
+        { type: 'lever', id: 'lv-red', x: 6, y: 3, color: 'red' },
+        { type: 'door', id: 'dr-red', x: 7, y: 1, w: 1, h: 3, color: 'red' },
+        { type: 'flag', id: 'f1', x: 8, y: 3 },
+        { type: 'crate', id: 'cr-b', x: 9, y: 3 },
+        { type: 'glass', id: 'gl-b', x: 12, y: 7, w: 2, h: 1 },
+        { type: 'sign', x: 9, y: 6.5, text: 'A DROPPED CRATE SMASHES GLASS' },
+        { type: 'flag', id: 'f2', x: 14, y: 9 },
+        { type: 'crate', id: 'cr-c', x: 16, y: 9 },
+        { type: 'barrel', id: 'br-c', x: 17, y: 13 },
+        { type: 'lever', id: 'lv-blue', x: 19, y: 13, color: 'blue' },
+        { type: 'door', id: 'br-bridge', x: 17, y: 10, w: 7, h: 1, color: 'blue', shut: true },
+        { type: 'sign', x: 20.5, y: 3.5, text: 'BLUE ON MEANS A BRIDGE' },
+        { type: 'coin', id: 'c1', x: 2, y: 1 },
+        { type: 'coin', id: 'c2', x: 12, y: 5 },
+        { type: 'coin', id: 'c3', x: 20, y: 9 },
+    ],
+};

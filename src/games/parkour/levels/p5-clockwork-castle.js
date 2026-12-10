@@ -1,0 +1,56 @@
+// PUZZLE 5 · Clockwork Castle — three rooms that mix the tricks.
+//   1  the red lever is in your way, and red ON takes the bridge away: jump over the lever, cross, then turn
+//      red on at the far lever by the red door
+//   2  the crate is on the top shelf; the plate is at the end of a belt: push it off onto the belt
+//   3  the key is at the bottom of a pit too deep to climb out of: push the crate in first, and climb back out
+//      on it to the lock
+export default {
+    id: 'p5',
+    order: 205,
+    puzzle: true,
+    after: 'p4',
+    name: 'Clockwork Castle',
+    theme: 'castle',
+    icon: '🏰',
+    brief: 'Three puzzle rooms. Think before you run: ↺ puts a room back.',
+    par: {'seconds': 20},
+    needs: ['lv-red2', 'cr-belt', 'pl-blue', 'cr-pit', 'key'],
+    route: ['c1', 'lv-red2', 'f1', 'c2', 'pl-blue', 'f2', 'key', 'c3', 'lock'],
+    map: [
+        '####################################################',
+        '#...............#................#.............#...#',
+        '#...............#................#.............#...#',
+        '#...............#................#.............#...#',
+        '#...............#................#.............#...#',
+        '#...............#................#.............#...#',
+        '#...............#................#.................#',
+        '#...............#................#.................#',
+        '#....................####........................G.#',
+        '#....................####.............###.....######',
+        '#..................######.............###.....######',
+        '#.S................######>>>>>>......####.....######',
+        '########.......#####################################',
+        '########^^^^^^^#####################################',
+        '####################################################',
+    ],
+    devices: [
+        { type: 'lever', id: 'lv-red', x: 5, y: 11, color: 'red', extra: true },
+        { type: 'door', id: 'bridge-red', x: 8, y: 12, w: 7, h: 1, color: 'red' },
+        { type: 'sign', x: 8, y: 5.5, text: 'RED ON: NO BRIDGE' },
+        { type: 'lever', id: 'lv-red2', x: 15, y: 11, color: 'red' },
+        { type: 'door', id: 'dr-red', x: 16, y: 8, w: 1, h: 4, color: 'red' },
+        { type: 'flag', id: 'f1', x: 18, y: 11 },
+        { type: 'crate', id: 'cr-belt', x: 23, y: 7 },
+        { type: 'plate', id: 'pl-blue', x: 31, y: 11, color: 'blue' },
+        { type: 'door', id: 'dr-blue', x: 33, y: 8, w: 1, h: 4, color: 'blue' },
+        { type: 'sign', x: 27.5, y: 5.5, text: 'BELTS CARRY CRATES' },
+        { type: 'flag', id: 'f2', x: 35, y: 11 },
+        { type: 'crate', id: 'cr-pit', x: 39, y: 8 },
+        { type: 'key', id: 'key', x: 43, y: 11 },
+        { type: 'lock', id: 'lock', x: 47, y: 6, w: 1, h: 3 },
+        { type: 'sign', x: 42.5, y: 3.5, text: 'HOW WILL YOU GET BACK UP?' },
+        { type: 'coin', id: 'c1', x: 11, y: 8 },
+        { type: 'coin', id: 'c2', x: 22, y: 5 },
+        { type: 'coin', id: 'c3', x: 45, y: 11 },
+    ],
+};

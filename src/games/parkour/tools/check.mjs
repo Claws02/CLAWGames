@@ -11,7 +11,7 @@
 import { writeFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import { COURSES, HUB, BONUS, SWING_ROOM } from '../levels/index.js';
+import { COURSES, HUB, BONUS, SWING_ROOM, PUZZLE, PUZZLE_WING } from '../levels/index.js';
 import { lintCourse, lintHub } from '../core/Lint.js';
 import { TAPES } from '../levels/tapes.js';
 
@@ -21,7 +21,7 @@ const uses = usesAt < 0 ? null : (args[usesAt].includes('=') ? args[usesAt].spli
 const ids = args.filter((a, i) => !a.startsWith('--') && !(i === usesAt + 1 && args[usesAt] === '--uses'));
 const verbose = args.includes('--verbose'), write = args.includes('--write-tapes'), fresh = args.includes('--new');
 const usesPiece = c => uses.some(u => (c.devices || []).some(d => d.type === u) || (u.length === 1 && c.map.some(r => r.includes(u))));
-const ALL = [...COURSES, ...BONUS];
+const ALL = [...COURSES, ...BONUS, ...PUZZLE];
 const picked = ALL.filter(c => (!ids.length && !uses && !fresh) || ids.includes(c.id) || (uses && usesPiece(c)) || (fresh && !TAPES[c.id]));
 for (const id of ids) if (!ALL.some(c => c.id === id)) { console.log(`no course '${id}'`); process.exit(1); }
 if (!picked.length) { console.log('no courses picked'); process.exit(1); }
@@ -42,7 +42,7 @@ for (const c of picked) {
     if (r.tapes) tapes[c.id] = r.tapes;
 }
 // The hubs walk to every door (minutes): each runs when a course behind its doors was picked.
-for (const [hub, set] of [[HUB, COURSES], [SWING_ROOM, BONUS]]) {
+for (const [hub, set] of [[HUB, COURSES], [SWING_ROOM, BONUS], [PUZZLE_WING, PUZZLE]]) {
     if (!picked.some(c => set.includes(c))) continue;
     const h = lintHub(hub, set);
     errors += h.errors.length; warnings += h.warnings.length;
@@ -50,7 +50,7 @@ for (const [hub, set] of [[HUB, COURSES], [SWING_ROOM, BONUS]]) {
     for (const e of h.errors) console.log(`    ERROR ${e}`);
     for (const e of h.warnings) console.log(`    warn  ${e}`);
 }
-console.log(`\n${picked.length === ALL.length ? `${COURSES.length} courses + ${BONUS.length} bonus` : `${picked.length} of ${ALL.length} courses (${picked.map(c => c.id).join(' ')})`} · ${errors} errors · ${warnings} warnings · ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+console.log(`\n${picked.length === ALL.length ? `${COURSES.length} courses + ${BONUS.length} bonus + ${PUZZLE.length} puzzle` : `${picked.length} of ${ALL.length} courses (${picked.map(c => c.id).join(' ')})`} · ${errors} errors · ${warnings} warnings · ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 
 if (write) {
     if (errors) { console.log('Not writing tapes: the run has errors.'); process.exit(1); }

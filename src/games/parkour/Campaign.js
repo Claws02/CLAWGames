@@ -13,30 +13,38 @@
 // (levels/swing-room.js), a second hub of rope courses. Its green door and its ✕ go back out to the
 // gold door. The ⇄ travel button on the HUD jumps you straight to the gold door, and from there (or
 // from the Swing Room) back to the door of the last main course you played.
+//
+// PUZZLES: the purple door beside it (open once course 4 is done) leads to the Puzzle Wing
+// (levels/puzzle-wing.js): teaching rooms and puzzle courses. Same rules: its green door and ✕ go back out to
+// the purple door. The travel button goes 🌿 BONUS → (at the gold door) 🧩 PUZZLES → (at the purple door) ↩ n.
 // ============================================================
-import { COURSES, HUB, BONUS, SWING_ROOM } from './levels/index.js';
+import { COURSES, HUB, BONUS, SWING_ROOM, PUZZLE, PUZZLE_WING } from './levels/index.js';
 import { createGame } from './Game.js';
 import { createProgress } from './Progress.js';
 import { TAPES } from './levels/tapes.js';
 
 const isBonus = id => BONUS.some(c => c.id === id);
-const courseOf = id => COURSES.find(c => c.id === id) || BONUS.find(c => c.id === id) || null;
-const num = id => isBonus(id) ? `B${BONUS.findIndex(c => c.id === id) + 1}` : String(COURSES.findIndex(c => c.id === id) + 1);
+const isPuzzle = id => PUZZLE.some(c => c.id === id);
+const courseOf = id => COURSES.find(c => c.id === id) || BONUS.find(c => c.id === id) || PUZZLE.find(c => c.id === id) || null;
+const num = id => isBonus(id) ? `B${BONUS.findIndex(c => c.id === id) + 1}` : isPuzzle(id) ? `P${PUZZLE.findIndex(c => c.id === id) + 1}` : String(COURSES.findIndex(c => c.id === id) + 1);
 const BONUS_AFTER = BONUS[0]?.after || null;   // the course that opens the gold door
+const PUZZLE_AFTER = PUZZLE[0]?.after || null; // …and the purple one
 
 export function createCampaign(root, { store, onExit, unlockAll = false, sfx = null, hero = null, heroSheet = null, heroEmoji = '🦀' } = {}) {
-    const progress = createProgress(store, { courses: COURSES, bonus: BONUS, unlockAll });
+    const progress = createProgress(store, { courses: COURSES, bonus: BONUS, puzzle: PUZZLE, unlockAll });
     const bonusOpen = () => !BONUS.length ? false : unlockAll || progress.isUnlocked(BONUS[0].id);
+    const puzzleOpen = () => !PUZZLE.length ? false : unlockAll || progress.isUnlocked(PUZZLE[0].id);
     let game = null, scene = null, dead = false;
     const doorOf = (to, hub = HUB) => hub.devices.find(d => d.type === 'portal' && d.to === to);
     const floorOf = id => { const y = doorOf(id)?.y ?? 99; return y < 8 ? 5 : y < 16 ? 4 : y < 24 ? 3 : y < 32 ? 2 : 1; };   // the Toy Box's floor and its four shelves
     const upstairs = id => floorOf(id) > 1;
 
-    const soon = pt => pt.to === 'soon' || (!['back', 'bonus'].includes(pt.to) && !courseOf(pt.to));   // a door with no course behind it yet
+    const soon = pt => pt.to === 'soon' || (!['back', 'bonus', 'puzzle'].includes(pt.to) && !courseOf(pt.to));   // a door with no course behind it yet
     function stateOf(pt) {
         if (soon(pt)) return 'soon';
         if (pt.to === 'back') return 'back';
         if (pt.to === 'bonus') return bonusOpen() ? 'bonus' : 'locked';
+        if (pt.to === 'puzzle') return puzzleOpen() ? 'puzzle' : 'locked';
         if (!progress.isUnlocked(pt.to)) return 'locked';
         if (progress.stars(pt.to) === 3) return 'star';
         return progress.isDone(pt.to) ? 'done' : 'open';
@@ -45,6 +53,7 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
         if (soon(pt)) return { icon: '🎁', label: 'MORE SOON', stars: null };
         if (pt.to === 'back') return { icon: '🧸', label: 'TOY BOX', stars: null };
         if (pt.to === 'bonus') { const b = progress.bonusSummary(); return { icon: '🌿', label: 'BONUS · SWING ROOM', stars: null, sub: bonusOpen() ? `★ ${b.stars}/${b.max}` : null }; }
+        if (pt.to === 'puzzle') { const b = progress.puzzleSummary(); return { icon: '🧩', label: 'PUZZLE WING', stars: null, sub: puzzleOpen() ? `★ ${b.stars}/${b.max}` : null }; }
         const c = courseOf(pt.to);
         return { icon: c.icon, label: `${num(c.id)} · ${c.name.toUpperCase()}`, stars: progress.isDone(c.id) ? progress.stars(c.id) : null };
     }
@@ -55,6 +64,11 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
             if (!bonusOpen()) { const a = courseOf(BONUS_AFTER); return { head: 'BONUS · LOCKED', bad: true, lines: [`Finish ${num(a.id)} · ${a.name} to open the Swing Room.`] }; }
             const b = progress.bonusSummary();
             return { head: 'BONUS · THE SWING ROOM', lines: ['Ropes, saws, wrecking balls and the spike chase: hold on and fly!', `${b.done}/${b.total} cleared · ★ ${b.stars}/${b.max}`, 'Press ▲ to go in!'] };
+        }
+        if (pt.to === 'puzzle') {
+            if (!puzzleOpen()) { const a = courseOf(PUZZLE_AFTER); return { head: 'PUZZLE WING · LOCKED', bad: true, lines: [`Finish ${num(a.id)} · ${a.name} to open the Puzzle Wing.`] }; }
+            const b = progress.puzzleSummary();
+            return { head: 'THE PUZZLE WING', lines: ['Levers, crates, keys and barrels: think first, then jump!', `${b.done}/${b.total} cleared · ★ ${b.stars}/${b.max}`, 'Press ▲ to go in!'] };
         }
         const c = courseOf(pt.to);
         const head = `${num(c.id)} · ${c.name.toUpperCase()}`;
@@ -71,21 +85,26 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
     }
     const countBits = b => { let n = 0; for (; b; b >>= 1) n += b & 1; return n; };
 
-    function hudText(bonus = false) {
-        const s = bonus ? progress.bonusSummary() : progress.summary();
+    function hudText(wing = null) {
+        const s = wing === 'swing' ? progress.bonusSummary() : wing === 'wing' ? progress.puzzleSummary() : progress.summary();
         return `★ ${s.stars}/${s.max}`;
     }
 
     // The ⇄ travel button: to the gold door, or back to your latest course's door.
     const latest = () => progress.lastMain && COURSES.some(c => c.id === progress.lastMain) ? progress.lastMain : COURSES[0].id;
-    function travel(inSwing) {
+    // In the Toy Box: 🌿 BONUS → (at the gold door) 🧩 PUZZLES → (at the purple door) ↩ your latest course.
+    function travel(inWing) {
         if (!BONUS.length) return null;
         const back = { label: `↩ ${num(latest())}`, title: `Back to course ${num(latest())}`, go: () => { sfx?.('door'); toHub(latest()); } };
-        if (inSwing) return () => back;
-        const bd = doorOf('bonus');
+        if (inWing) return () => back;
+        const bd = doorOf('bonus'), pd = doorOf('puzzle');
+        const at = (p, d) => d && Math.abs(p.x + 0.35 - (d.x + 0.5)) < 1.6 && Math.abs(p.y - d.y) < 1.5;
+        const toPuzzle = { label: '🧩 PUZZLES', title: 'To the Puzzle Wing door', go: () => { sfx?.('door'); toHub('puzzle', { head: 'THE PUZZLE DOOR', lines: ['Press ▲ to go into the Puzzle Wing.'] }); } };
         return w => {
-            const p = w.s.p, near = bd && Math.abs(p.x + 0.35 - (bd.x + 0.5)) < 2.5 && Math.abs(p.y - bd.y) < 1.5;
-            if (near || !bonusOpen()) return near ? back : { label: '🌿 BONUS', title: 'To the Bonus door', go: () => { sfx?.('locked'); game.flash(infoOf(bd).lines[0], 'BONUS · LOCKED', 2.2, true); } };
+            const p = w.s.p;
+            if (at(p, pd)) return back;
+            if (at(p, bd)) return pd && puzzleOpen() ? toPuzzle : back;
+            if (!bonusOpen()) return { label: '🌿 BONUS', title: 'To the Bonus door', go: () => { sfx?.('locked'); game.flash(infoOf(bd).lines[0], 'BONUS · LOCKED', 2.2, true); } };
             return { label: '🌿 BONUS', title: 'To the Bonus door', go: () => { sfx?.('door'); toHub('bonus', { head: 'THE BONUS DOOR', lines: ['Press ▲ to go into the Swing Room.'] }); } };
         };
     }
@@ -96,33 +115,38 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
         game = make();
     }
 
-    function toSwing(fromId = null, intro = null) {
-        scene = 'swing';
-        const at = doorOf(fromId, SWING_ROOM) || null;
+    /** A wing off the Toy Box: the Swing Room ('swing', behind the gold door) or the Puzzle Wing ('wing', the purple one). */
+    function toRoom(kind, fromId = null, intro = null) {
+        scene = kind;
+        const room = kind === 'wing' ? PUZZLE_WING : SWING_ROOM, door = kind === 'wing' ? 'puzzle' : 'bonus', what = kind === 'wing' ? 'puzzle' : 'rope course';
+        const at = doorOf(fromId, room) || null;
         swap(() => createGame(root, {
-            level: SWING_ROOM, title: 'THE SWING ROOM', hudText: hudText(true), hero, heroSheet, heroEmoji, sfx,
+            level: room, title: room.name.toUpperCase(), hudText: hudText(kind), hero, heroSheet, heroEmoji, sfx,
             spawnAt: at ? { x: at.x, y: at.y } : null,
             intro,
             travel: travel(true),
             exitTitle: 'Back to the Toy Box',
-            onExit: () => toHub('bonus'),
+            onExit: () => toHub(door),
             hub: {
                 state: stateOf, info: infoOf, portalInfo,
                 onEnter(pt) {
-                    if (pt.to === 'back') { sfx?.('door'); toHub('bonus'); return; }
-                    if (soon(pt)) { game.flash('More rope courses are on the way!', 'COMING SOON', 2, true); sfx?.('locked'); return; }
-                    if (!progress.isUnlocked(pt.to)) { game.flash('Finish the rope course before it first.', 'LOCKED', 2, true); sfx?.('locked'); return; }
+                    if (pt.to === 'back') { sfx?.('door'); toHub(door); return; }
+                    if (soon(pt)) { game.flash(`More ${what}s are on the way!`, 'COMING SOON', 2, true); sfx?.('locked'); return; }
+                    if (!progress.isUnlocked(pt.to)) { game.flash(`Finish the ${what} before it first.`, 'LOCKED', 2, true); sfx?.('locked'); return; }
                     sfx?.('door');
                     play(pt.to);
                 },
             },
         }));
     }
+    const toSwing = (fromId = null, intro = null) => toRoom('swing', fromId, intro);
+    const toWing = (fromId = null, intro = null) => toRoom('wing', fromId, intro);
 
     function toHub(fromId = null, intro = null) {
         if (fromId && isBonus(fromId)) return toSwing(fromId, intro);
+        if (fromId && isPuzzle(fromId)) return toWing(fromId, intro);
         scene = 'hub';
-        const last = progress.lastDoor && isBonus(progress.lastDoor) ? 'bonus' : progress.lastDoor;
+        const last = progress.lastDoor && isBonus(progress.lastDoor) ? 'bonus' : progress.lastDoor && isPuzzle(progress.lastDoor) ? 'puzzle' : progress.lastDoor;
         const at = doorOf(fromId || last) || null;
         swap(() => createGame(root, {
             level: HUB, title: 'THE TOY BOX', hudText: hudText(), hero, heroSheet, heroEmoji, sfx,
@@ -136,6 +160,10 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
                     if (pt.to === 'bonus') {
                         if (!bonusOpen()) { game.flash(infoOf(pt).lines[0], 'LOCKED', 2.2, true); sfx?.('locked'); return; }
                         sfx?.('door'); toSwing(null, progress.bonusSummary().done ? null : { head: 'THE SWING ROOM!', lines: ['Jungle vines: HOLD JUMP to hang on, pump ◀ ▶ with the swing, let go to fly. Door B1 first!'] }); return;
+                    }
+                    if (pt.to === 'puzzle') {
+                        if (!puzzleOpen()) { game.flash(infoOf(pt).lines[0], 'LOCKED', 2.2, true); sfx?.('locked'); return; }
+                        sfx?.('door'); toWing(null, progress.puzzleSummary().done ? null : { head: 'THE PUZZLE WING!', lines: ['Each room teaches one trick. Stuck? ↺ puts the room back as it was at the last flag. Door P1 first!'] }); return;
                     }
                     if (pt.to === 'soon') { game.flash('More courses are on the way!', 'COMING SOON', 2, true); sfx?.('locked'); return; }
                     if (!progress.isUnlocked(pt.to)) { game.flash('Finish the course before it first.', 'LOCKED', 2, true); sfx?.('locked'); return; }
@@ -157,24 +185,28 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
             // QA only (qa/parkour.js): the course plays the checker's ★★★ route.
             tape: window.__ppkAutoplay ? TAPES[id]?.all || TAPES[id]?.goal || null : null,
             onExit: () => toHub(id),
-            exitTitle: isBonus(id) ? 'Back to the Swing Room' : null,
+            exitTitle: isBonus(id) ? 'Back to the Swing Room' : isPuzzle(id) ? 'Back to the Puzzle Wing' : null,
             onWin: r => { rec = progress.record(course, r); },
             cardExtra: () => {
                 const out = [];
                 if (isBonus(id) && rec?.unlocked) out.push(`Rope course ${num(rec.unlocked.id)} is open: ${rec.unlocked.name}!`);
+                if (isPuzzle(id) && rec?.unlocked) out.push(`Puzzle ${num(rec.unlocked.id)} is open: ${rec.unlocked.name}!`);
                 if (rec?.newBest && !rec.firstClear) out.push('New best time!');
                 if (rec?.newStars > 0 && !rec.firstClear) out.push(`+${rec.newStars} ★ for this course`);
-                if (rec?.unlocked && !isBonus(id)) out.push(`Door ${num(rec.unlocked.id)} is open: ${rec.unlocked.name}!`);
+                if (rec?.unlocked && !isBonus(id) && !isPuzzle(id)) out.push(`Door ${num(rec.unlocked.id)} is open: ${rec.unlocked.name}!`);
                 if (rec?.opened?.some(c => isBonus(c.id))) out.push('The gold BONUS door is open: the Swing Room!');
-                if (rec?.bonusDone && rec.firstClear) out.push('Every rope course cleared!');
+                if (rec?.opened?.some(c => isPuzzle(c.id))) out.push('The purple door is open: the Puzzle Wing!');
+                if (rec?.bonusDone && rec.firstClear) out.push(isPuzzle(id) ? 'Every puzzle cleared!' : 'Every rope course cleared!');
                 if (rec?.allDone && rec.firstClear) out.push('Every course cleared! Can you get every ★?');
                 return out;
             },
             onNext: () => {
                 const u = rec?.unlocked;
-                const up = u && !isBonus(id) && floorOf(u.id) > floorOf(id) ? ' It\'s on the next shelf up: the jack-in-the-boxes take you there.' : '';
-                const gold = rec?.opened?.some(c => isBonus(c.id));
+                const up = u && !isBonus(id) && !isPuzzle(id) && floorOf(u.id) > floorOf(id) ? ' It\'s on the next shelf up: the jack-in-the-boxes take you there.' : '';
+                const gold = rec?.opened?.some(c => isBonus(c.id)), purple = rec?.opened?.some(c => isPuzzle(c.id));
                 if (gold && !u) return toHub(id, { head: 'BONUS DOOR OPEN!', lines: ['The gold door on the floor leads to the Swing Room: rope courses! The 🌿 button takes you there.'] });
+                if (purple && !u) return toHub(id, { head: 'PUZZLE DOOR OPEN!', lines: ['The purple door on the floor leads to the Puzzle Wing: levers, crates and keys!'] });
+                if (purple) return toHub(id, { head: 'NEW DOORS OPEN!', lines: [`${num(u.id)} · ${u.name} is ready, and the purple door on the floor leads to the Puzzle Wing!`] });
                 toHub(id, u ? { head: 'NEW DOOR OPEN!', lines: [`${num(u.id)} · ${u.name} is ready.${up}${gold ? ' And the gold BONUS door is open too (🌿 button)!' : ''}`] }
                     : rec?.allDone && rec.firstClear ? { head: 'ALL COURSES CLEARED!', lines: ['Go back for the ★ you missed.'] } : null);
             },
