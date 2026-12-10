@@ -34,14 +34,14 @@ import b8 from './b8-wrecking-yard.js';
 import b9 from './b9-spike-chase.js';
 import b10 from './b10-happy-havoc.js';
 import swing from './swing-room.js';
-// The PUZZLE WING: teaching rooms, then puzzle courses, behind the purple door. Outside the main run too:
+// The PUZZLE WING: the six chapters of The Stopped Clock, behind the purple door. Outside the main run too:
 // p1 opens once c4 is done, each next one after the one before.
 import p1 from './p1-gatehouse.js';
 import p2 from './p2-block-cellar.js';
 import p3 from './p3-keymakers-stair.js';
 import p4 from './p4-fireworks-loft.js';
 import p5 from './p5-gear-works.js';
-import p6 from './p6-puzzle-palace.js';
+import p6 from './p6-clock-face.js';
 import wing from './puzzle-wing.js';
 
 /** The hub (the Toy Box). Not in COURSES: it has no goal, only doors. */
