@@ -16,7 +16,7 @@ export default {
     icon: '🕰️',
     brief: 'Chapter 6 · The last cog is in the clock face itself. Everything you learned, all at once.',
     par: { seconds: 50 },
-    needs: ['lv-green', 'bridge', 'lv-yellow', 'br-a', 'gate-yellow', 'k-red', 'cage', 'cr-b', 'pl-blue', 'cr-c', 'lk-top', 'cr-d', '>'],
+    needs: ['lv-green', 'bridge', 'lv-yellow', 'k-red', 'cr-b', 'pl-blue', 'cr-c', 'lk-top', 'cr-d', '>'],
     route: ['lv-green:off', 'c1', 'f1', 'pl-blue', 'k-red', 'c2', 'cr-b@57,18', 'c3', 'cr-c@91,18', 'lk-top'],
     map: [
         '####################################################################################################',
@@ -47,7 +47,7 @@ export default {
         { type: 'lever', id: 'lv-green', x: 6, y: 18, color: 'green', on: true },
         { type: 'door', id: 'bridge', x: 10, y: 19, w: 7, h: 1, color: 'green' },
         { type: 'lever', id: 'lv-yellow', x: 20, y: 18, color: 'yellow' },
-        { type: 'barrel', id: 'br-a', x: 22, y: 18 },
+        { type: 'barrel', id: 'br-a', x: 22, y: 18, extra: true },
         { type: 'door', id: 'gate-yellow', x: 27, y: 15, w: 1, h: 4, color: 'yellow' },
         { type: 'coin', id: 'c1', x: 13, y: 15 },
         { type: 'flag', id: 'f1', x: 29, y: 18 },

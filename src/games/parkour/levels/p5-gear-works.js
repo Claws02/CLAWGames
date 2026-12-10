@@ -16,8 +16,8 @@ export default {
     icon: '⚙️',
     brief: 'Chapter 5 · The fifth cog fell into the works. Belts carry crates (and you). Think about WHEN.',
     par: { seconds: 60 },
-    needs: ['cr-a', 'bridge', 'lv-yellow', 'cr-b', 'pl-blue', 'gate-blue', 'pl-green', 'gate-green', 'cr-c', 'cr-d', 'trap', 'lv-red', '>'],
-    route: ['lv-yellow:on', 'c1', 'cr-a@29,16', 'f1', 'c2', 'pl-green', 'f2', 'c3', 'cr-c@77,16', 'lv-red:on'],
+    needs: ['cr-a', 'bridge', 'lv-yellow', 'cr-b', 'pl-blue', 'pl-green', 'cr-c', 'cr-d', 'trap', 'lv-red', '>'],
+    route: ['lv-yellow:on', 'c1', 'cr-a@29,16', 'f1', 'c2', 'pl-green', 'f2', 'cr-c@77,16', 'lv-red:on', 'c3'],
     map: [
         '####################################################################################',
         '#.......................................................#..........................#',
@@ -60,6 +60,6 @@ export default {
         { type: 'door', id: 'trap', x: 77, y: 13, w: 1, h: 1, color: 'red' },
         { type: 'crate', id: 'cr-d', x: 77, y: 12 },
         { type: 'sign', x: 69.5, y: 9.5, text: 'BOTTOM BLOCK FIRST' },
-        { type: 'coin', id: 'c3', x: 66, y: 11 },
+        { type: 'coin', id: 'c3', x: 80, y: 11 },
     ],
 };

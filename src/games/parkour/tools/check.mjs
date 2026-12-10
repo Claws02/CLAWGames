@@ -39,6 +39,7 @@ for (const c of picked) {
     if (verbose) console.log(`       states: goal ${i.goalStates}, all coins ${i.allStates}`);
     for (const e of r.errors) console.log(`    ERROR ${e}`);
     for (const e of r.warnings) console.log(`    warn  ${e}`);
+    for (const e of i.needsUndecided || []) console.log(`    note  needs undecided: ${e}`);
     if (r.tapes) tapes[c.id] = r.tapes;
 }
 // The hubs walk to every door (minutes): each runs when a course behind its doors was picked.

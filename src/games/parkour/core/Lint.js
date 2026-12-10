@@ -223,7 +223,7 @@ export function lintCourse(level, opts = {}) {
         // fails outright proves the need; every leg passing means it can be skipped; a capped leg is undecided.
         const legs = needLegs(level, without, L, LW, flagWay, flagPz, flagPogo, budget);
         if (legs.every(x => x.found)) warnings.push(`needs: the course can be finished without '${need}' (room by room)`);
-        else if (!legs.some(x => !x.found && !x.capped)) warnings.push(`needs: couldn't decide '${need}' (the search ran out room by room, from ${legs.find(x => x.capped).from})`);
+        else if (!legs.some(x => !x.found && !x.capped)) (info.needsUndecided ||= []).push(`'${need}' (the search ran out room by room, from ${legs.find(x => x.capped).from})`);   // shown by check.mjs: prove it by hand in a cropped room
     }
 
     // 7. traps
