@@ -120,3 +120,9 @@ hammers, balls, saws, the chase) are where the numbers come from.
   miss. The quick scan found the next three (doors and swaps top out at tier 3) in 9 seconds for all six recipes.
 - **The cache is the speed.** A section proven once costs nothing in the next course; changing `World.js`, `Rules.js`,
   `Solver.js`, the kid test or the stitcher re-proves everything (the hash changes), which is the recheck rule.
+- **Keep a chain to five vines.** Two six-vine chains (J3, J6) passed every section proof and then failed the course: the
+  solver ran out on the last gap. Five vines with two frayed proved straight away.
+- **Some kinds can't be hard.** A boost pad scores ~0.80 at every reach (tier 1–2 only), spiky beams top out at tier 4,
+  rails at 2, doors and swaps at 3. The scan prints what each kind *can* do; use it instead of guessing.
+- **Parallel is free.** Proofs and checks run one process per group of courses (`build.mjs j4 j5 j6 --dry &` …): the
+  proof cache and the tape writer both merge with what's on disk. Nine courses proved in ~12 minutes on 4 cores.

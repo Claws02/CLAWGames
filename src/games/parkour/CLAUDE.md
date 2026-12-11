@@ -27,7 +27,7 @@ and there ↩ n. Puzzle courses count on their own (`progress.puzzleSummary()`).
 `docs/PARKOUR_PUZZLES.md` before building one.**
 
 **THE JUNGLE: rope courses from recipes.** A green door at the far end of the Swing Room (open once b2 is done) leads to
-a fourth hub of HARD rope courses `j1`–`j3` (shown as J1–J3; recipes for `j4`–`j6` are written, not built yet), counted on their own (`progress.jungleSummary()`). They are
+a fourth hub of HARD rope courses `j1`–`j12` (shown as J1–J12), counted on their own (`progress.jungleSummary()`). They are
 **generated, never hand-written**: a recipe in `tools/rope/recipes.mjs` lists sections (`tools/rope/sections.mjs`: pump,
 chain, beams, door, rail, swap, hammer, ball, saw, boost, chase, barrels…), and `tools/rope/build.mjs` tunes each
 section's knob to a tier with the kid test, proves it with the solver (reach, coin, each core part needed or, if the search runs out, undecided), caches that
