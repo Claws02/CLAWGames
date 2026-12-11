@@ -339,7 +339,7 @@ export function lintHub(hub, courses, opts = {}) {
     const doors = L.dev.portal;
     const ids = new Set(courses.map(c => c.id));
     for (const c of courses) if (!doors.some(d => d.to === c.id)) errors.push(`hub: course ${c.id} has no door`);
-    const SPECIAL = new Set(['soon', 'bonus', 'puzzle', 'back']);   // more-soon, the Toy Box's bonus and puzzle doors, a wing's way out
+    const SPECIAL = new Set(['soon', 'bonus', 'puzzle', 'jungle', 'back']);   // more-soon, the Toy Box's bonus and puzzle doors, the Swing Room's Jungle door, a wing's way out
     for (const d of doors) if (!SPECIAL.has(d.to) && !ids.has(d.to)) errors.push(`hub: door ${d.id} goes to '${d.to}', which isn't a course`);
     const so = { maxStates: opts.maxStates ?? 60000 };
     for (const d of doors) {

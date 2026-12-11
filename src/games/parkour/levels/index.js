@@ -43,6 +43,10 @@ import p4 from './p4-fireworks-loft.js';
 import p5 from './p5-gear-works.js';
 import p6 from './p6-clock-face.js';
 import wing from './puzzle-wing.js';
+// THE JUNGLE: rope courses generated from recipes (tools/rope/recipes.mjs → node tools/rope/build.mjs), behind the Jungle
+// door in the Swing Room. Outside the main run: j1 opens once b2 is done, each next one after the one before.
+import { JUNGLE_COURSES } from './jungle-courses.js';
+import jungle from './jungle-room.js';
 
 /** The hub (the Toy Box). Not in COURSES: it has no goal, only doors. */
 export const HUB = base;
@@ -51,4 +55,6 @@ export const BONUS = [b1, b2, b3, b4, b5, b6, b7, b8, b9, b10].sort((a, b) => a.
 export const SWING_ROOM = swing;
 export const PUZZLE = [p1, p2, p3, p4, p5, p6].sort((a, b) => a.order - b.order);
 export const PUZZLE_WING = wing;
-export const byId = Object.fromEntries([...COURSES, ...BONUS, ...PUZZLE].map(c => [c.id, c]));
+export const JUNGLE = [...JUNGLE_COURSES].sort((a, b) => a.order - b.order);
+export const JUNGLE_ROOM = jungle;
+export const byId = Object.fromEntries([...COURSES, ...BONUS, ...PUZZLE, ...JUNGLE].map(c => [c.id, c]));

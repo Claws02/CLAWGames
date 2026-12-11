@@ -27,6 +27,8 @@ const THEMES = {
     arcade:  { wall: '#231942', stripe: '#2b1f50', toy: '#3a2a66', inner: '#33245c', blocks: ['#ff4d8d', '#ffd84a', '#3dffa2', '#5cc8ff'], night: true },
     pond:    { wall: '#e8f7e4', stripe: '#d8f0d2', toy: '#bfe3b5', inner: '#8cc59a', blocks: ['#2fd67b', '#5cc8ff', '#ffd84a', '#ffffff'] },
     magic:   { wall: '#2e1f4f', stripe: '#38265e', toy: '#4a3478', inner: '#43306e', blocks: ['#a970ff', '#ff6fb5', '#ffd84a', '#5cc8ff'], night: true },
+    jungle:  { wall: '#dcf1d4', stripe: '#c8e8bd', toy: '#a6d497', inner: '#6caa66', blocks: ['#2fd67b', '#a0522d', '#ffc928', '#ff8c42'] },
+    canopy:  { wall: '#173229', stripe: '#1c3b31', toy: '#27523f', inner: '#2d5c48', blocks: ['#3dffa2', '#ffd84a', '#ff8c42', '#5cc8ff'], night: true },
     park:    { wall: '#e6f6ff', stripe: '#d4eefc', toy: '#bfe2f5', inner: '#8ec3df', blocks: ['#ff5a5f', '#ffc928', '#2fd67b', '#3b9dff'] },
     marble:  { wall: '#fdf0e3', stripe: '#f7e2cc', toy: '#ecc9a6', inner: '#c99c62', blocks: ['#3b9dff', '#ff8c42', '#2fd67b', '#ff5a9e'] },
     fair:    { wall: '#2a1e4a', stripe: '#33255a', toy: '#45337a', inner: '#3c2c6c', blocks: ['#ff5a5f', '#ffd84a', '#5cc8ff', '#3dffa2'], night: true },
@@ -1155,7 +1157,7 @@ function drawPortals(ctx, w, view, T) {
         const X = pt.x * T, Y = pt.y * T;
         const locked = st === 'locked' || st === 'soon';
         // An arched toy-box door.
-        ctx.fillStyle = locked ? '#8f95a3' : st === 'bonus' ? '#ffb300' : st === 'puzzle' ? '#9b6bff' : st === 'back' ? '#2fd67b' : st === 'star' ? '#ffc928' : st === 'done' ? '#2fd67b' : '#3b9dff';
+        ctx.fillStyle = locked ? '#8f95a3' : st === 'bonus' ? '#ffb300' : st === 'puzzle' ? '#9b6bff' : st === 'jungle' ? '#1f9e5a' : st === 'back' ? '#2fd67b' : st === 'star' ? '#ffc928' : st === 'done' ? '#2fd67b' : '#3b9dff';
         ctx.beginPath();
         ctx.moveTo(X - T * 0.2, Y + T); ctx.lineTo(X - T * 0.2, Y - T * 0.6); ctx.arc(X + T * 0.5, Y - T * 0.6, T * 0.7, Math.PI, 0); ctx.lineTo(X + T * 1.2, Y + T); ctx.closePath(); ctx.fill();
         ctx.fillStyle = locked ? '#5c6170' : '#1b2a44';
@@ -1175,9 +1177,9 @@ function drawPortals(ctx, w, view, T) {
             ctx.fillStyle = '#ffd84a';
             ctx.fillText(info.sub, X + T * 0.5, Y + T * 0.55);
         }
-        if (st === 'bonus' || st === 'puzzle') {
+        if (st === 'bonus' || st === 'puzzle' || st === 'jungle') {
             // the gold (and the purple) door glints
-            ctx.strokeStyle = st === 'puzzle' ? '#e6dbff' : '#fff6c2'; ctx.lineWidth = Math.max(2, T * 0.07);
+            ctx.strokeStyle = st === 'puzzle' ? '#e6dbff' : st === 'jungle' ? '#d6ffe4' : '#fff6c2'; ctx.lineWidth = Math.max(2, T * 0.07);
             ctx.beginPath(); ctx.arc(X + T * 0.5, Y - T * 0.6, T * 0.82 + Math.sin(view.t * 3) * T * 0.04, Math.PI, 0); ctx.stroke();
         }
         if (info?.stars != null) {

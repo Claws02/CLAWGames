@@ -10,6 +10,7 @@
 //   pr.lastMain → the last main course played (the travel button's "back to my level")
 //   pr.bonusSummary() → like summary(), over the bonus courses
 //   pr.puzzleSummary() → the same, over the Puzzle Wing's courses
+//   pr.jungleSummary() → the same, over the Jungle's rope courses
 //
 // Bonus and puzzle courses (createProgress(store, { courses, bonus, puzzle })) sit outside the main run: a bonus course
 // opens once the course in its `after` is done, and they never count toward the main totals.
@@ -19,17 +20,18 @@
 // Save schema v1: { v: 1, done: { [id]: { best, coins, runs } }, lastDoor, lastMain? }   (lastMain is optional: older saves load as they are)
 // ============================================================
 
-export function createProgress(store, { courses, bonus = [], puzzle = [], unlockAll = false }) {
+export function createProgress(store, { courses, bonus = [], puzzle = [], jungle = [], unlockAll = false }) {
     let s = null;
     try { s = store.load(); } catch (e) { s = null; }
     if (!s || s.v !== 1 || typeof s.done !== 'object') s = { v: 1, done: {}, lastDoor: null };
     const save = () => { try { store.save(s); } catch (e) {} };
     const idx = id => courses.findIndex(c => c.id === id);
-    const all = [...courses, ...bonus, ...puzzle];
+    const all = [...courses, ...bonus, ...puzzle, ...jungle];
     const find = id => all.find(c => c.id === id) || null;
     const isPuzzle = id => puzzle.some(c => c.id === id);
-    const isBonus = id => bonus.some(c => c.id === id) || isPuzzle(id);   // (outside the main run: a bonus or a puzzle course)
-    const listOf = id => (isPuzzle(id) ? puzzle : bonus.some(c => c.id === id) ? bonus : courses);
+    const isJungle = id => jungle.some(c => c.id === id);
+    const isBonus = id => bonus.some(c => c.id === id) || isPuzzle(id) || isJungle(id);   // (outside the main run: a bonus, puzzle or Jungle course)
+    const listOf = id => (isPuzzle(id) ? puzzle : isJungle(id) ? jungle : bonus.some(c => c.id === id) ? bonus : courses);
     const tally = list => ({ done: list.filter(c => s.done[c.id]).length, total: list.length, stars: list.reduce((a, c) => a + api.stars(c.id), 0), max: list.length * 3 });
     const allCoins = c => (1 << (c.devices || []).filter(d => d.type === 'coin').length) - 1;
 
@@ -77,6 +79,7 @@ export function createProgress(store, { courses, bonus = [], puzzle = [], unlock
         },
         bonusSummary: () => tally(bonus),
         puzzleSummary: () => tally(puzzle),
+        jungleSummary: () => tally(jungle),
         get lastDoor() { return s.lastDoor; },
         get lastMain() { return s.lastMain || (s.lastDoor && !isBonus(s.lastDoor) ? s.lastDoor : null); },
         setLastDoor(id) { s.lastDoor = id; if (id && !isBonus(id) && idx(id) >= 0) s.lastMain = id; save(); },

@@ -8,6 +8,8 @@
 //      BACK TO THE TOY BOX lands at that course's door and opens the next one
 //   3b. BONUS: the 🌿 button jumps to the gold door (and reads 🧩 PUZZLES there), ▲ opens the Swing Room,
 //      all ten bonus courses on their ★★★ routes, ↩ goes back to the latest course's door, ✕ out
+//   3b2. THE JUNGLE: the green door at the end of the Swing Room opens the Jungle, all its rope courses on their
+//      ★★★ routes, counted on their own, ✕ back out to that door
 //   3c. PUZZLES: 🧩 at the gold door jumps to the purple door (↩ 20 there), ▲ opens the Puzzle Wing, all six
 //      puzzle courses on their ★★★ routes, counted on their own, ✕ out to the purple door
 //   4. progress survives a reload (the card shows 20/20 · 60★); ✕ in the Toy Box leaves to SOLO;
@@ -154,7 +156,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); if 
     await page.screenshot({ path: 'qa/shot-parkour-bonus-door.png' });
     await page.click('.ppk-btn.enter'); await page.waitForTimeout(400);
     const room = await C(() => ({ scene: window.__ppkCampaign.scene, doors: window.__ppkCampaign.game.world.L.dev.portal.map(p => p.to).join() }));
-    ok(room.scene === 'swing' && room.doors === 'back,b1,b2,b3,b4,b5,b6,b7,b8,b9,b10', `▲ at the gold door opens the Swing Room (${room.doors})`);
+    ok(room.scene === 'swing' && room.doors === 'back,b1,b2,b3,b4,b5,b6,b7,b8,b9,b10,jungle', `▲ at the gold door opens the Swing Room (${room.doors})`);
     await page.screenshot({ path: 'qa/shot-parkour-swing-room.png' });
     const bonus = await page.evaluate(async () => (await import('/src/games/parkour/levels/index.js')).BONUS.map(c => ({ id: c.id, name: c.name })));
     for (let i = 0; i < bonus.length; i++) {
@@ -172,6 +174,33 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); if 
     }
     const bs = await C(() => window.__ppkCampaign.progress.bonusSummary()), ms = await C(() => window.__ppkCampaign.progress.summary());
     ok(bs.done === 10 && bs.stars === 30 && ms.done === 20 && ms.stars === 60, `rope courses count on their own (${bs.done}/10, ${bs.stars}★) and the main total stays ${ms.done}/20 · ${ms.stars}★`);
+    // ── 3b2. THE JUNGLE: the green door at the end of the Swing Room, every generated rope course, ✕ back to that door ──
+    await page.evaluate(() => { const g = window.__ppkCampaign.game, d = g.world.L.dev.portal.find(p => p.to === 'jungle'); g.world.s.p.x = d.x + 0.15; g.world.s.p.y = d.y + 0.1; g.world.s.p.vx = 0; });
+    await page.waitForTimeout(300);
+    await page.click('.ppk-btn.enter'); await page.waitForTimeout(400);
+    const jroom = await C(() => ({ scene: window.__ppkCampaign.scene, doors: window.__ppkCampaign.game.world.L.dev.portal.map(p => p.to).join() }));
+    const jungle = await page.evaluate(async () => (await import('/src/games/parkour/levels/index.js')).JUNGLE.map(c => ({ id: c.id, name: c.name })));
+    ok(jroom.scene === 'jungle' && jroom.doors === ['back', ...jungle.map(c => c.id)].join(), `▲ at the Swing Room's green door opens the Jungle (${jroom.doors})`);
+    await page.screenshot({ path: 'qa/shot-parkour-jungle.png' });
+    for (let i = 0; i < jungle.length; i++) {
+        const c = jungle[i], t = Date.now();
+        await page.evaluate(id => window.__ppkCampaign.play(id), c.id);
+        if (i === 3) { await page.waitForTimeout(4000); await page.screenshot({ path: 'qa/shot-parkour-jungle-course.png' }); }
+        const done = await page.waitForFunction(() => window.__ppkCampaign.game?.done, null, { timeout: 150000 }).then(() => true).catch(() => false);
+        await page.waitForSelector('.ppk-card.show', { timeout: 3000 }).catch(() => {});
+        const stars = await C(() => document.querySelector('.ppk-card .stars')?.textContent || '');
+        await page.click('.ppk-card button.go'); await page.waitForTimeout(350);
+        const at = await C(() => ({ scene: window.__ppkCampaign.scene, x: window.__ppkCampaign.game.world.s.p.x }));
+        const door = await page.evaluate(id => window.__ppkCampaign.game.world.L.dev.portal.find(d => d.to === id)?.x ?? -9, c.id);
+        const next = jungle[i + 1], nextOpen = next ? await page.evaluate(id => window.__ppkCampaign.progress.isUnlocked(id), next.id) : true;
+        ok(done && stars === '★★★' && at.scene === 'jungle' && Math.abs(at.x - (door + 0.15)) < 0.2 && nextOpen, `J${i + 1} ${c.name}: COURSE CLEAR ${stars} in ${Math.round((Date.now() - t) / 1000)}s, back in the Jungle at its door${next ? ', the next one open' : ''}`);
+    }
+    const js = await C(() => window.__ppkCampaign.progress.jungleSummary()), bsJ = await C(() => window.__ppkCampaign.progress.bonusSummary());
+    ok(js.done === jungle.length && js.stars === jungle.length * 3 && bsJ.done === 10, `Jungle courses count on their own (${js.done}/${jungle.length}, ${js.stars}★); the Swing Room's stay ${bsJ.done}/10`);
+    await page.click('.ppk-hud button[title="Back to the Swing Room"]'); await page.waitForTimeout(400);
+    const jout = await C(() => { const g = window.__ppkCampaign.game, d = g.world.L.dev.portal.find(p => p.to === 'jungle'); return { scene: window.__ppkCampaign.scene, dx: d ? Math.abs(g.world.s.p.x - (d.x + 0.15)) : 99 }; });
+    ok(jout.scene === 'swing' && jout.dx < 0.2, '✕ in the Jungle goes back out to its door in the Swing Room');
+
     const t2 = await trav();
     await page.click('.ppk-hud .trav'); await page.waitForTimeout(400);
     const home = await C(() => { const g = window.__ppkCampaign.game, d = g.world.L.dev.portal.find(p => p.to === 'c20'); return { scene: window.__ppkCampaign.scene, dx: d ? Math.abs(g.world.s.p.x - (d.x + 0.15)) : 99 }; });
