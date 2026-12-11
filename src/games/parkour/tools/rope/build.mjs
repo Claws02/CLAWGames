@@ -41,7 +41,11 @@ const score = k => 0.6 * k.s + 0.4 * k.c;
 const engine = createHash('sha1').update(['core/World.js', 'core/Rules.js', 'core/Solver.js', 'tools/kid.mjs', 'tools/rope/stitch.mjs'].map(f => readFileSync(join(ROOT, f), 'utf8')).join('\0')).digest('hex').slice(0, 12);
 let cache = { engine, kid: {}, proof: {} };
 if (!FRESH && existsSync(CACHE)) { const c = JSON.parse(readFileSync(CACHE, 'utf8')); if (c.engine === engine) cache = c; else console.log(`(the engine changed since the last build: every section is re-proven)`); }
-const saveCache = () => { writeFileSync(CACHE, JSON.stringify(cache, null, 0).replace(/},"/g, '},\n"') + '\n'); };
+// Saving merges with what's on disk, so builds of different recipes can run side by side.
+const saveCache = (prune = false) => {
+    if (!prune && existsSync(CACHE)) { try { const d = JSON.parse(readFileSync(CACHE, 'utf8')); if (d.engine === engine) for (const t of ['kid', 'proof']) cache[t] = { ...d[t], ...cache[t] }; } catch (e) {} }
+    writeFileSync(CACHE, JSON.stringify(cache, null, 0).replace(/},"/g, '},\n"') + '\n');
+};
 
 // One section's geometry (no coin): kid rates.
 // keyed by the section's actual geometry too: change a kind's build() and its old proofs no longer match
@@ -145,7 +149,7 @@ for (const r of pick) {
     saveCache();
 }
 // a full build keeps only what the recipes use now (the cache doesn't grow forever)
-if (!names.length) { for (const t of ['kid', 'proof']) for (const k of Object.keys(cache[t])) if (!used.has(k)) delete cache[t][k]; saveCache(); }
+if (!names.length) { for (const t of ['kid', 'proof']) for (const k of Object.keys(cache[t])) if (!used.has(k)) delete cache[t][k]; saveCache(true); }
 console.log(`\n${pick.length} recipes · ${failed} problems · ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 if (failed) { console.log('Nothing written: fix the FAIL lines (another tier, kind or knob) and run it again.'); process.exit(1); }
 if (DRY) process.exit(0);

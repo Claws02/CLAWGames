@@ -87,12 +87,14 @@ exact rate. Play the new course on a phone before calling it done.
 | `ball` | a wrecking ball swings through the gap | period | amp |
 | `saw` | a buzzsaw rides up and down the gap | period | |
 | `boost` | a boost pad throws you up into a vine | reach | |
-| `bumper` | fling onto a bumper, it pops you into the next vine | how far | |
 | `chase` | the spike chase sweeps after you along a vine chain | speed | n, gap |
 | `barrels` | a small island with a barrel between vines | island width | |
 
 `hop`, `boost` and easy `pump` can't reach tier 3 (skilled kids always make them): use them in easier recipes, or
 with a fixed `knob`.
+
+**Not in the library yet: `bumper`** (fling onto a pinball bumper that pops you into the next vine). Every layout tried so
+far let a pumped fling reach the next vine without the bumper, so the generator refused it (`'bump' can be skipped`).
 
 ## Add a section kind
 

@@ -133,17 +133,6 @@ export const KINDS = {
             return { span: Math.floor(vx + reach), devices: [{ type: 'boost', id: 'boost', x: E - 3, y: TOP - 1, w: 2, dir: 1, lift: 13 }, vine('v', vx, { len: 11 })], core: ['boost', 'v'], coin: { x: vx - 3, y: 6 }, sign: 'BOOST INTO THE VINE' };
         },
     },
-    // Fling onto a pinball bumper: it pops you up into the next vine, too far for any fling. A spiky beam over the bumper
-    // stops a big high fling going over the top. Knob: how far the bumper is.
-    bumper: {
-        about: 'fling onto the pinball bumper: it pops you up into the next vine',
-        knob: { name: 'far', values: [9, 10, 11, 12] },
-        build: ({ far }) => {
-            const bx = V0 + far, v2 = bx + 7;
-            const tiles = [...block(Math.floor(bx) - 1, 1, 3, 5), ...block(Math.floor(bx) - 1, 6, 3, 1, 'v')];
-            return { span: Math.floor(v2 + 6.5), tiles, devices: [vine('v1', V0, { len: 11 }), { type: 'bumper', id: 'bump', x: bx, y: 16, r: 1.5 }, vine('v2', v2, { len: 11 })], core: ['bump'], coin: { x: bx + 3.5, y: 11 }, sign: 'BOUNCE ON THE BUMPER' };
-        },
-    },
     // The spike chase: step off the ledge and a wall of spikes sweeps after you across a vine chain: don't stop. Knob: its speed.
     chase: {
         about: 'the spike chase sweeps after you along a vine chain: don\'t stop',

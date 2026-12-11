@@ -2,7 +2,7 @@
 //
 // A recipe: id (j1, j2 …), order, after (the course that opens it), name, icon, theme ('jungle' or 'canopy'), brief,
 // par (optional: the generator works it out), and sections, in run order. A section:
-//   kind    one of tools/rope/sections.mjs KINDS: hop pump chain beams door rail swap hammer ball saw boost bumper chase barrels
+//   kind    one of tools/rope/sections.mjs KINDS: hop pump chain beams door rail swap hammer ball saw boost chase barrels
 //   tier    1 easy … 5 brutal (how often a typical kid gets through it: see TIERS in build.mjs), or knob: a fixed value
 //   params  the kind's own settings (chain: n, frayed, snap; beams: n; door: period …)
 //   coin    true on exactly three sections
@@ -12,12 +12,12 @@
 export const RECIPES = [
     {
         id: 'j1', order: 121, after: 'b2', name: 'Monkey Business', icon: '🐵', theme: 'jungle',
-        brief: 'Hard from the first vine: pump, swing through the door, bounce, and mind the barrel!',
+        brief: 'Hard from the first vine: pump, swing through the door, ride the rail, and mind the barrel!',
         sections: [
             { kind: 'pump', tier: 3, coin: true },
             { kind: 'chain', tier: 3, params: { n: 4 } },
             { kind: 'door', tier: 3, coin: true },
-            { kind: 'bumper', tier: 3 },
+            { kind: 'rail', tier: 3 },
             { kind: 'barrels', tier: 3, coin: true },
         ],
     },
@@ -49,7 +49,7 @@ export const RECIPES = [
         sections: [
             { kind: 'hammer', tier: 4 },
             { kind: 'beams', tier: 4, coin: true },
-            { kind: 'bumper', tier: 4 },
+            { kind: 'ball', tier: 4 },
             { kind: 'saw', tier: 5, coin: true },
             { kind: 'rail', tier: 4 },
             { kind: 'chase', tier: 3, coin: true },

@@ -29,7 +29,7 @@ and there ↩ n. Puzzle courses count on their own (`progress.puzzleSummary()`).
 **THE JUNGLE: rope courses from recipes.** A green door at the far end of the Swing Room (open once b2 is done) leads to
 a fourth hub of HARD rope courses `j1`–`j6` (shown as J1–J6), counted on their own (`progress.jungleSummary()`). They are
 **generated, never hand-written**: a recipe in `tools/rope/recipes.mjs` lists sections (`tools/rope/sections.mjs`: pump,
-chain, beams, door, rail, swap, hammer, ball, saw, boost, bumper, chase, barrels…), and `tools/rope/build.mjs` tunes each
+chain, beams, door, rail, swap, hammer, ball, saw, boost, chase, barrels…), and `tools/rope/build.mjs` tunes each
 section's knob to a tier with the kid test, proves it with the solver (reach, coin, every core part needed), caches that
 in `tools/rope/proofs.json`, and writes `levels/jungle-courses.js` + `levels/jungle-room.js`. **Read `docs/ROPE_RECIPES.md`
 before adding one.** The kid test is `tools/kid.mjs` (any course: `node tools/kid.mjs b4`).
