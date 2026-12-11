@@ -60,7 +60,7 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
     }
     function portalInfo(pt) {
         if (soon(pt)) return { icon: '🎁', label: 'MORE SOON', stars: null };
-        if (pt.to === 'back') return { icon: '🧸', label: 'TOY BOX', stars: null };
+        if (pt.to === 'back') return scene === 'jungle' ? { icon: '🌿', label: 'SWING ROOM', stars: null } : { icon: '🧸', label: 'TOY BOX', stars: null };   // the Jungle's back door leads to the Swing Room
         if (pt.to === 'bonus') { const b = progress.bonusSummary(); return { icon: '🌿', label: 'BONUS · SWING ROOM', stars: null, sub: bonusOpen() ? `★ ${b.stars}/${b.max}` : null }; }
         if (pt.to === 'puzzle') { const b = progress.puzzleSummary(); return { icon: '🧩', label: 'PUZZLE WING', stars: null, sub: puzzleOpen() ? `★ ${b.stars}/${b.max}` : null }; }
         if (pt.to === 'jungle') { const b = progress.jungleSummary(); return { icon: '🌴', label: 'THE JUNGLE', stars: null, sub: jungleOpen() ? `★ ${b.stars}/${b.max}` : null }; }
@@ -69,7 +69,7 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
     }
     function infoOf(pt) {
         if (soon(pt)) return { head: 'MORE COURSES SOON', lines: ['New toys to play on are on the way.'], bad: true };
-        if (pt.to === 'back') return { head: 'BACK TO THE TOY BOX', lines: ['Press ▲ to go back out.'] };
+        if (pt.to === 'back') return { head: scene === 'jungle' ? 'BACK TO THE SWING ROOM' : 'BACK TO THE TOY BOX', lines: ['Press ▲ to go back out.'] };
         if (pt.to === 'bonus') {
             if (!bonusOpen()) { const a = courseOf(BONUS_AFTER); return { head: 'BONUS · LOCKED', bad: true, lines: [`Finish ${num(a.id)} · ${a.name} to open the Swing Room.`] }; }
             const b = progress.bonusSummary();
