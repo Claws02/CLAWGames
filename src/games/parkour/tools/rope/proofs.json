@@ -114,4 +114,15 @@
 "hammer|0.24|{}|1be6e52140|{\"type\":\"coin\",\"id\":\"k1\",\"x\":24.5,\"y\":8}":{"found":true,"sec":7.18,"needs":{"v2":"undecided"},
 "coin":true,"coinSec":10.33},
 "saw|150|{}|86fcf119b3|{\"type\":\"coin\",\"id\":\"k1\",\"x\":22.5,\"y\":10}":{"found":true,"sec":6.72,"needs":{"v2":"undecided"},
-"coin":true,"coinSec":9.72}}}
+"coin":true,"coinSec":9.72},
+"door|85|{}|0f856c035a|":{"found":true,"sec":5.53,"needs":{"v":"needed"}},
+"ball|200|{}|e1ecad1788|{\"type\":\"coin\",\"id\":\"k1\",\"x\":23.5,\"y\":9}":{"found":true,"sec":5.27,"needs":{"v2":"undecided"},
+"coin":true,"coinSec":5.5},
+"swap|420|{}|1037d131ce|{\"type\":\"coin\",\"id\":\"k1\",\"x\":34,\"y\":8}":{"found":true,"sec":14.3,"needs":{"r2":"undecided"},
+"coin":true,"coinSec":22.23},
+"chain|8|{\"n\":6,\"frayed\":[2,4],\"snap\":220}|f5afec5881|{\"type\":\"coin\",\"id\":\"k1\",\"x\":18.5,\"y\":6}":{"found":true,"sec":9.5,"needs":{"v3":"skippable","v5":"undecided"},
+"coin":true,"coinSec":13.1},
+"chain|9|{\"n\":6,\"frayed\":[2,4],\"snap\":220}|12daa4a505|{\"type\":\"coin\",\"id\":\"k1\",\"x\":19,\"y\":6}":{"found":true,"sec":10.8,"needs":{"v3":"skippable","v5":"undecided"},
+"coin":true,"coinSec":14.92},
+"chain|10|{\"n\":6,\"frayed\":[2,4],\"snap\":220}|1107b3f0ca|{\"type\":\"coin\",\"id\":\"k1\",\"x\":19.5,\"y\":6}":{"found":true,"sec":13.97,"needs":{"v3":"undecided","v5":"undecided"},
+"coin":true,"coinSec":17.77}}}

@@ -152,7 +152,7 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
                     if (pt.to === 'back') { sfx?.('door'); out(); return; }
                     if (pt.to === 'jungle') {
                         if (!jungleOpen()) { game.flash(infoOf(pt).lines[0], 'LOCKED', 2.2, true); sfx?.('locked'); return; }
-                        sfx?.('door'); toJungle(null, progress.jungleSummary().done ? null : { head: 'THE JUNGLE!', lines: ['Six HARD rope courses, every one proven by the checker and tested on hundreds of pretend kids.', 'Pump with the swing, watch the hazards, and don\'t stop when the spikes chase you. J1 first!'] }); return;
+                        sfx?.('door'); toJungle(null, progress.jungleSummary().done ? null : { head: 'THE JUNGLE!', lines: ['HARD rope courses, every one proven by the checker and tested on hundreds of pretend kids.', 'Pump with the swing, watch the hazards, and don\'t stop when the spikes chase you. J1 first!'] }); return;
                     }
                     if (soon(pt)) { game.flash(`More ${what}s are on the way!`, 'COMING SOON', 2, true); sfx?.('locked'); return; }
                     if (!progress.isUnlocked(pt.to)) { game.flash(`Finish the ${what} before it first.`, 'LOCKED', 2, true); sfx?.('locked'); return; }
