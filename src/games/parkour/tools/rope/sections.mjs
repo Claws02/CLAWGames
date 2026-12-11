@@ -67,7 +67,8 @@ export const KINDS = {
             for (let i = 0; i < n; i++) ds.push(vine(`v${i + 1}`, V0 + i * gap));
             for (let i = 0; i < n - 1; i++) { const bw = Math.floor(V0 + i * gap + gap / 2 - wide / 2); tiles.push(...block(bw, 1, wide, 3 + low), ...block(bw, 4 + low, wide, 1, 'v')); }
             const last = V0 + (n - 1) * gap;
-            return { span: Math.floor(last + 6.5), tiles, devices: ds, core: [ds[1].id], coin: { x: V0 + gap / 2 + 0.5, y: 9 }, sign: 'MIND THE BEAMS: FLY LOW' };
+            // (a big pumped fling under the beams may skip a middle vine: fair. The first vine is the one no jump skips.)
+            return { span: Math.floor(last + 6.5), tiles, devices: ds, core: [ds[0].id], coin: { x: V0 + gap / 2 + 0.5, y: 9 }, sign: 'MIND THE BEAMS: FLY LOW' };
         },
     },
     // A door on the near edge of the next ledge opens and shuts: pump, and fly in while it's open. Knob: frames open of 240.
@@ -121,7 +122,7 @@ export const KINDS = {
         knob: { name: 'period', values: [260, 230, 200, 175, 150] },
         build: ({ period }) => {
             const v2 = V0 + 10, mx = V0 + 5;
-            return { span: Math.floor(v2 + 6.5), devices: [vine('v1', V0), { type: 'saw', id: 'saw', x: mx, y: 17, to: [mx, 5], period }, vine('v2', v2)], core: ['v2'], coin: { x: mx, y: 15 }, sign: 'GO WHEN THE SAW IS LOW' };
+            return { span: Math.floor(v2 + 6.5), devices: [vine('v1', V0), { type: 'saw', id: 'saw', x: mx, y: 17, to: [mx, 5], period }, vine('v2', v2)], core: ['v2'], coin: { x: V0 + 8, y: 10 }, sign: 'GO WHEN THE SAW IS LOW' };
         },
     },
     // A boost pad at the end of the ledge throws you up into a vine; then fling on. Knob: how far the next ledge is.

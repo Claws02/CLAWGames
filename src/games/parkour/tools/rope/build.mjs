@@ -63,7 +63,8 @@ function kidOf(kind, knob, params) {
 }
 // The solver proof (reach the landing pad; the coin; each core part needed).
 function proofOf(kind, knob, params, coin) {
-    const key = `${geoKey(kind, knob, params)}|${coin ? 'coin' : ''}`; used.add(key);
+    // (the coin's spot is in the key too: move a coin and its old proof doesn't count)
+    const key = `${geoKey(kind, knob, params)}|${coin ? JSON.stringify(mini({ kind, knob, params, coin }).devices.find(d => d.type === 'coin')) : ''}`; used.add(key);
     if (cache.proof[key]) return cache.proof[key];
     const lv = mini({ kind, knob, params, coin });
     const L = compile(lv).L, end = L.dev.flag.findIndex(f => f.id === 'end');
