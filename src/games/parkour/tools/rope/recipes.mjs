@@ -72,7 +72,7 @@ export const RECIPES = [
         id: 'j6', order: 126, after: 'j5', name: 'King of the Jungle', icon: '🦁', theme: 'canopy',
         brief: 'The rope finale: everything, harder, with long stretches between flags.',
         sections: [
-            { kind: 'chain', tier: 5, params: { n: 6, frayed: [1, 3, 5], snap: 200 }, coin: true },
+            { kind: 'chain', tier: 5, params: { n: 5, frayed: [1, 3], snap: 200 }, coin: true },    // six vines: the solver couldn't finish the last gap
             { kind: 'beams', tier: 5, params: { n: 4 } },
             { kind: 'ball', tier: 5, flag: false },
             { kind: 'saw', tier: 5 },
