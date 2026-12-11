@@ -126,3 +126,8 @@ hammers, balls, saws, the chase) are where the numbers come from.
   rails at 2, doors and swaps at 3. The scan prints what each kind *can* do; use it instead of guessing.
 - **Parallel is free.** Proofs and checks run one process per group of courses (`build.mjs j4 j5 j6 --dry &` …): the
   proof cache and the tape writer both merge with what's on disk. Nine courses proved in ~12 minutes on 4 cores.
+- **Section proofs don't prove the course.** Five of nine new courses passed every section proof and still failed
+  `check.mjs` once (J5, J6, J11 here): a swap rail failed from its own flag (even at period 300: use swaps sparingly), a
+  door with no flag after a tier-5 ball and a hammer with no flag after the chase made legs the search couldn't finish, and
+  a tier-5 pump's coin couldn't be reached on a ★★★ run of the whole course. Flags before doors and after chases; coins
+  on doors and tier ≤ 4 pumps. Check courses in parallel, one or two per process.
