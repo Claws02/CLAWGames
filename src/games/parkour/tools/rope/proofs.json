@@ -108,4 +108,10 @@
 "door|85|{}|0f856c035a|{\"type\":\"coin\",\"id\":\"k1\",\"x\":21,\"y\":6}":{"found":true,"sec":5.53,"needs":{"v":"needed"},
 "coin":true,"coinSec":8.68},
 "barrels|6|{}|28858cae42|{\"type\":\"coin\",\"id\":\"k1\",\"x\":25.5,\"y\":8}":{"found":true,"sec":5.7,"needs":{"v2":"undecided"},
-"coin":true,"coinSec":8.63}}}
+"coin":true,"coinSec":8.63},
+"beams|3|{}|a91ce6387a|{\"type\":\"coin\",\"id\":\"k1\",\"x\":19.5,\"y\":9}":{"found":true,"sec":6.28,"needs":{"v1":"needed"},
+"coin":true,"coinSec":6.45},
+"hammer|0.24|{}|1be6e52140|{\"type\":\"coin\",\"id\":\"k1\",\"x\":24.5,\"y\":8}":{"found":true,"sec":7.18,"needs":{"v2":"undecided"},
+"coin":true,"coinSec":10.33},
+"saw|150|{}|86fcf119b3|{\"type\":\"coin\",\"id\":\"k1\",\"x\":22.5,\"y\":10}":{"found":true,"sec":6.72,"needs":{"v2":"undecided"},
+"coin":true,"coinSec":9.72}}}
