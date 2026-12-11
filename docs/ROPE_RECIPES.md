@@ -28,7 +28,9 @@ course tiles any more, and don't edit the generated files.
        { kind: 'chase', tier: 4, coin: true },
      ] },
    ```
-2. From `src/games/parkour`: `node tools/rope/build.mjs j7 --dry`. One block per recipe: each section's chosen knob, its kid
+2. From `src/games/parkour`: `node tools/rope/build.mjs j7 --dry`. First comes the **quick tier scan** (seconds, kid tests
+   only): every section's tier and every recipe's coin count, all at once. A miss there names the tiers that kind *can* do
+   (`this kind can do tier 2/3`); fix them all, then the slow proofs run. One block per recipe: each section's chosen knob, its kid
    rates, its proof time, then the whole run (skilled and careless). A `FAIL` line says what went wrong: no knob value
    puts that kind in that tier (it prints every value's score: pick another tier or kind), the solver can't finish it,
    its coin can't be reached, or a part can be skipped. Nothing is written until every recipe passes.
@@ -114,5 +116,7 @@ hammers, balls, saws, the chase) are where the numbers come from.
 - **Careless kids never beat the chase.** Chase sections score on skilled kids alone: keep them for the hard courses.
 - **Coins go where the flight already goes.** A coin under a hammer or high over a chase can't be reached by any route
   that finishes: the generator says so (`the coin can't be reached`).
+- **Scan before you prove.** The first build ran one recipe's proofs, hit one tier miss, fixed it, reran: 5–8 minutes a
+  miss. The quick scan found the next three (doors and swaps top out at tier 3) in 9 seconds for all six recipes.
 - **The cache is the speed.** A section proven once costs nothing in the next course; changing `World.js`, `Rules.js`,
   `Solver.js`, the kid test or the stitcher re-proves everything (the hash changes), which is the recheck rule.

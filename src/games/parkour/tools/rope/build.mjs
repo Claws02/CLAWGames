@@ -7,6 +7,8 @@
 //   node tools/rope/build.mjs --fresh         ignore the proof cache
 //
 // For each section of a recipe:
+//   0. SCAN   the quick tier scan: every recipe's sections against their tiers and coin counts, all at once, in
+//             seconds (kid tests only); any miss stops here, before the slow proofs.
 //   1. TUNE   a section asks for a tier (1 easy … 5 brutal) or a fixed knob. Each knob value is built alone as a mini
 //             course (tools/rope/stitch.mjs mini()) and kid-tested (tools/kid.mjs: 120 skilled + 120 careless kids);
 //             the "typical kid" score is 0.6 × skilled + 0.4 × careless. The tier picks the value whose score sits in its band.
@@ -122,6 +124,29 @@ if (flags.has('--scan')) {
 // ---- build the recipes
 const pick = names.length ? RECIPES.filter(r => names.includes(r.id)) : RECIPES;
 if (names.length && pick.length !== names.length) { console.log(`no recipe for: ${names.filter(n => !RECIPES.some(r => r.id === n)).join(' ')}`); process.exit(1); }
+// Pass 1, the quick tier scan (seconds, kid tests only, cached): every section's tier against its kind's kid scores and
+// every recipe's coin count, for all the recipes at once. Any miss stops the build here, before the slow proofs, so one
+// run lists every recipe fix instead of one proof-length rerun per miss.
+{
+    const miss = [];
+    for (const r of pick) {
+        const coins = r.sections.filter(s => s.coin).length;
+        if (coins !== 3) miss.push(`${r.id}: a course has exactly 3 coins (this recipe asks for ${coins})`);
+        r.sections.forEach((sec, i) => {
+            const K = KINDS[sec.kind], at = `${r.id} ${'ABCDEFGHIJKLMNOP'[i]} ${sec.kind}`;
+            if (!K) { miss.push(`${at}: no such kind (have: ${Object.keys(KINDS).join(', ')})`); return; }
+            if (sec.knob != null) return;
+            const [lo, hi] = TIERS[sec.tier ?? 2];
+            const sc = K.knob.values.map(v => ({ v, sc: score(kidOf(sec.kind, v, sec.params)) }));
+            if (sc.some(x => x.sc >= lo && x.sc <= hi)) return;
+            const fits = Object.keys(TIERS).filter(t => sc.some(x => x.sc >= TIERS[t][0] && x.sc <= TIERS[t][1]));
+            miss.push(`${at} tier ${sec.tier ?? 2}: no ${K.knob.name} fits (${sc.map(x => `${x.v}→${x.sc.toFixed(2)}`).join(' ')}); this kind can do tier ${fits.join('/') || 'none'}`);
+        });
+    }
+    saveCache();
+    if (miss.length) { console.log(`Quick tier scan: ${miss.length} to fix before any proof runs\n  ${miss.join('\n  ')}`); process.exit(1); }
+    console.log(`Quick tier scan: every section of ${pick.map(r => r.id).join(' ')} fits its tier; proving…`);
+}
 const t0 = Date.now();
 let failed = 0;
 const built = {};
