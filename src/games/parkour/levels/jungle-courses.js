@@ -152,10 +152,10 @@ export const JUNGLE_COURSES = [
         needs: ['Av1', 'Br', 'Cv2', 'Dv2', 'Dv4', 'Ev2'],
         _head: ['J2 · Snake Pit: whole run ≈ skilled 26%, careless 0% (estimated from the sections alone; node tools/kid.mjs j2 measures the course)', '  A  spiky beams between the vines: fly low, not high (wide 3, coin)', '  B  a vine on a rail: catch it as it passes, ride it over the long pit (period 300)', '  C  a hammer swings between two vines: go while it\'s away (amp 0.24, coin)', '  D  rope to rope over the spikes, n vines, some frayed (gap 11)', '  E  a buzzsaw rides up and down the gap between two vines (period 150, coin)'],
     },
-    // J3 · Thunder Falls: whole run ≈ skilled 27%, careless 0% (estimated from the sections alone; node tools/kid.mjs j3 measures the course)
+    // J3 · Thunder Falls: whole run ≈ skilled 28%, careless 0% (estimated from the sections alone; node tools/kid.mjs j3 measures the course)
     //   A  a door that opens and shuts on the next ledge: fly through while it's open (open 85)
     //   B  a wrecking ball swings through the gap between two vines (period 200, coin)
-    //   C  two rail vines: ride the first, swap to the second as they pass (period 420, coin)
+    //   C  two rail vines: ride the first, swap to the second as they pass (period 300, coin)
     //   D  a gap no plain fling crosses: pump with the swing, then fly (reach 18)
     //   E  rope to rope over the spikes, n vines, some frayed (gap 11, coin)
     {
@@ -166,7 +166,7 @@ export const JUNGLE_COURSES = [
         theme: 'jungle',
         icon: '⛈️',
         brief: 'Doors, a wrecking ball, two rails to swap, and five vines without touching down, two of them frayed.',
-        par: { seconds: 86 },
+        par: { seconds: 77 },
         bonus: true,
         map: [
             '#################################################################################################################################################################################################################################',
@@ -208,8 +208,8 @@ export const JUNGLE_COURSES = [
             { type: 'coin', id: 'k1', x: 48.5, y: 9 },
             { type: 'flag', id: 'f2', x: 60, y: 11 },
             { type: 'sign', x: 63.5, y: 7, text: 'SWAP RAILS!' },
-            { type: 'vine', id: 'Cr1', x: 66, y: 3, len: 9, to: [88, 3], period: 420 },
-            { type: 'vine', id: 'Cr2', x: 94, y: 3, len: 9, to: [112, 3], period: 420, phase: 210 },
+            { type: 'vine', id: 'Cr1', x: 66, y: 3, len: 9, to: [88, 3], period: 300 },
+            { type: 'vine', id: 'Cr2', x: 94, y: 3, len: 9, to: [112, 3], period: 300, phase: 150 },
             { type: 'coin', id: 'k2', x: 91, y: 8 },
             { type: 'flag', id: 'f3', x: 120, y: 11 },
             { type: 'sign', x: 123.5, y: 7, text: '◀ ▶ WITH THE SWING' },
@@ -225,6 +225,6 @@ export const JUNGLE_COURSES = [
         ],
         route: ['f1', 'k1', 'f2', 'k2', 'f3', 'f4', 'k3'],
         needs: ['Av', 'Bv2', 'Cr2', 'Dv', 'Ev2', 'Ev4'],
-        _head: ['J3 · Thunder Falls: whole run ≈ skilled 27%, careless 0% (estimated from the sections alone; node tools/kid.mjs j3 measures the course)', '  A  a door that opens and shuts on the next ledge: fly through while it\'s open (open 85)', '  B  a wrecking ball swings through the gap between two vines (period 200, coin)', '  C  two rail vines: ride the first, swap to the second as they pass (period 420, coin)', '  D  a gap no plain fling crosses: pump with the swing, then fly (reach 18)', '  E  rope to rope over the spikes, n vines, some frayed (gap 11, coin)'],
+        _head: ['J3 · Thunder Falls: whole run ≈ skilled 28%, careless 0% (estimated from the sections alone; node tools/kid.mjs j3 measures the course)', '  A  a door that opens and shuts on the next ledge: fly through while it\'s open (open 85)', '  B  a wrecking ball swings through the gap between two vines (period 200, coin)', '  C  two rail vines: ride the first, swap to the second as they pass (period 300, coin)', '  D  a gap no plain fling crosses: pump with the swing, then fly (reach 18)', '  E  rope to rope over the spikes, n vines, some frayed (gap 11, coin)'],
     },
 ];

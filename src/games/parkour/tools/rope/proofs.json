@@ -149,4 +149,6 @@
 "chain|10|{\"n\":5,\"frayed\":[1,3],\"snap\":220}|898181fc8f|{\"type\":\"coin\",\"id\":\"k1\",\"x\":19.5,\"y\":6}":{"found":true,"sec":12.63,"needs":{"v2":"skippable","v4":"undecided"},
 "coin":true,"coinSec":16.25},
 "chain|11|{\"n\":5,\"frayed\":[1,3],\"snap\":220}|835eff3266|{\"type\":\"coin\",\"id\":\"k1\",\"x\":20,\"y\":6}":{"found":true,"sec":12.75,"needs":{"v2":"needed","v4":"undecided"},
-"coin":true,"coinSec":16.1}}}
+"coin":true,"coinSec":16.1},
+"swap|300|{}|efc8c8b898|{\"type\":\"coin\",\"id\":\"k1\",\"x\":34,\"y\":8}":{"found":true,"sec":11.48,"needs":{"r2":"undecided"},
+"coin":true,"coinSec":16.22}}}

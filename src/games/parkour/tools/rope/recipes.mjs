@@ -38,7 +38,7 @@ export const RECIPES = [
         sections: [
             { kind: 'door', tier: 3 },
             { kind: 'ball', tier: 4, coin: true },
-            { kind: 'swap', tier: 3, coin: true },
+            { kind: 'swap', knob: 300, coin: true },    // a slow rail (420) left a respawn waiting too long: the checker's search ran out
             { kind: 'pump', tier: 4 },
             { kind: 'chain', tier: 4, params: { n: 5, frayed: [1, 3], snap: 220 }, coin: true },
         ],
