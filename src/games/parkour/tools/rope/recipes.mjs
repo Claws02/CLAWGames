@@ -8,7 +8,7 @@
 //   coin    true on exactly three sections
 //   flag    false: no flag on this section's pad (it joins the leg before: a longer run without a checkpoint)
 //   sign    override the section's sign
-// The first section's pad is the start. All of these are HARD: tiers 3–5, more sections and longer legs as they go.
+// The first section's pad is the start. All of these are HARD: tiers 3–5 (a rail never gets harder than tier 2: it's the breather), more sections and longer legs as they go.
 export const RECIPES = [
     {
         id: 'j1', order: 121, after: 'b2', name: 'Monkey Business', icon: '🐵', theme: 'jungle',
@@ -17,7 +17,7 @@ export const RECIPES = [
             { kind: 'pump', tier: 3, coin: true },
             { kind: 'chain', tier: 3, params: { n: 4 } },
             { kind: 'door', tier: 3, coin: true },
-            { kind: 'rail', tier: 3 },
+            { kind: 'rail', tier: 2 },
             { kind: 'barrels', tier: 3, coin: true },
         ],
     },
@@ -26,7 +26,7 @@ export const RECIPES = [
         brief: 'Spiky beams, a rail vine, a swinging hammer and frayed ropes over the pit.',
         sections: [
             { kind: 'beams', tier: 4, coin: true },
-            { kind: 'rail', tier: 3 },
+            { kind: 'rail', tier: 2 },
             { kind: 'hammer', tier: 3, coin: true },
             { kind: 'chain', tier: 4, params: { n: 5, frayed: [1, 3], snap: 220 } },
             { kind: 'saw', tier: 4, coin: true },
@@ -45,13 +45,13 @@ export const RECIPES = [
     },
     {
         id: 'j4', order: 124, after: 'j3', name: 'Lumberjack Line', icon: '🪓', theme: 'jungle',
-        brief: 'Hammers, beams, saws and a rail, then the spike chase: don\'t stop!',
+        brief: 'Hammers, beams, a wrecking ball and saws, then the spike chase: don\'t stop!',
         sections: [
             { kind: 'hammer', tier: 4 },
             { kind: 'beams', tier: 4, coin: true },
             { kind: 'ball', tier: 4 },
             { kind: 'saw', tier: 5, coin: true },
-            { kind: 'rail', tier: 4 },
+            { kind: 'pump', tier: 4 },
             { kind: 'chase', tier: 3, coin: true },
         ],
     },
