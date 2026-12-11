@@ -315,7 +315,7 @@ export const JUNGLE_COURSES = [
     //   B  a wrecking ball swings through the gap between two vines (period 160)
     //   C  a door that opens and shuts on the next ledge: fly through while it's open (open 85)
     //   D  a gap no plain fling crosses: pump with the swing, then fly (reach 18, coin)
-    //   E  two rail vines: ride the first, swap to the second as they pass (period 420)
+    //   E  two rail vines: ride the first, swap to the second as they pass (period 300)
     //   F  vine to a small island with a barrel on it, then the next vine over the barrel (wide 8, coin)
     //   G  a hammer swings between two vines: go while it's away (amp 0.36)
     {
@@ -326,7 +326,7 @@ export const JUNGLE_COURSES = [
         theme: 'canopy',
         icon: '🗿',
         brief: 'The chase, wrecking balls, a door with no flag before it, rails and barrels in the dark.',
-        par: { seconds: 82 },
+        par: { seconds: 78 },
         bonus: true,
         map: [
             '#####################################################################################################################################################################################################################################################################################',
@@ -369,6 +369,7 @@ export const JUNGLE_COURSES = [
             { type: 'vine', id: 'Bv1', x: 58.5, y: 3, len: 10 },
             { type: 'ball', id: 'Bball', x: 64.5, y: 1, len: 7, amp: 0.5, period: 160 },
             { type: 'vine', id: 'Bv2', x: 70.5, y: 3, len: 10 },
+            { type: 'flag', id: 'f2', x: 79, y: 11 },
             { type: 'sign', x: 82.5, y: 7, text: 'FLY IN WHEN THE DOOR OPENS' },
             { type: 'vine', id: 'Cv', x: 90.5, y: 3, len: 10 },
             { type: 'gate', id: 'Cdoor', x: 101, y: 4, w: 1, h: 8, period: 240, open: 85 },
@@ -378,8 +379,8 @@ export const JUNGLE_COURSES = [
             { type: 'coin', id: 'k2', x: 121, y: 4.5 },
             { type: 'flag', id: 'f4', x: 135, y: 11 },
             { type: 'sign', x: 138.5, y: 7, text: 'SWAP RAILS!' },
-            { type: 'vine', id: 'Er1', x: 141, y: 3, len: 9, to: [163, 3], period: 420 },
-            { type: 'vine', id: 'Er2', x: 169, y: 3, len: 9, to: [187, 3], period: 420, phase: 210 },
+            { type: 'vine', id: 'Er1', x: 141, y: 3, len: 9, to: [163, 3], period: 300 },
+            { type: 'vine', id: 'Er2', x: 169, y: 3, len: 9, to: [187, 3], period: 300, phase: 150 },
             { type: 'flag', id: 'f5', x: 195, y: 11 },
             { type: 'sign', x: 198.5, y: 7, text: 'DON\'T TOUCH THE BARREL' },
             { type: 'vine', id: 'Fv1', x: 206.5, y: 3, len: 10 },
@@ -392,9 +393,9 @@ export const JUNGLE_COURSES = [
             { type: 'hammer', id: 'Gham', x: 252.25, y: 1, len: 8, amp: 0.36, period: 240 },
             { type: 'vine', id: 'Gv2', x: 259, y: 3, len: 10 },
         ],
-        route: ['k1', 'f1', 'f3', 'k2', 'f4', 'f5', 'k3', 'f6'],
+        route: ['k1', 'f1', 'f2', 'f3', 'k2', 'f4', 'f5', 'k3', 'f6'],
         needs: ['Av2', 'Bv2', 'Cv', 'Dv', 'Er2', 'Fv2', 'Gv2'],
-        _head: ['J5 · Lost Temple: whole run ≈ skilled 11%, careless 0% (estimated from the sections alone; node tools/kid.mjs j5 measures the course)', '  A  the spike chase sweeps after you along a vine chain: don\'t stop (speed 6.5, coin)', '  B  a wrecking ball swings through the gap between two vines (period 160)', '  C  a door that opens and shuts on the next ledge: fly through while it\'s open (open 85)', '  D  a gap no plain fling crosses: pump with the swing, then fly (reach 18, coin)', '  E  two rail vines: ride the first, swap to the second as they pass (period 420)', '  F  vine to a small island with a barrel on it, then the next vine over the barrel (wide 8, coin)', '  G  a hammer swings between two vines: go while it\'s away (amp 0.36)'],
+        _head: ['J5 · Lost Temple: whole run ≈ skilled 11%, careless 0% (estimated from the sections alone; node tools/kid.mjs j5 measures the course)', '  A  the spike chase sweeps after you along a vine chain: don\'t stop (speed 6.5, coin)', '  B  a wrecking ball swings through the gap between two vines (period 160)', '  C  a door that opens and shuts on the next ledge: fly through while it\'s open (open 85)', '  D  a gap no plain fling crosses: pump with the swing, then fly (reach 18, coin)', '  E  two rail vines: ride the first, swap to the second as they pass (period 300)', '  F  vine to a small island with a barrel on it, then the next vine over the barrel (wide 8, coin)', '  G  a hammer swings between two vines: go while it\'s away (amp 0.36)'],
     },
     // J6 · King of the Jungle: whole run ≈ skilled 3%, careless 0% (estimated from the sections alone; node tools/kid.mjs j6 measures the course)
     //   A  rope to rope over the spikes, n vines, some frayed (gap 11, coin)
@@ -474,6 +475,7 @@ export const JUNGLE_COURSES = [
             { type: 'vine', id: 'Ev4', x: 211.5, y: 3, len: 10 },
             { type: 'chase', id: 'Echase', x: 185, y: 1, w: 33, h: 23, dir: 'r', speed: 6.5, delay: 60 },
             { type: 'coin', id: 'k2', x: 191.5, y: 10 },
+            { type: 'flag', id: 'f5', x: 220, y: 11 },
             { type: 'sign', x: 223.5, y: 7, text: 'WAIT FOR THE HAMMER' },
             { type: 'vine', id: 'Fv1', x: 231.5, y: 3, len: 10 },
             { type: 'hammer', id: 'Fham', x: 238.25, y: 1, len: 8, amp: 0.36, period: 240 },
@@ -487,7 +489,7 @@ export const JUNGLE_COURSES = [
             { type: 'vine', id: 'Hv', x: 289.5, y: 3, len: 10 },
             { type: 'coin', id: 'k3', x: 295, y: 4.5 },
         ],
-        route: ['k1', 'f1', 'f3', 'f4', 'k2', 'f6', 'f7', 'k3'],
+        route: ['k1', 'f1', 'f3', 'f4', 'k2', 'f5', 'f6', 'f7', 'k3'],
         needs: ['Av2', 'Av4', 'Bv1', 'Cv2', 'Dv2', 'Ev2', 'Fv2', 'Gv', 'Hv'],
         _head: ['J6 · King of the Jungle: whole run ≈ skilled 3%, careless 0% (estimated from the sections alone; node tools/kid.mjs j6 measures the course)', '  A  rope to rope over the spikes, n vines, some frayed (gap 11, coin)', '  B  spiky beams between the vines: fly low, not high (wide 3)', '  C  a wrecking ball swings through the gap between two vines (period 160)', '  D  a buzzsaw rides up and down the gap between two vines (period 175)', '  E  the spike chase sweeps after you along a vine chain: don\'t stop (speed 6.5, coin)', '  F  a hammer swings between two vines: go while it\'s away (amp 0.36)', '  G  a door that opens and shuts on the next ledge: fly through while it\'s open (open 85)', '  H  a gap no plain fling crosses: pump with the swing, then fly (reach 18, coin)'],
     },
@@ -804,10 +806,10 @@ export const JUNGLE_COURSES = [
         needs: ['Av1', 'Bv2', 'Cv2', 'Dv2', 'Ev2', 'Fv'],
         _head: ['J10 · Midnight Canopy: whole run ≈ skilled 10%, careless 0% (estimated from the sections alone; node tools/kid.mjs j10 measures the course)', '  A  spiky beams between the vines: fly low, not high (wide 3, coin)', '  B  a hammer swings between two vines: go while it\'s away (amp 0.36)', '  C  a buzzsaw rides up and down the gap between two vines (period 150, coin)', '  D  a wrecking ball swings through the gap between two vines (period 160)', '  E  vine to a small island with a barrel on it, then the next vine over the barrel (wide 8)', '  F  a gap no plain fling crosses: pump with the swing, then fly (reach 18, coin)'],
     },
-    // J11 · Volcano Run: whole run ≈ skilled 7%, careless 0% (estimated from the sections alone; node tools/kid.mjs j11 measures the course)
+    // J11 · Volcano Run: whole run ≈ skilled 8%, careless 0% (estimated from the sections alone; node tools/kid.mjs j11 measures the course)
     //   A  a buzzsaw rides up and down the gap between two vines (period 175, coin)
     //   B  the spike chase sweeps after you along a vine chain: don't stop (speed 6.5)
-    //   C  two rail vines: ride the first, swap to the second as they pass (period 420, coin)
+    //   C  two rail vines: ride the first, swap to the second as they pass (period 300, coin)
     //   D  rope to rope over the spikes, n vines, some frayed (gap 11)
     //   E  a hammer swings between two vines: go while it's away (amp 0.36)
     //   F  a door that opens and shuts on the next ledge: fly through while it's open (open 85)
@@ -820,7 +822,7 @@ export const JUNGLE_COURSES = [
         theme: 'canopy',
         icon: '🌋',
         brief: 'Saws, the chase, rails to swap and frayed vines over the lava pit.',
-        par: { seconds: 105 },
+        par: { seconds: 96 },
         bonus: true,
         map: [
             '#############################################################################################################################################################################################################################################################################################################',
@@ -865,8 +867,8 @@ export const JUNGLE_COURSES = [
             { type: 'chase', id: 'Bchase', x: 42, y: 1, w: 33, h: 23, dir: 'r', speed: 6.5, delay: 60 },
             { type: 'flag', id: 'f2', x: 77, y: 11 },
             { type: 'sign', x: 80.5, y: 7, text: 'SWAP RAILS!' },
-            { type: 'vine', id: 'Cr1', x: 83, y: 3, len: 9, to: [105, 3], period: 420 },
-            { type: 'vine', id: 'Cr2', x: 111, y: 3, len: 9, to: [129, 3], period: 420, phase: 210 },
+            { type: 'vine', id: 'Cr1', x: 83, y: 3, len: 9, to: [105, 3], period: 300 },
+            { type: 'vine', id: 'Cr2', x: 111, y: 3, len: 9, to: [129, 3], period: 300, phase: 150 },
             { type: 'coin', id: 'k2', x: 108, y: 8 },
             { type: 'flag', id: 'f3', x: 137, y: 11 },
             { type: 'sign', x: 140.5, y: 7, text: 'FRAYED VINES SNAP!' },
@@ -892,7 +894,7 @@ export const JUNGLE_COURSES = [
         ],
         route: ['k1', 'f1', 'f2', 'k2', 'f3', 'f5', 'f6', 'k3'],
         needs: ['Av2', 'Bv2', 'Cr2', 'Dv3', 'Dv5', 'Ev2', 'Fv', 'Gv2'],
-        _head: ['J11 · Volcano Run: whole run ≈ skilled 7%, careless 0% (estimated from the sections alone; node tools/kid.mjs j11 measures the course)', '  A  a buzzsaw rides up and down the gap between two vines (period 175, coin)', '  B  the spike chase sweeps after you along a vine chain: don\'t stop (speed 6.5)', '  C  two rail vines: ride the first, swap to the second as they pass (period 420, coin)', '  D  rope to rope over the spikes, n vines, some frayed (gap 11)', '  E  a hammer swings between two vines: go while it\'s away (amp 0.36)', '  F  a door that opens and shuts on the next ledge: fly through while it\'s open (open 85)', '  G  a wrecking ball swings through the gap between two vines (period 160, coin)'],
+        _head: ['J11 · Volcano Run: whole run ≈ skilled 8%, careless 0% (estimated from the sections alone; node tools/kid.mjs j11 measures the course)', '  A  a buzzsaw rides up and down the gap between two vines (period 175, coin)', '  B  the spike chase sweeps after you along a vine chain: don\'t stop (speed 6.5)', '  C  two rail vines: ride the first, swap to the second as they pass (period 300, coin)', '  D  rope to rope over the spikes, n vines, some frayed (gap 11)', '  E  a hammer swings between two vines: go while it\'s away (amp 0.36)', '  F  a door that opens and shuts on the next ledge: fly through while it\'s open (open 85)', '  G  a wrecking ball swings through the gap between two vines (period 160, coin)'],
     },
     // J12 · Jungle Legend: whole run ≈ skilled 3%, careless 0% (estimated from the sections alone; node tools/kid.mjs j12 measures the course)
     //   A  a gap no plain fling crosses: pump with the swing, then fly (reach 18, coin)

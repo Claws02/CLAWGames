@@ -61,9 +61,9 @@ export const RECIPES = [
         sections: [
             { kind: 'chase', tier: 4, coin: true },
             { kind: 'ball', tier: 5 },
-            { kind: 'door', tier: 3, flag: false },
+            { kind: 'door', tier: 3 },    // no flag here left a ball + door leg the checker's search couldn't finish
             { kind: 'pump', tier: 5, coin: true },
-            { kind: 'swap', tier: 3 },
+            { kind: 'swap', knob: 300 },    // period 420 leaves a respawn waiting too long (see J3)
             { kind: 'barrels', tier: 4, coin: true },
             { kind: 'hammer', tier: 5 },
         ],
@@ -77,7 +77,7 @@ export const RECIPES = [
             { kind: 'ball', tier: 5, flag: false },
             { kind: 'saw', tier: 5 },
             { kind: 'chase', tier: 5, coin: true },
-            { kind: 'hammer', tier: 5, flag: false },
+            { kind: 'hammer', tier: 5 },    // a hammer you wait for can't share a leg with the chase
             { kind: 'door', tier: 3 },
             { kind: 'pump', tier: 5, coin: true },
         ],
@@ -134,7 +134,7 @@ export const RECIPES = [
         sections: [
             { kind: 'saw', tier: 5, coin: true },
             { kind: 'chase', tier: 5 },
-            { kind: 'swap', tier: 3, coin: true },
+            { kind: 'swap', knob: 300, coin: true },    // period 420 leaves a respawn waiting too long (see J3)
             { kind: 'chain', tier: 5, params: { n: 5, frayed: [2, 4], snap: 210 } },
             { kind: 'hammer', tier: 5, flag: false },
             { kind: 'door', tier: 3 },
