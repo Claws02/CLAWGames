@@ -78,11 +78,11 @@ export const RECIPES = [
             { kind: 'saw', tier: 5 },
             { kind: 'chase', tier: 5, coin: true },
             { kind: 'hammer', tier: 5 },    // a hammer you wait for can't share a leg with the chase
-            { kind: 'door', tier: 3 },
-            { kind: 'pump', tier: 5, coin: true },
+            { kind: 'door', tier: 3, coin: true },
+            { kind: 'pump', tier: 5 },    // its coin couldn't be reached on a ★★★ run through the whole course
         ],
     },
-{
+    {
         id: 'j7', order: 127, after: 'j6', name: 'Croc River', icon: '🐊', theme: 'jungle',
         brief: 'A hammer over the river, frayed vines, saws on the banks and a door to time.',
         sections: [
@@ -130,11 +130,11 @@ export const RECIPES = [
     },
     {
         id: 'j11', order: 131, after: 'j10', name: 'Volcano Run', icon: '🌋', theme: 'canopy',
-        brief: 'Saws, the chase, rails to swap and frayed vines over the lava pit.',
+        brief: 'Saws, the chase, a big pump and frayed vines over the lava pit.',
         sections: [
             { kind: 'saw', tier: 5, coin: true },
             { kind: 'chase', tier: 5 },
-            { kind: 'swap', knob: 300, coin: true },    // period 420 leaves a respawn waiting too long (see J3)
+            { kind: 'pump', tier: 4, coin: true },    // a swap here failed from its own flag even at 300: the checker's search ran out
             { kind: 'chain', tier: 5, params: { n: 5, frayed: [2, 4], snap: 210 } },
             { kind: 'hammer', tier: 5, flag: false },
             { kind: 'door', tier: 3 },
