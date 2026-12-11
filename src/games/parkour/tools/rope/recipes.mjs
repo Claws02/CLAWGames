@@ -34,13 +34,13 @@ export const RECIPES = [
     },
     {
         id: 'j3', order: 123, after: 'j2', name: 'Thunder Falls', icon: '⛈️', theme: 'jungle',
-        brief: 'Doors, a wrecking ball, two rails to swap, and six vines without touching down.',
+        brief: 'Doors, a wrecking ball, two rails to swap, and five vines without touching down, two of them frayed.',
         sections: [
             { kind: 'door', tier: 3 },
             { kind: 'ball', tier: 4, coin: true },
             { kind: 'swap', tier: 3, coin: true },
             { kind: 'pump', tier: 4 },
-            { kind: 'chain', tier: 4, params: { n: 6, frayed: [2, 4], snap: 220 }, coin: true },
+            { kind: 'chain', tier: 4, params: { n: 5, frayed: [1, 3], snap: 220 }, coin: true },
         ],
     },
     {

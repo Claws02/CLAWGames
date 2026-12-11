@@ -125,4 +125,12 @@
 "chain|9|{\"n\":6,\"frayed\":[2,4],\"snap\":220}|12daa4a505|{\"type\":\"coin\",\"id\":\"k1\",\"x\":19,\"y\":6}":{"found":true,"sec":10.8,"needs":{"v3":"skippable","v5":"undecided"},
 "coin":true,"coinSec":14.92},
 "chain|10|{\"n\":6,\"frayed\":[2,4],\"snap\":220}|1107b3f0ca|{\"type\":\"coin\",\"id\":\"k1\",\"x\":19.5,\"y\":6}":{"found":true,"sec":13.97,"needs":{"v3":"undecided","v5":"undecided"},
-"coin":true,"coinSec":17.77}}}
+"coin":true,"coinSec":17.77},
+"chain|9|{\"n\":5,\"frayed\":[1,3],\"snap\":220}|ceed5f9d26|{\"type\":\"coin\",\"id\":\"k1\",\"x\":19,\"y\":6}":{"found":true,"sec":9.27,"needs":{"v2":"skippable","v4":"undecided"},
+"coin":true,"coinSec":14.03},
+"chain|8|{\"n\":5,\"frayed\":[1,3],\"snap\":220}|c5cbb36251|{\"type\":\"coin\",\"id\":\"k1\",\"x\":18.5,\"y\":6}":{"found":true,"sec":8.67,"needs":{"v2":"skippable","v4":"undecided"},
+"coin":true,"coinSec":10.93},
+"chain|10|{\"n\":5,\"frayed\":[1,3],\"snap\":220}|898181fc8f|{\"type\":\"coin\",\"id\":\"k1\",\"x\":19.5,\"y\":6}":{"found":true,"sec":12.63,"needs":{"v2":"skippable","v4":"undecided"},
+"coin":true,"coinSec":16.25},
+"chain|11|{\"n\":5,\"frayed\":[1,3],\"snap\":220}|835eff3266|{\"type\":\"coin\",\"id\":\"k1\",\"x\":20,\"y\":6}":{"found":true,"sec":12.75,"needs":{"v2":"needed","v4":"undecided"},
+"coin":true,"coinSec":16.1}}}
