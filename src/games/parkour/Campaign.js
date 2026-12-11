@@ -21,13 +21,15 @@
 // THE JUNGLE: a green door in the Swing Room (open once B2 is done) leads to a third room of rope courses, generated
 // from recipes (levels/jungle-courses.js, levels/jungle-room.js). Its green door and ✕ go back to that door.
 // ============================================================
-import { COURSES, HUB, BONUS, SWING_ROOM, PUZZLE, PUZZLE_WING, JUNGLE, JUNGLE_ROOM } from './levels/index.js';
+import { COURSES, HUB, BONUS, SWING_ROOM, PUZZLE, PUZZLE_WING } from './levels/index.js';
+import * as LV from './levels/index.js';   // namespace: a phone with an older index.js cached still loads (no Jungle then)
 import { createGame } from './Game.js';
 import { createProgress } from './Progress.js';
 import { TAPES } from './levels/tapes.js';
 
 const isBonus = id => BONUS.some(c => c.id === id);
 const isPuzzle = id => PUZZLE.some(c => c.id === id);
+const JUNGLE = LV.JUNGLE || [], JUNGLE_ROOM = LV.JUNGLE_ROOM || null;
 const isJungle = id => JUNGLE.some(c => c.id === id);
 const courseOf = id => COURSES.find(c => c.id === id) || BONUS.find(c => c.id === id) || PUZZLE.find(c => c.id === id) || JUNGLE.find(c => c.id === id) || null;
 const num = id => isBonus(id) ? `B${BONUS.findIndex(c => c.id === id) + 1}` : isPuzzle(id) ? `P${PUZZLE.findIndex(c => c.id === id) + 1}` : isJungle(id) ? `J${JUNGLE.findIndex(c => c.id === id) + 1}` : String(COURSES.findIndex(c => c.id === id) + 1);
@@ -79,7 +81,9 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
             return { head: 'THE PUZZLE WING', lines: ['The great clock has stopped. Find its six golden cogs!', `${b.done}/${b.total} cleared · ★ ${b.stars}/${b.max}`, 'Press ▲ to go in!'] };
         }
         if (pt.to === 'jungle') {
-            if (!jungleOpen()) { const a = courseOf(JUNGLE_AFTER); return { head: 'THE JUNGLE · LOCKED', bad: true, lines: [`Finish ${num(a.id)} · ${a.name} to open the Jungle.`] }; }
+            const a = courseOf(JUNGLE_AFTER);
+            if (!a || !JUNGLE_ROOM) return { head: 'THE JUNGLE · COMING SOON', bad: true, lines: ['More rope courses are on the way!'] };
+            if (!jungleOpen()) { return { head: 'THE JUNGLE · LOCKED', bad: true, lines: [`Finish ${num(a.id)} · ${a.name} to open the Jungle.`] }; }
             const b = progress.jungleSummary();
             return { head: 'THE JUNGLE', lines: ['Hard rope courses: vines, rails, hammers, saws and the spike chase.', `${b.done}/${b.total} cleared · ★ ${b.stars}/${b.max}`, 'Press ▲ to go in!'] };
         }
