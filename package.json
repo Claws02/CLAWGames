@@ -10,6 +10,8 @@
     "smoke": "node qa/smoke.js",
     "reef:levels": "node scripts/reef-levels.mjs",
     "reef:check": "node scripts/reef-check.mjs",
+    "rope:build": "node src/games/parkour/tools/rope/build.mjs",
+    "rope:kid": "node src/games/parkour/tools/kid.mjs",
     "build:web": "node scripts/build-web.js",
     "build:artifact": "node scripts/build-artifact.js",
     "cap:sync": "npm run build:web && npx cap sync",
