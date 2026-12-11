@@ -95,7 +95,7 @@ export const KINDS = {
         knob: { name: 'period', values: [420, 390, 360, 330, 300] },
         build: ({ period }) => {
             const a = PADW - 3, aTo = a + 22, b = aTo + 6, bTo = b + 18;
-            return { span: bTo + 6, devices: [{ type: 'vine', id: 'r1', x: a, y: PEG, len: 9, to: [aTo, PEG], period }, { type: 'vine', id: 'r2', x: b, y: PEG, len: 9, to: [bTo, PEG], period, phase: Math.round(period / 2) }], core: ['r2'], coin: { x: aTo + 2, y: 12 }, sign: 'SWAP RAILS!' };
+            return { span: bTo + 6, devices: [{ type: 'vine', id: 'r1', x: a, y: PEG, len: 9, to: [aTo, PEG], period }, { type: 'vine', id: 'r2', x: b, y: PEG, len: 9, to: [bTo, PEG], period, phase: Math.round(period / 2) }], core: ['r2'], coin: { x: aTo + 3, y: 8 }, sign: 'SWAP RAILS!' };
         },
     },
     // A toy hammer swings between two vines: pump on the first, fly to the second while the hammer is away. Knob: swing size.
