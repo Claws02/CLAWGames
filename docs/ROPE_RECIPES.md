@@ -16,16 +16,19 @@ course tiles any more, and don't edit the generated files.
 
 ## Add a Jungle course
 
-1. Append a recipe to `RECIPES` (exactly three sections with `coin: true`; `after` is the course before it):
+1. **Pick the course's idea first.** A course is ABOUT one kind, its `signature`: it appears 3+ times in different
+   layouts (teach it plainly → develop it with a variant → twist it with a height change), with 2–3 other kinds around it,
+   each once. A finale can be a `'remix'`: 7+ sections, every one a different kind. Then append the recipe to `RECIPES`
+   (exactly three sections with `coin: true`; `after` is the course before it):
    ```js
-   { id: 'j7', order: 127, after: 'j6', name: 'Croc Creek', icon: '🐊', theme: 'jungle',
-     brief: 'One line for the door.',
+   { id: 'j13', order: 133, after: 'j12', name: 'Croc Creek', icon: '🐊', theme: 'jungle', signature: 'hammer',
+     brief: 'One line for the door.', end: 14,                   // end: the goal pad's top
      sections: [
-       { kind: 'pump', tier: 4, coin: true },
-       { kind: 'hammer', tier: 4 },
-       { kind: 'chain', tier: 5, params: { n: 6, frayed: [1, 4] }, coin: true },
-       { kind: 'door', tier: 4, flag: false },          // no flag before it: a longer leg
-       { kind: 'chase', tier: 4, coin: true },
+       { kind: 'hammer', tier: 3, top: 12, coin: true },          // teach: one hammer, level
+       { kind: 'pump', tier: 4, top: 12 },                        // to a lower pad (the next top is 14)
+       { kind: 'hammer', tier: 5, top: 14, params: { v: 'twin' } },  // develop: two hammers out of step
+       { kind: 'saw', tier: 4, top: 14, coin: true },             // up 2 (the next top is 12)
+       { kind: 'hammer', tier: 4, top: 12, coin: true },          // twist: a hammer on the way down to the goal
      ] },
    ```
 2. From `src/games/parkour`: `node tools/rope/build.mjs j7 --dry`. First comes the **quick tier scan** (seconds, kid tests
@@ -38,12 +41,45 @@ course tiles any more, and don't edit the generated files.
 4. Ship it like any course: `node tools/check.mjs j7 --write-tapes` (0 errors, 0 warnings), `node tools/kid.mjs j7`,
    `node qa/parkour.js` (it plays every Jungle course on its ★★★ route).
 
-`node tools/rope/build.mjs --scan <kind>` prints one kind's kid rates and tier at every knob value (seconds, no proofs).
+`node tools/rope/build.mjs --scan <kind> [v=twin] [top=12 land=10]` prints one layout's kid rates and tier at every knob
+value (seconds, no proofs). `node tools/rope/build.mjs j7 --tiers` runs the tier scan and the variety check only.
+
+## Variety: what the generator refuses
+
+The first twelve courses were 73 sections from 11 fixed layouts, every pad at one height and every course a bit of
+everything: they felt the same. So the scan now also runs `varietyCheck` over **every** recipe (a new course mustn't copy
+an old one). A **layout** is kind + variant + which way the landing goes (`hammer:twin/down`). It fails when:
+
+- a course repeats a layout, or uses a non-signature kind twice;
+- the signature appears fewer than 3 times (a remix: fewer than 7 sections, or a kind twice);
+- the course climbs or drops fewer than 2 times (a flat skyline);
+- two courses share a signature, or share more than half their layouts (of the smaller course).
+
+**Heights**: `top` is a section's pad (12 high … 16 low); its landing is the next section's `top` (or the recipe's `end`),
+at most 2 higher. The challenge is drawn at its own pad's height, so only the landing changes, and the kid test tunes for
+it (a landing higher up is harder). What the scan found: a rail or a spike chase can't land higher up (all or nothing),
+a pump down is easy (tier 1–2), a door up reaches tier 4.
+
+**Layouts** (`params.v`) and the tiers they reach (top 12, level, unless noted):
+
+| Layout | What changes | Tiers |
+|---|---|---|
+| `hammer` `twin` | three vines, two hammers half a swing apart | 5 |
+| `ball` `pair` | three vines, two balls swinging opposite ways | 4–5 (most heights: 5) |
+| `saw` `twin` | two saws side by side, riding together, stopping lower | 4–5 |
+| `beams` `saw` | a saw rises under the first beam: fly the slot | 5 |
+| `chain` `zigzag` | every other vine hangs 2 lower | 2–3 |
+| `barrels` `twin` | two islands, two barrels, three vines | 4–5 |
+| `rail` `saw` | a saw rises in the middle of the ride | 2–3 |
+| `chase` `down` | the vines step down to a lower landing | 2–3 |
+| `drop` (`frayed`, `long`) | down the falls: each vine lower, to a pad 2–4 below | 1–3 |
+
 
 ## The frame
 
 Every section shares one frame, so any section follows any other: pegs hang at row 3, pads stand with their top at
-row 12, spikes on row 24, the map is 26 rows. A section starts with its own pad, 11 wide (the flag stands on it at +2),
+row 12 (or lower, to 16: the section is drawn that much lower, the ceiling-hung parts stretch to the ceiling), spikes
+on row 24, the map is 26 rows. A section starts with its own pad, 11 wide (the flag stands on it at +2),
 and ends where the next pad starts; the course ends on an 11-wide pad with the toy chest. The mini course for a section is
 its pad, the challenge, the landing pad (reaching it ends the leg, as reaching the next flag does in a course), then a pit
 (overshooting the pad is a fall there too) and the chest. So a section proven alone is the same stretch in a course.
@@ -90,7 +126,8 @@ exact rate. Play the new course on a phone before calling it done.
 | `saw` | a buzzsaw rides up and down the gap | period | |
 | `boost` | a boost pad throws you up into a vine | reach | |
 | `chase` | the spike chase sweeps after you along a vine chain | speed | n, gap |
-| `barrels` | a small island with a barrel between vines | island width | |
+| `barrels` | a small island with a barrel between vines | island width | v |
+| `drop` | down the falls: each vine hangs lower, to a lower pad | gap | v, n, frayed |
 
 `hop`, `boost` and easy `pump` can't reach tier 3 (skilled kids always make them): use them in easier recipes, or
 with a fixed `knob`.
@@ -105,6 +142,18 @@ Add it to `KINDS` in `sections.mjs`: `about`, `knob: { name, values }` (easy →
 (a hazard that reaches the next section isn't tested by this one's proof). Then `--scan` it: if skilled kids get stuck
 at every value, it's the geometry, not the knob. The design rules in `src/games/parkour/CLAUDE.md` (vines, doors,
 hammers, balls, saws, the chase) are where the numbers come from.
+
+## Getting better at level design (what to study, and how it maps here)
+
+| Skill | What it is | Where it shows up in the generator |
+|---|---|---|
+| Teach → develop → twist (Nintendo's *kishōtenketsu*) | a course introduces one idea safely, builds on it, then turns it | `signature`, 3+ layouts |
+| Rhythm groups (Smith & Whitehead, *Launchpad*) | a level is a string of action/rest beats; vary the beat, not just the obstacle | tiers per section; a breather (tier 2–3) between brutal ones |
+| Design patterns (Dahlskog & Togelius; Spelunky's room templates with mutations) | a small set of layouts, each with variants, beats many one-off rooms | `variants` per kind |
+| Expressive range (Smith & Whitehead) | measure what a generator makes (variety, difficulty) instead of eyeballing it | `varietyCheck`, the layout overlap between courses |
+| Quality-diversity search (MAP-Elites) | fill a grid of *different* good levels (e.g. difficulty × verticality) | next step: auto-recipes that fill empty cells |
+| Pacing curves (the *Left 4 Dead* director) | tension rises and falls over a level, peaks at the end | next step: check each course's tier curve rises with a dip |
+| Playtesting with real players | the only measure of fun | the kid test is a model; play it on the phone |
 
 ## Lessons
 
