@@ -1,6 +1,6 @@
 # CLAWGames: notes for Claude
 
-Start with `docs/STATUS.md` (what exists, what's next). Online work (Play Together, TV mode, `src/net/Room.js`) follows `docs/ONLINE_AUDIT.md`.
+Start with `docs/STATUS.md` (where things stand, what's next); `docs/OVERVIEW.md` has every game and what shipped. Online work (Play Together, TV mode, `src/net/Room.js`) follows `docs/ONLINE_AUDIT.md`.
 New Old Ink's Lair chambers: rules and ideas in `docs/PUZZLE_RULES.md`, step by step in `docs/LAIR_GUIDE.md`, layout lessons from Portal in `docs/PORTAL_LESSONS.md`. Proofs: `qa/lair.mjs`, `qa/lair-world1.mjs` (worlds 1–2), `qa/lair-world3.mjs`, `qa/lair-world4.mjs`.
 New Reef Drop levels are recipes, not code: follow `docs/REEF_LEVELS.md` (`npm run reef:levels`, then `npm run reef:check`).
 New Playroom Parkour rope courses (the Jungle) are recipes too: follow `docs/ROPE_RECIPES.md` (`npm run rope:build -- <id>`, then the course checker).
@@ -41,3 +41,12 @@ makes it live:
 - **Hooks** (`.claude/settings.json`, scripts in `.claude/hooks/`): SessionStart inits the claw-core submodule; every Edit/Write of a `.js`/`.mjs` gets `node --check`; Stop runs the checks for what changed since `origin/main` (Sparkwright level checker + baseline audit, arcade audit, colour check) and blocks finishing on a FAIL.
 - **Agents** (`.claude/agents/`): `scout` (haiku, wide reading, read-only), `runner` (sonnet, runs this file's verify commands + audits, reports SHIP / FIX FIRST), `verifier` (opus, independent review of finished work).
 - **claw-tools/** is the canonical copy of `game_audit.py` and `claw_color.py` (the claw-game-baseline and claw-color-system skills bundle copies; bump `__version__` in both when changing). Audit a game: `python3 claw-tools/game_audit.py <dir> [--profile full|minigame|embedded]`. Accepted exceptions live in that game's `GAME_BASELINE.md`.
+
+## Session protocol (CLAW repo standard v1)
+
+- **Start:** read `docs/STATUS.md` before anything else. It's the hand-off: state, what's in flight, next up.
+- **Finish:** in the same branch/PR as the work, add a dated entry at the top of `docs/LOG.md`
+  (did / verified / left) and refresh `docs/STATUS.md` (In flight, Next up, Waiting on Caleb).
+  `.claude/hooks/docs-check.sh` stops the session once if code changed and these didn't.
+- Long-range plans stay in their own docs (`docs/ROADMAP.md` etc.); STATUS links to them, it doesn't copy them.
+- Dated one-off reports (audits, reviews) go in `docs/archive/` once they're acted on.
