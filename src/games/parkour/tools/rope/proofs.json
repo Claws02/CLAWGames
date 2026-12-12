@@ -313,7 +313,12 @@
 "door|115|{\"top\":13,\"land\":15}|65355ac269":{"s":0.817,"c":0.183,"why":"fell x26 spikes"},
 "door|105|{\"top\":13,\"land\":15}|1021d861c1":{"s":0.942,"c":0.167,"why":"fell x26 spikes"},
 "door|95|{\"top\":13,\"land\":15}|63859f7348":{"s":0.867,"c":0.158,"why":"fell x26 spikes"},
-"door|85|{\"top\":13,\"land\":15}|d8fc4885ef":{"s":0.867,"c":0.142,"why":"fell x26 spikes"}},
+"door|85|{\"top\":13,\"land\":15}|d8fc4885ef":{"s":0.867,"c":0.142,"why":"fell x26 spikes"},
+"hammer|0.2|{\"v\":\"twin\",\"top\":16,\"land\":16}|70513315d4":{"s":0.8,"c":0.025,"why":"fell x26 spikes"},
+"hammer|0.24|{\"v\":\"twin\",\"top\":16,\"land\":16}|cb28129d44":{"s":0.742,"c":0.05,"why":"fell x40 spikes"},
+"hammer|0.28|{\"v\":\"twin\",\"top\":16,\"land\":16}|5ebbffc9b4":{"s":0.775,"c":0.017,"why":"fell x26 spikes"},
+"hammer|0.32|{\"v\":\"twin\",\"top\":16,\"land\":16}|f6448e18d6":{"s":0.692,"c":0.025,"why":"fell x26 spikes"},
+"hammer|0.36|{\"v\":\"twin\",\"top\":16,\"land\":16}|00a1da2f1a":{"s":0.467,"c":0,"why":"fell x26 spikes"}},
 "proof":{"barrels|6|{\"top\":12,\"land\":12}|28858cae42|{\"type\":\"coin\",\"id\":\"k1\",\"x\":25.5,\"y\":8}|Av2":{"found":true,"sec":5.7,"needs":{"v2":"undecided"},
 "coin":true,"coinSec":8.63},
 "hammer|0.36|{\"top\":12,\"land\":14}|e06007ad90||Av2":{"found":true,"sec":7.67,"needs":{"v2":"undecided"}},
@@ -426,4 +431,6 @@
 "ball|200|{\"v\":\"pair\",\"top\":16,\"land\":16}|68e71d50d9|{\"type\":\"coin\",\"id\":\"k1\",\"x\":29.5,\"y\":13}|Av2,Av3":{"found":true,"sec":6.6,"needs":{"v2":"undecided","v3":"undecided"},
 "coin":true,"coinSec":7.03},
 "hammer|0.36|{\"v\":\"twin\",\"top\":16,\"land\":14}|7f4d2c4d20|{\"type\":\"coin\",\"id\":\"k1\",\"x\":31.5,\"y\":12}|Av2,Av3":{"found":true,"sec":10.27,"needs":{"v2":"undecided","v3":"undecided"},
-"coin":true,"coinSec":11.25}}}
+"coin":true,"coinSec":11.25},
+"hammer|0.32|{\"v\":\"twin\",\"top\":16,\"land\":16}|f6448e18d6|{\"type\":\"coin\",\"id\":\"k1\",\"x\":31.5,\"y\":12}|Av2,Av3":{"found":true,"sec":10.98,"needs":{"v2":"undecided","v3":"undecided"},
+"coin":true,"coinSec":10.95}}}

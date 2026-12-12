@@ -164,8 +164,8 @@ export const RECIPES = [
             { kind: 'beams', tier: 5, top: 16, params: { v: 'saw' } },
             { kind: 'chain', tier: 4, top: 16, params: { n: 5, frayed: [1, 3], snap: 210 } },   // a breather between the brutal ones
             { kind: 'ball', tier: 5, top: 16, params: { v: 'pair' }, coin: true },
-            { kind: 'hammer', tier: 5, top: 16, params: { v: 'twin' }, coin: true },   // the peak: last, up to the goal
+            { kind: 'hammer', tier: 5, top: 16, params: { v: 'twin' }, coin: true },   // the peak: last, level to the goal (up from its flag was out of reach)
         ],
-        end: 14,
+        end: 16,
     },
 ];
