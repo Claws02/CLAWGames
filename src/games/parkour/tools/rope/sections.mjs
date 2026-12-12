@@ -194,18 +194,18 @@ export const KINDS = {
     },
     // Down the falls: vines whose pegs step down to a landing pad far below (the next section's pad is 2–4 lower; the
     // last vine hangs as far below the first as the landing is below the start). Knob: the gap between vines.
-    // v 'frayed': the middle vine snaps; v 'long': four vines.
+    // v 'frayed': the first vine snaps (a frayed middle one could be skipped); v 'long': four vines.
     drop: {
         about: 'down the falls: each vine hangs lower than the last',
         variants: ['frayed', 'long'],
         knob: { name: 'gap', values: [8, 9, 10, 11, 12, 13] },
         build: ({ gap, n: n0 = 3, frayed: fr = [], snap = 220, top, land, v }) => {
-            const n = v === 'long' ? 4 : n0, frayed = v === 'frayed' ? [1] : fr;
+            const n = v === 'long' ? 4 : n0, frayed = v === 'frayed' ? [0] : fr;   // (a frayed MIDDLE vine was skipped: v1 → v3)
             if (land - top < 2) throw new Error(`a drop goes down: give the next section a pad at least 2 lower (${top} → ${land})`);
             const ds = [];
             for (let i = 0; i < n; i++) ds.push(vine(`v${i + 1}`, V0 + i * gap, { y: PEG + Math.round(i * (land - top) / (n - 1)), ...(frayed.includes(i) ? { snap } : {}) }));
             const last = V0 + (n - 1) * gap;
-            return { span: Math.floor(last + 6.5), devices: ds, core: [ds[1].id], coin: { x: V0 + gap / 2, y: 8 }, sign: 'DOWN THE FALLS' };
+            return { span: Math.floor(last + 6.5), devices: ds, core: [ds[v === 'frayed' ? 0 : 1].id], coin: { x: V0 + gap / 2, y: 8 }, sign: v === 'frayed' ? 'IT SNAPS: GO QUICK!' : 'DOWN THE FALLS' };
         },
     },
     // A small island with a barrel at its far end between vines: land short of the barrel, catch the next vine over it
@@ -222,7 +222,7 @@ export const KINDS = {
             const ix2 = Math.floor(v2 + 6), bx2 = ix2 + wide - 1, v3 = ix2 + wide + 3.5;
             tiles.push(...pillar(ix2, wide));
             ds.push({ type: 'barrel', id: 'barrel2', x: bx2, y: TOP - 1 }, vine('v3', v3));
-            return { span: Math.floor(v3 + 8.5), tiles, devices: ds, core: ['v2', 'v3'], coin: { x: bx + 0.5, y: 8 }, sign: 'TWO ISLANDS, TWO BARRELS' };
+            return { span: Math.floor(v3 + 8.5), tiles, devices: ds, core: ['v3'], coin: { x: bx + 0.5, y: 8 }, sign: 'TWO ISLANDS, TWO BARRELS' };   // (the first barrel's blast can throw you to the second island past v2: a fair trick)
         },
     },
 };

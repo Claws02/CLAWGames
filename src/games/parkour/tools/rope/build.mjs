@@ -67,9 +67,12 @@ function kidOf(kind, knob, params) {
 // The solver proof (reach the landing pad; the coin; each core part needed).
 function proofOf(kind, knob, params, coin) {
     // (the coin's spot is in the key too: move a coin and its old proof doesn't count)
-    const key = `${geoKey(kind, knob, params)}|${coin ? JSON.stringify(mini({ kind, knob, params, coin }).devices.find(d => d.type === 'coin')) : ''}`; used.add(key);
-    if (cache.proof[key]) return cache.proof[key];
+    // (and what it must prove is needed: change a kind's core and its old proof doesn't count)
     const lv = mini({ kind, knob, params, coin });
+    const old = `${geoKey(kind, knob, params)}|${coin ? JSON.stringify(lv.devices.find(d => d.type === 'coin')) : ''}`, key = `${old}|${lv.needs.join(',')}`; used.add(key);
+    if (cache.proof[key]) return cache.proof[key];
+    const was = cache.proof[old];   // a proof cached before the key held the needs: still good if it proved the same parts
+    if (was && (!was.found || Object.keys(was.needs).sort().join() === lv.needs.map(id => id.slice(1)).sort().join())) return (cache.proof[key] = was);
     const L = compile(lv).L, end = L.dev.flag.findIndex(f => f.id === 'end');
     const goal = route(lv, [flagTarget(L, end)], { maxStates: 150000 });
     const out = { found: goal.found, sec: goal.found ? +(goal.frames / 60).toFixed(2) : null, needs: {} };

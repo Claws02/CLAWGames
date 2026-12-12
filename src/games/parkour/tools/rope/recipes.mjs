@@ -103,16 +103,16 @@ export const RECIPES = [
     },
     {
         id: 'j8', order: 128, after: 'j7', name: 'Banana Heist', icon: '🍌', theme: 'jungle', signature: 'barrels',
-        brief: 'Barrel islands: one, then two, then one on the way down, with a hammer, a rail and the chase on your tail.',
+        brief: 'Barrel islands: one, then two, then one up to a high ledge, with a hammer, a rail and the chase on your tail.',
         sections: [
             { kind: 'barrels', tier: 3, top: 12, coin: true },
             { kind: 'hammer', tier: 4, top: 12 },
             { kind: 'barrels', tier: 4, top: 14, params: { v: 'twin' }, coin: true },
             { kind: 'rail', tier: 2, top: 14 },                 // (a rail to a higher pad is all or nothing: keep it level)
-            { kind: 'barrels', tier: 4, top: 14 },
-            { kind: 'chase', tier: 4, top: 15, coin: true },
+            { kind: 'barrels', tier: 4, top: 14 },              // up to the next pad (on the way down a fling skipped the vine)
+            { kind: 'chase', tier: 4, top: 12, coin: true },
         ],
-        end: 15,
+        end: 12,
     },
     {
         id: 'j9', order: 129, after: 'j8', name: 'Gorilla Gauntlet', icon: '🦍', theme: 'jungle', signature: 'ball',
