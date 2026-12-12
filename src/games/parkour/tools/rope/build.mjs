@@ -3,8 +3,9 @@
 //   node tools/rope/build.mjs                 every recipe: tune + prove each section (cached), write the courses + the Jungle
 //   node tools/rope/build.mjs j3 j4           just these recipes (the others keep their last build)
 //   node tools/rope/build.mjs --dry           tune and prove, print, write nothing
-//   node tools/rope/build.mjs --scan pump     one kind: kid rates at every knob value (no proofs)
+//   node tools/rope/build.mjs --scan pump     one kind: kid rates at every knob value (no proofs); add v=twin top=12 land=10
 //   node tools/rope/build.mjs --fresh         ignore the proof cache
+//   node tools/rope/build.mjs j3 --tiers      the quick tier scan + the variety check only (seconds once cached)
 //
 // For each section of a recipe:
 //   0. SCAN   the quick tier scan: every recipe's sections against their tiers and coin counts, all at once, in
@@ -24,7 +25,7 @@ import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import { KINDS } from './sections.mjs';
+import { KINDS, FRAME } from './sections.mjs';
 import { stitch, mini } from './stitch.mjs';
 import { RECIPES } from './recipes.mjs';
 import { kidTest } from '../kid.mjs';
@@ -117,8 +118,52 @@ function resolve(sec, where) {
 if (flags.has('--scan')) {
     const kind = args[args.indexOf('--scan') + 1];
     const K = KINDS[kind]; if (!K) { console.log(`kinds: ${Object.keys(KINDS).join(', ')}`); process.exit(1); }
-    for (const v of K.knob.values) { const k = kidOf(kind, v, {}); const tier = Object.entries(TIERS).filter(([, [lo, hi]]) => score(k) >= lo && score(k) <= hi).map(([t]) => t).join('/') || '-'; console.log(`${kind} ${K.knob.name} ${String(v).padStart(5)}  skilled ${(k.s * 100).toFixed(0).padStart(3)}%  careless ${(k.c * 100).toFixed(0).padStart(3)}%  score ${score(k).toFixed(2)}  tier ${tier}  ${k.why}`); }
+    const rest = args.slice(args.indexOf('--scan') + 2).filter(a => !a.startsWith('--')), sp = {};
+    for (const a of rest) { const [k, x] = a.split('='); sp[k] = k === 'v' ? x : +x; }   // e.g. --scan hammer v=twin top=12 land=10
+    if (sp.top != null || sp.land != null) { sp.top ??= FRAME.TOP; sp.land ??= sp.top; }
+    for (const v of K.knob.values) { const k = kidOf(kind, v, sp); const tier = Object.entries(TIERS).filter(([, [lo, hi]]) => score(k) >= lo && score(k) <= hi).map(([t]) => t).join('/') || '-'; console.log(`${kind} ${K.knob.name} ${String(v).padStart(5)}  skilled ${(k.s * 100).toFixed(0).padStart(3)}%  careless ${(k.c * 100).toFixed(0).padStart(3)}%  score ${score(k).toFixed(2)}  tier ${tier}  ${k.why}`); }
     saveCache(); process.exit(0);
+}
+
+// ---- heights: a section's params get top (its pad, default FRAME.TOP) and land (the next section's pad, or the recipe's end)
+const withHeights = r => r.sections.map((sec, i) => {
+    const top = sec.top ?? FRAME.TOP, land = r.sections[i + 1]?.top ?? r.end ?? FRAME.TOP;
+    return { ...sec, params: { ...(sec.params || {}), top, land } };
+});
+// ---- variety: the Jungle's courses must not repeat each other (or themselves). A layout is kind + variant + which way
+// the landing goes (up / level / down). Each recipe names its signature kind: it appears 3+ times in different layouts
+// (teach → develop → twist); every other kind at most once. No two courses share a signature, two courses share at most
+// half their layouts, and every course climbs or drops at least twice.
+const SHAPE = { '-1': 'up', 0: 'level', 1: 'down' };
+const layoutOf = s => `${s.kind}${s.params.v ? `:${s.params.v}` : ''}/${SHAPE[Math.sign(s.params.land - s.params.top)]}`;
+export function varietyCheck(recipes) {
+    const miss = [], sets = {};
+    for (const r of recipes) {
+        const secs = withHeights(r), lay = secs.map(layoutOf), sig = r.signature;
+        if (sig === 'remix') {   // a finale: every section a different kind, at least 7
+            const ks = secs.map(s => s.kind);
+            if (new Set(ks).size !== ks.length || ks.length < 7) miss.push(`${r.id}: a remix has 7+ sections, each a different kind`);
+            sets[r.id] = new Set(lay); continue;
+        }
+        if (!sig || !KINDS[sig]) { miss.push(`${r.id}: needs a signature kind (the one idea the course develops) or 'remix'`); continue; }
+        const nSig = secs.filter(s => s.kind === sig).length;
+        if (nSig < 3) miss.push(`${r.id}: its signature (${sig}) appears ${nSig}× (at least 3: teach, develop, twist)`);
+        const dupLay = lay.filter((l, i) => lay.indexOf(l) !== i);
+        if (dupLay.length) miss.push(`${r.id}: repeats a layout (${[...new Set(dupLay)].join(', ')}): change its variant or its height`);
+        const others = secs.filter(s => s.kind !== sig).map(s => s.kind), dupK = others.filter((k, i) => others.indexOf(k) !== i);
+        if (dupK.length) miss.push(`${r.id}: only the signature kind may appear twice (${[...new Set(dupK)].join(', ')} does)`);
+        const changes = secs.filter(s => s.params.land !== s.params.top).length;
+        if (changes < 2) miss.push(`${r.id}: climbs or drops ${changes}× (at least 2: give some sections another top)`);
+        sets[r.id] = new Set(lay);
+    }
+    const ids = Object.keys(sets), bySig = {};
+    for (const r of recipes) if (r.signature && r.signature !== 'remix') (bySig[r.signature] ||= []).push(r.id);
+    for (const [k, v] of Object.entries(bySig)) if (v.length > 1) miss.push(`${v.join(' and ')} share the signature ${k}: each course gets its own`);
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+        const a = sets[ids[i]], b = sets[ids[j]], inter = [...a].filter(x => b.has(x)).length, sim = inter / Math.min(a.size, b.size);
+        if (sim > 0.5) miss.push(`${ids[i]} and ${ids[j]} share ${inter} of their layouts (${Math.round(sim * 100)}%; at most half)`);
+    }
+    return miss;
 }
 
 // ---- build the recipes
@@ -132,8 +177,9 @@ if (names.length && pick.length !== names.length) { console.log(`no recipe for: 
     for (const r of pick) {
         const coins = r.sections.filter(s => s.coin).length;
         if (coins !== 3) miss.push(`${r.id}: a course has exactly 3 coins (this recipe asks for ${coins})`);
-        r.sections.forEach((sec, i) => {
-            const K = KINDS[sec.kind], at = `${r.id} ${'ABCDEFGHIJKLMNOP'[i]} ${sec.kind}`;
+        withHeights(r).forEach((sec, i) => {
+            const K = KINDS[sec.kind], at = `${r.id} ${'ABCDEFGHIJKLMNOP'[i]} ${sec.kind}${sec.params.v ? `:${sec.params.v}` : ''}`;
+            if (K && sec.params.v && !(K.variants || []).includes(sec.params.v)) { miss.push(`${at}: no variant '${sec.params.v}' (${sec.kind} has: ${(K.variants || []).join(', ') || 'none'})`); return; }
             if (!K) { miss.push(`${at}: no such kind (have: ${Object.keys(KINDS).join(', ')})`); return; }
             if (sec.knob != null) return;
             const [lo, hi] = TIERS[sec.tier ?? 2];
@@ -143,9 +189,12 @@ if (names.length && pick.length !== names.length) { console.log(`no recipe for: 
             miss.push(`${at} tier ${sec.tier ?? 2}: no ${K.knob.name} fits (${sc.map(x => `${x.v}→${x.sc.toFixed(2)}`).join(' ')}); this kind can do tier ${fits.join('/') || 'none'}`);
         });
     }
+    // variety is judged across every recipe (not just the ones built now): a new course mustn't copy an old one
+    miss.push(...varietyCheck(RECIPES));
     saveCache();
     if (miss.length) { console.log(`Quick tier scan: ${miss.length} to fix before any proof runs\n  ${miss.join('\n  ')}`); process.exit(1); }
-    console.log(`Quick tier scan: every section of ${pick.map(r => r.id).join(' ')} fits its tier; proving…`);
+    console.log(`Quick tier scan: every section of ${pick.map(r => r.id).join(' ')} fits its tier${flags.has('--tiers') ? '' : '; proving…'}`);
+    if (flags.has('--tiers')) process.exit(0);
 }
 const t0 = Date.now();
 let failed = 0;
@@ -154,14 +203,14 @@ for (const r of pick) {
     const parts = [], lines = [];
     let goal = 1.5, all = 1.5, legS = 1, legC = 1, runS = 1, runC = 1;
     const legs = [];
-    r.sections.forEach((sec, i) => {
+    withHeights(r).forEach((sec, i) => {
         const res = resolve(sec, `${r.id} section ${i + 1}`);
         parts.push({ kind: sec.kind, knob: res.knob, params: sec.params, coin: !!sec.coin, flag: sec.flag, sign: sec.sign });
         if (res.proof) { goal += res.proof.sec; all += sec.coin ? res.proof.coinSec : res.proof.sec; }
         if (i > 0 && sec.flag !== false) { legs.push([legS, legC]); legS = 1; legC = 1; }
         legS *= res.kid.s; legC *= res.kid.c; runS *= res.kid.s; runC *= res.kid.c;
         const und = res.proof ? Object.entries(res.proof.needs).filter(([, v]) => v === 'undecided').map(([id]) => id) : [];
-        lines.push(`  ${'ABCDEFGHIJKLMNOP'[i]} ${sec.kind.padEnd(7)} ${KINDS[sec.kind].knob.name} ${String(res.knob).padEnd(5)} skilled ${(res.kid.s * 100).toFixed(0).padStart(3)}% careless ${(res.kid.c * 100).toFixed(0).padStart(3)}%${sec.coin ? ' · coin' : ''}${res.proof ? ` · ${res.proof.sec}s` : ''}${und.length ? ` · needs undecided: ${und.join(' ')}` : ''}${res.problems.length ? `\n      ${!res.proof || res.bandMiss ? 'FAIL' : '(tried)'} ${res.problems.join('; ')}` : ''}`);
+        lines.push(`  ${'ABCDEFGHIJKLMNOP'[i]} ${layoutOf(sec).padEnd(18)} ${KINDS[sec.kind].knob.name} ${String(res.knob).padEnd(5)} skilled ${(res.kid.s * 100).toFixed(0).padStart(3)}% careless ${(res.kid.c * 100).toFixed(0).padStart(3)}%${sec.coin ? ' · coin' : ''}${res.proof ? ` · ${res.proof.sec}s` : ''}${und.length ? ` · needs undecided: ${und.join(' ')}` : ''}${res.problems.length ? `\n      ${!res.proof || res.bandMiss ? 'FAIL' : '(tried)'} ${res.problems.join('; ')}` : ''}`);
         if (!res.proof || res.bandMiss) failed++;
     });
     legs.push([legS, legC]);
