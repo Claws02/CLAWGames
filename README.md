@@ -2,7 +2,7 @@
 
 Every HundredBlockDash minigame in one arcade app: pick from a grid, spin the wheel, or run a best-of party with a podium. Play friends on one device, on their own phones in the same room, or against Easy, Medium or Hard bots.
 
-Where things stand and what's next: [`docs/STATUS.md`](docs/STATUS.md). Auditing the online version: [`docs/ONLINE_AUDIT.md`](docs/ONLINE_AUDIT.md). Design and roadmap: [`docs/DESIGN.md`](docs/DESIGN.md). Adding a game: [`docs/ADDING_A_GAME.md`](docs/ADDING_A_GAME.md).
+Where things stand and what's next: [`docs/STATUS.md`](docs/STATUS.md). Every game and what shipped: [`docs/OVERVIEW.md`](docs/OVERVIEW.md). Auditing the online version: [`docs/ONLINE_AUDIT.md`](docs/ONLINE_AUDIT.md). Design and roadmap: [`docs/DESIGN.md`](docs/DESIGN.md). Adding a game: [`docs/ADDING_A_GAME.md`](docs/ADDING_A_GAME.md).
 
 ## Run it
 
