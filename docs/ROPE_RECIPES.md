@@ -152,7 +152,7 @@ hammers, balls, saws, the chase) are where the numbers come from.
 | Design patterns (Dahlskog & Togelius; Spelunky's room templates with mutations) | a small set of layouts, each with variants, beats many one-off rooms | `variants` per kind |
 | Expressive range (Smith & Whitehead) | measure what a generator makes (variety, difficulty) instead of eyeballing it | `varietyCheck`, the layout overlap between courses |
 | Quality-diversity search (MAP-Elites) | fill a grid of *different* good levels (e.g. difficulty × verticality) | next step: auto-recipes that fill empty cells |
-| Pacing curves (the *Left 4 Dead* director) | tension rises and falls over a level, peaks at the end | next step: check each course's tier curve rises with a dip |
+| Pacing curves (the *Left 4 Dead* director) | tension rises and falls over a level, peaks at the end | `pacingCheck` in `build.mjs` |
 | Playtesting with real players | the only measure of fun | the kid test is a model; play it on the phone |
 
 ## Lessons

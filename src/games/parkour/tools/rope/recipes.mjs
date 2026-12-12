@@ -145,8 +145,8 @@ export const RECIPES = [
         brief: 'Rail vines over the lava, with a frayed chain, two wrecking balls and twin saws between the rides.',
         sections: [
             { kind: 'rail', tier: 2, top: 12 },
-            { kind: 'chain', tier: 4, top: 12, params: { n: 5, frayed: [1, 3], snap: 210 }, coin: true },
-            { kind: 'rail', tier: 3, top: 14, params: { v: 'saw' } },
+            { kind: 'chain', tier: 4, top: 12, params: { n: 5, frayed: [1, 3], snap: 210 }, coin: true },   // level: a chain that drops lets you skip a vine
+            { kind: 'rail', tier: 3, top: 12, params: { v: 'saw' } },
             { kind: 'ball', tier: 5, top: 14, params: { v: 'pair' }, coin: true },
             { kind: 'rail', tier: 2, top: 13 },                 // a breather
             { kind: 'saw', tier: 5, top: 15, params: { v: 'twin' }, coin: true },   // the peak
