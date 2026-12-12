@@ -16,15 +16,15 @@
 export const RECIPES = [
     {
         id: 'j1', order: 121, after: 'b2', name: 'Monkey Business', icon: '🐵', theme: 'jungle', signature: 'pump',
-        brief: 'Learn the big pump: swing level, then up to a high ledge, rope to rope down the cliff, through a door, and a last long pump down.',
+        brief: 'Learn the big pump: swing level, pump down for a breather, through a door, rope to rope, then pump UP to the goal.',
         sections: [
-            { kind: 'pump', tier: 3, top: 14, coin: true },
-            { kind: 'pump', tier: 3, top: 14 },                 // up to the next pad
-            { kind: 'chain', tier: 3, top: 12, params: { n: 4 } },
+            { kind: 'pump', tier: 3, top: 13, coin: true },     // teach: level
+            { kind: 'pump', tier: 2, top: 13 },                 // a breather: down to a lower pad
             { kind: 'door', tier: 3, top: 15, coin: true },
-            { kind: 'pump', tier: 3, top: 15, coin: true },     // down to the goal
+            { kind: 'chain', tier: 4, top: 15, params: { n: 4 } },
+            { kind: 'pump', tier: 4, top: 15, coin: true },     // the peak: up to the goal
         ],
-        end: 16,
+        end: 13,
     },
     {
         id: 'j2', order: 122, after: 'j1', name: 'Snake Pit', icon: '🐍', theme: 'jungle', signature: 'beams',
@@ -43,7 +43,7 @@ export const RECIPES = [
         brief: 'Down the falls three times: each vine lower than the last, one of them frayed, and pump back up in between.',
         sections: [
             { kind: 'drop', tier: 3, top: 12, coin: true },
-            { kind: 'pump', tier: 3, top: 14 },                 // back up
+            { kind: 'pump', tier: 2, top: 14 },                 // back up (a breather)
             { kind: 'drop', tier: 3, top: 12, params: { v: 'frayed' } },
             { kind: 'ball', tier: 4, top: 15 },                 // up again
             { kind: 'drop', tier: 3, top: 13, params: { v: 'long' }, coin: true },
@@ -53,28 +53,28 @@ export const RECIPES = [
     },
     {
         id: 'j4', order: 124, after: 'j3', name: 'Lumberjack Line', icon: '🪓', theme: 'jungle', signature: 'hammer',
-        brief: 'Hammers: one, then two out of step, then one on the way down, with a saw between and the chase at the end.',
+        brief: 'Hammers: one, then a saw, one more up to a high ledge, the chase, and two hammers out of step to finish.',
         sections: [
-            { kind: 'hammer', tier: 3, top: 13, coin: true },
-            { kind: 'hammer', tier: 5, top: 13, params: { v: 'twin' } },
-            { kind: 'saw', tier: 4, top: 14 },
-            { kind: 'hammer', tier: 4, top: 12, coin: true },
-            { kind: 'chase', tier: 3, top: 15, coin: true },
+            { kind: 'hammer', tier: 3, top: 13, coin: true },    // teach: one hammer
+            { kind: 'saw', tier: 5, top: 13 },
+            { kind: 'hammer', tier: 3, top: 14, coin: true },    // a breather: one hammer, up to a higher pad
+            { kind: 'chase', tier: 4, top: 12 },
+            { kind: 'hammer', tier: 5, top: 12, params: { v: 'twin' }, coin: true },   // the peak: two hammers, down to the goal
         ],
         end: 15,
     },
     {
         id: 'j5', order: 125, after: 'j4', name: 'Lost Temple', icon: '🗿', theme: 'canopy', signature: 'door',
-        brief: 'The temple doors: one level, one high up, one far below, with a wrecking ball, barrels and a hammer between.',
+        brief: 'The temple doors: one level, one up high, one far below, with barrels and a hammer between and a wrecking ball last.',
         sections: [
-            { kind: 'door', tier: 3, top: 12, coin: true },
-            { kind: 'ball', tier: 5, top: 12 },
             { kind: 'door', tier: 3, top: 14, coin: true },
-            { kind: 'barrels', tier: 4, top: 12 },
-            { kind: 'door', tier: 3, top: 12 },
-            { kind: 'hammer', tier: 5, top: 15, coin: true },
+            { kind: 'barrels', tier: 3, top: 14 },
+            { kind: 'door', tier: 3, top: 14, coin: true },     // up to a high ledge
+            { kind: 'hammer', tier: 4, top: 12 },
+            { kind: 'door', tier: 3, top: 15 },                 // down to the deep one
+            { kind: 'ball', tier: 5, top: 16, coin: true },     // the peak
         ],
-        end: 15,
+        end: 16,
     },
     {
         id: 'j6', order: 126, after: 'j5', name: 'King of the Jungle', icon: '🦁', theme: 'canopy', signature: 'chain',
@@ -116,56 +116,56 @@ export const RECIPES = [
     },
     {
         id: 'j9', order: 129, after: 'j8', name: 'Gorilla Gauntlet', icon: '🦍', theme: 'jungle', signature: 'ball',
-        brief: 'Wrecking balls: one, then two swinging opposite ways up to a high ledge, then one on the way down.',
+        brief: 'Wrecking balls: one, a breather, a saw, one up to a high ledge, a door, and two swinging opposite ways to finish.',
         sections: [
             { kind: 'ball', tier: 4, top: 13, coin: true },
-            { kind: 'pump', tier: 3, top: 13 },
-            { kind: 'ball', tier: 5, top: 15, params: { v: 'pair' } },
-            { kind: 'saw', tier: 4, top: 13, coin: true },
-            { kind: 'ball', tier: 5, top: 13 },
-            { kind: 'door', tier: 3, top: 16, coin: true },
+            { kind: 'pump', tier: 2, top: 13 },                 // a breather, down
+            { kind: 'saw', tier: 4, top: 15 },
+            { kind: 'ball', tier: 5, top: 15 },                 // up to a higher pad
+            { kind: 'door', tier: 3, top: 13, coin: true },     // a breather before the end, down to the deep pad
+            { kind: 'ball', tier: 5, top: 15, params: { v: 'pair' }, coin: true },   // the peak: two balls (higher up, and down to the goal, nobody made it)
         ],
-        end: 16,
+        end: 15,
     },
     {
         id: 'j10', order: 130, after: 'j9', name: 'Midnight Canopy', icon: '🦉', theme: 'canopy', signature: 'chase',
-        brief: 'The spike chase three ways: along the canopy, down the falls, and a fast one down to a hammer, in the dark.',
+        brief: 'The spike chase three ways, in the dark: along the canopy, down the falls, down again, then beams with a saw under them.',
         sections: [
             { kind: 'chase', tier: 3, top: 12, coin: true },
-            { kind: 'beams', tier: 5, top: 12, params: { v: 'saw' } },
+            { kind: 'hammer', tier: 4, top: 12 },
             { kind: 'chase', tier: 3, top: 14, params: { v: 'down' } },
             { kind: 'pump', tier: 4, top: 16, coin: true },
             { kind: 'chase', tier: 4, top: 14 },                // (a chase to a higher pad: nobody makes it)
-            { kind: 'hammer', tier: 4, top: 15, coin: true },
+            { kind: 'beams', tier: 5, top: 15, params: { v: 'saw' }, coin: true },   // the peak
         ],
-        end: 13,
+        end: 15,
     },
     {
         id: 'j11', order: 131, after: 'j10', name: 'Volcano Run', icon: '🌋', theme: 'canopy', signature: 'rail',
-        brief: 'Rail vines over the lava: ride one past a rising saw, ride one down, and the worst hazards between rides.',
+        brief: 'Rail vines over the lava, with a frayed chain, two wrecking balls and twin saws between the rides.',
         sections: [
             { kind: 'rail', tier: 2, top: 12 },
-            { kind: 'ball', tier: 5, top: 12, params: { v: 'pair' }, coin: true },
+            { kind: 'chain', tier: 4, top: 12, params: { n: 5, frayed: [1, 3], snap: 210 }, coin: true },
             { kind: 'rail', tier: 3, top: 14, params: { v: 'saw' } },
-            { kind: 'chain', tier: 5, top: 14, params: { n: 5, frayed: [1, 3], snap: 210 }, coin: true },
-            { kind: 'rail', tier: 2, top: 12 },
-            { kind: 'saw', tier: 5, top: 15, params: { v: 'twin' }, coin: true },
+            { kind: 'ball', tier: 5, top: 14, params: { v: 'pair' }, coin: true },
+            { kind: 'rail', tier: 2, top: 13 },                 // a breather
+            { kind: 'saw', tier: 5, top: 15, params: { v: 'twin' }, coin: true },   // the peak
         ],
         end: 15,
     },
     {
         id: 'j12', order: 132, after: 'j11', name: 'Jungle Legend', icon: '🏆', theme: 'canopy', signature: 'remix',
-        brief: 'The finale: every hazard once, each in its hardest form, up and down the whole jungle.',
+        brief: 'The finale: every hazard once, getting harder all the way to two hammers at the very end.',
         sections: [
-            { kind: 'hammer', tier: 5, top: 12, params: { v: 'twin' }, coin: true },
-            { kind: 'beams', tier: 5, top: 12, params: { v: 'saw' } },
-            { kind: 'ball', tier: 5, top: 14, params: { v: 'pair' } },
-            { kind: 'drop', tier: 3, top: 14, params: { v: 'frayed' } },
-            { kind: 'saw', tier: 5, top: 16, coin: true },
-            { kind: 'barrels', tier: 4, top: 14, params: { v: 'twin' } },
-            { kind: 'chain', tier: 5, top: 14, params: { n: 5, frayed: [1, 3], snap: 200 } },
-            { kind: 'chase', tier: 4, top: 13, coin: true },
+            { kind: 'drop', tier: 3, top: 12, params: { v: 'frayed' } },
+            { kind: 'barrels', tier: 4, top: 14, params: { v: 'twin' }, coin: true },
+            { kind: 'chase', tier: 3, top: 14 },                // a breather (as breathers go)
+            { kind: 'saw', tier: 5, top: 14 },
+            { kind: 'beams', tier: 5, top: 16, params: { v: 'saw' } },
+            { kind: 'chain', tier: 4, top: 16, params: { n: 5, frayed: [1, 3], snap: 210 } },   // a breather between the brutal ones
+            { kind: 'ball', tier: 5, top: 16, params: { v: 'pair' }, coin: true },
+            { kind: 'hammer', tier: 5, top: 16, params: { v: 'twin' }, coin: true },   // the peak: last, up to the goal
         ],
-        end: 13,
+        end: 14,
     },
 ];

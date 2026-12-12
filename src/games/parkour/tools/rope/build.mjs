@@ -169,6 +169,25 @@ export function varietyCheck(recipes) {
     return miss;
 }
 
+// ---- pacing: the difficulty curve (1 − the typical-kid score, section by section) must rise, dip once, peak late.
+// Rhythm groups and the tension curve (see .claude/skills/level-design/SKILL.md): not flat, not front-loaded, never
+// three brutal beats in a row. Short courses (< 4 sections) and remixes are exempt from the dip.
+const BRUTAL = 1 - TIERS[5][1];                 // a section at least this hard is tier-5 hard
+const SPARK = '▁▂▃▄▅▆▇█';
+export const curveOf = ds => ds.map(d => SPARK[Math.max(0, Math.min(7, Math.round((d - 0.2) / 0.6 * 7)))]).join('');
+export function pacingCheck(id, ds, remix = false) {
+    const n = ds.length, miss = [];
+    if (n < 4) return miss;
+    const third = Math.max(1, Math.floor(n / 3)), avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+    const max = Math.max(...ds), peak = ds.lastIndexOf(max);
+    if (avg(ds.slice(-third)) < avg(ds.slice(0, third)) - 0.02) miss.push(`${id}: it gets easier (the last third is easier than the first): put the hardest beats late`);
+    if (peak < Math.floor(n / 2)) miss.push(`${id}: its hardest section is #${peak + 1} of ${n}: the peak goes in the second half`);
+    if (ds[0] >= max - 0.02 && n > 1) miss.push(`${id}: it opens at its hardest: start a tier lower`);
+    if (!remix && !ds.slice(1, peak + 1).some((d, i) => d < ds[i] - 0.04)) miss.push(`${id}: no breather before the peak: one section a tier easier than the one before it`);
+    for (let i = 2; i < n; i++) if (ds[i] >= BRUTAL && ds[i - 1] >= BRUTAL && ds[i - 2] >= BRUTAL) { miss.push(`${id}: three brutal sections in a row (#${i - 1}–#${i + 1}): put a breather between`); break; }
+    return miss;
+}
+
 // ---- build the recipes
 const pick = names.length ? RECIPES.filter(r => names.includes(r.id)) : RECIPES;
 if (names.length && pick.length !== names.length) { console.log(`no recipe for: ${names.filter(n => !RECIPES.some(r => r.id === n)).join(' ')}`); process.exit(1); }
@@ -176,7 +195,7 @@ if (names.length && pick.length !== names.length) { console.log(`no recipe for: 
 // every recipe's coin count, for all the recipes at once. Any miss stops the build here, before the slow proofs, so one
 // run lists every recipe fix instead of one proof-length rerun per miss.
 {
-    const miss = [];
+    const miss = [], curves = {};
     for (const r of pick) {
         const coins = r.sections.filter(s => s.coin).length;
         if (coins !== 3) miss.push(`${r.id}: a course has exactly 3 coins (this recipe asks for ${coins})`);
@@ -184,13 +203,19 @@ if (names.length && pick.length !== names.length) { console.log(`no recipe for: 
             const K = KINDS[sec.kind], at = `${r.id} ${'ABCDEFGHIJKLMNOP'[i]} ${sec.kind}${sec.params.v ? `:${sec.params.v}` : ''}`;
             if (K && sec.params.v && !(K.variants || []).includes(sec.params.v)) { miss.push(`${at}: no variant '${sec.params.v}' (${sec.kind} has: ${(K.variants || []).join(', ') || 'none'})`); return; }
             if (!K) { miss.push(`${at}: no such kind (have: ${Object.keys(KINDS).join(', ')})`); return; }
-            if (sec.knob != null) return;
+            if (sec.knob != null) { (curves[r.id] ||= [])[i] = 1 - score(kidOf(sec.kind, sec.knob, sec.params)); return; }
             const [lo, hi] = TIERS[sec.tier ?? 2];
             const sc = K.knob.values.map(v => ({ v, sc: score(kidOf(sec.kind, v, sec.params)) }));
-            if (sc.some(x => x.sc >= lo && x.sc <= hi)) return;
+            const inBand = sc.filter(x => x.sc >= lo && x.sc <= hi).sort((a, b) => Math.abs(a.sc - (lo + hi) / 2) - Math.abs(b.sc - (lo + hi) / 2));
+            if (inBand.length) { (curves[r.id] ||= [])[i] = 1 - inBand[0].sc; return; }
             const fits = Object.keys(TIERS).filter(t => sc.some(x => x.sc >= TIERS[t][0] && x.sc <= TIERS[t][1]));
             miss.push(`${at} tier ${sec.tier ?? 2}: no ${K.knob.name} fits (${sc.map(x => `${x.v}→${x.sc.toFixed(2)}`).join(' ')}); this kind can do tier ${fits.join('/') || 'none'}`);
         });
+    }
+    for (const r of pick) if (curves[r.id]?.filter(d => d != null).length === r.sections.length) {
+        const m = pacingCheck(r.id, curves[r.id], r.signature === 'remix');
+        if (flags.has('--tiers') || m.length) console.log(`  ${r.id.padEnd(4)} pacing ${curveOf(curves[r.id])}${m.length ? '' : ' ✓'}`);
+        miss.push(...m);
     }
     // variety is judged across every recipe (not just the ones built now): a new course mustn't copy an old one
     miss.push(...varietyCheck(RECIPES));
@@ -205,9 +230,10 @@ const built = {};
 for (const r of pick) {
     const parts = [], lines = [];
     let goal = 1.5, all = 1.5, legS = 1, legC = 1, runS = 1, runC = 1;
-    const legs = [];
+    const legs = [], curve = [];
     withHeights(r).forEach((sec, i) => {
         const res = resolve(sec, `${r.id} section ${i + 1}`);
+        curve.push(1 - score(res.kid));
         parts.push({ kind: sec.kind, knob: res.knob, params: sec.params, coin: !!sec.coin, flag: sec.flag, sign: sec.sign });
         if (res.proof) { goal += res.proof.sec; all += sec.coin ? res.proof.coinSec : res.proof.sec; }
         if (i > 0 && sec.flag !== false) { legs.push([legS, legC]); legS = 1; legC = 1; }
@@ -217,6 +243,9 @@ for (const r of pick) {
         if (!res.proof || res.bandMiss) failed++;
     });
     legs.push([legS, legC]);
+    const pace = pacingCheck(r.id, curve, r.signature === 'remix');
+    lines.push(`  pacing ${curveOf(curve)} (difficulty, section by section)${pace.length ? `\n  FAIL ${pace.join('; ')}` : ''}`);
+    if (pace.length) failed++;
     const coins = r.sections.filter(s => s.coin).length;
     if (coins !== 3) { lines.push(`  FAIL a course has exactly 3 coins (this recipe asks for ${coins})`); failed++; }
     const par = r.par ?? Math.ceil(Math.max(goal, all) * 1.5);
