@@ -900,7 +900,7 @@ export const JUNGLE_COURSES = [
         needs: ['Ar', 'Bv2', 'Bv4', 'Cr', 'Dv2', 'Dv3', 'Er', 'Fv2'],
         _head: ['J11 · Volcano Run: whole run ≈ skilled 14%, careless 0% (estimated from the sections alone; node tools/kid.mjs j11 measures the course)', '  A  a vine on a rail: catch it as it passes, ride it over the long pit (period 300)', '  B  rope to rope over the spikes, n vines, some frayed (gap 11, coin)', '  C  a vine on a rail: catch it as it passes, ride it over the long pit [saw] (period 300, pad 12 → 14)', '  D  a wrecking ball swings through the gap between two vines [pair] (period 200, pad 14 → 13, coin)', '  E  a vine on a rail: catch it as it passes, ride it over the long pit (period 300, pad 13 → 15)', '  F  a buzzsaw rides up and down the gap between two vines [twin] (period 150, pad 15 → 15, coin)'],
     },
-    // J12 · Jungle Legend: whole run ≈ skilled 7%, careless 0% (estimated from the sections alone; node tools/kid.mjs j12 measures the course)
+    // J12 · Jungle Legend: whole run ≈ skilled 8%, careless 0% (estimated from the sections alone; node tools/kid.mjs j12 measures the course)
     //   A  down the falls: each vine hangs lower than the last [frayed] (gap 13, pad 12 → 14)
     //   B  vine to a small island with a barrel on it, then the next vine over the barrel [twin] (wide 6, pad 14 → 14, coin)
     //   C  the spike chase sweeps after you along a vine chain: don't stop (speed 6, pad 14 → 14)
@@ -908,7 +908,7 @@ export const JUNGLE_COURSES = [
     //   E  spiky beams between the vines: fly low, not high [saw] (wide 4, pad 16 → 16)
     //   F  rope to rope over the spikes, n vines, some frayed (gap 11, pad 16 → 16)
     //   G  a wrecking ball swings through the gap between two vines [pair] (period 200, pad 16 → 16, coin)
-    //   H  a hammer swings between two vines: go while it's away [twin] (amp 0.32, pad 16 → 16, coin)
+    //   H  a hammer swings between two vines: go while it's away [twin] (amp 0.28, pad 16 → 16, coin)
     {
         id: 'j12',
         order: 132,
@@ -917,7 +917,7 @@ export const JUNGLE_COURSES = [
         theme: 'canopy',
         icon: '🏆',
         brief: 'The finale: every hazard once, getting harder all the way to two hammers at the very end.',
-        par: { seconds: 111 },
+        par: { seconds: 112 },
         bonus: true,
         map: [
             '##########################################################################################################################################################################################################################################################################################################################################################################################',
@@ -996,14 +996,14 @@ export const JUNGLE_COURSES = [
             { type: 'flag', id: 'f7', x: 321, y: 15 },
             { type: 'sign', x: 324.5, y: 11, text: 'TWO HAMMERS: ONE GOES, ONE COMES' },
             { type: 'vine', id: 'Hv1', x: 332.5, y: 7, len: 10 },
-            { type: 'hammer', id: 'Hham', x: 339.25, y: 5, len: 8, amp: 0.32, period: 240 },
+            { type: 'hammer', id: 'Hham', x: 339.25, y: 5, len: 8, amp: 0.28, period: 240 },
             { type: 'vine', id: 'Hv2', x: 346, y: 7, len: 10 },
-            { type: 'hammer', id: 'Hham2', x: 352.75, y: 5, len: 8, amp: 0.32, period: 240, phase: 120 },
+            { type: 'hammer', id: 'Hham2', x: 352.75, y: 5, len: 8, amp: 0.28, period: 240, phase: 120 },
             { type: 'vine', id: 'Hv3', x: 359.5, y: 7, len: 10 },
             { type: 'coin', id: 'k3', x: 349.5, y: 12 },
         ],
         route: ['f1', 'k1', 'f2', 'f3', 'f4', 'f5', 'f6', 'k2', 'f7', 'k3'],
         needs: ['Av1', 'Bv3', 'Cv2', 'Dv2', 'Ev1', 'Fv2', 'Fv4', 'Gv2', 'Gv3', 'Hv2', 'Hv3'],
-        _head: ['J12 · Jungle Legend: whole run ≈ skilled 7%, careless 0% (estimated from the sections alone; node tools/kid.mjs j12 measures the course)', '  A  down the falls: each vine hangs lower than the last [frayed] (gap 13, pad 12 → 14)', '  B  vine to a small island with a barrel on it, then the next vine over the barrel [twin] (wide 6, pad 14 → 14, coin)', '  C  the spike chase sweeps after you along a vine chain: don\'t stop (speed 6, pad 14 → 14)', '  D  a buzzsaw rides up and down the gap between two vines (period 150, pad 14 → 16)', '  E  spiky beams between the vines: fly low, not high [saw] (wide 4, pad 16 → 16)', '  F  rope to rope over the spikes, n vines, some frayed (gap 11, pad 16 → 16)', '  G  a wrecking ball swings through the gap between two vines [pair] (period 200, pad 16 → 16, coin)', '  H  a hammer swings between two vines: go while it\'s away [twin] (amp 0.32, pad 16 → 16, coin)'],
+        _head: ['J12 · Jungle Legend: whole run ≈ skilled 8%, careless 0% (estimated from the sections alone; node tools/kid.mjs j12 measures the course)', '  A  down the falls: each vine hangs lower than the last [frayed] (gap 13, pad 12 → 14)', '  B  vine to a small island with a barrel on it, then the next vine over the barrel [twin] (wide 6, pad 14 → 14, coin)', '  C  the spike chase sweeps after you along a vine chain: don\'t stop (speed 6, pad 14 → 14)', '  D  a buzzsaw rides up and down the gap between two vines (period 150, pad 14 → 16)', '  E  spiky beams between the vines: fly low, not high [saw] (wide 4, pad 16 → 16)', '  F  rope to rope over the spikes, n vines, some frayed (gap 11, pad 16 → 16)', '  G  a wrecking ball swings through the gap between two vines [pair] (period 200, pad 16 → 16, coin)', '  H  a hammer swings between two vines: go while it\'s away [twin] (amp 0.28, pad 16 → 16, coin)'],
     },
 ];

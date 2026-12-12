@@ -433,4 +433,6 @@
 "hammer|0.36|{\"v\":\"twin\",\"top\":16,\"land\":14}|7f4d2c4d20|{\"type\":\"coin\",\"id\":\"k1\",\"x\":31.5,\"y\":12}|Av2,Av3":{"found":true,"sec":10.27,"needs":{"v2":"undecided","v3":"undecided"},
 "coin":true,"coinSec":11.25},
 "hammer|0.32|{\"v\":\"twin\",\"top\":16,\"land\":16}|f6448e18d6|{\"type\":\"coin\",\"id\":\"k1\",\"x\":31.5,\"y\":12}|Av2,Av3":{"found":true,"sec":10.98,"needs":{"v2":"undecided","v3":"undecided"},
-"coin":true,"coinSec":10.95}}}
+"coin":true,"coinSec":10.95},
+"hammer|0.28|{\"v\":\"twin\",\"top\":16,\"land\":16}|5ebbffc9b4|{\"type\":\"coin\",\"id\":\"k1\",\"x\":31.5,\"y\":12}|Av2,Av3":{"found":true,"sec":9.3,"needs":{"v2":"undecided","v3":"undecided"},
+"coin":true,"coinSec":11.53}}}
