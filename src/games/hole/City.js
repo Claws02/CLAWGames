@@ -11,6 +11,13 @@
 //   drawView(ctx, w, i, rect) one player's camera, clipped to rect
 //   sizeOf(p)                 how big a hole is (1.0× at the start)
 //
+// Solo extras (all optional, so the arcade and online rounds are unchanged):
+//   players[i]: startSize (×), speed (×), reach (×), skin (a SKINS id)
+//   mods: { gold, rush, landmarks, hunt }  today's twist (see MODS)
+// Rare tiles hold a LANDMARK (big-top, skyscraper, city hall, stadium) that
+// only a 6–9× hole can swallow, and a few props are GOLDEN. Gulp events
+// carry the kind, so the solo card can count missions.
+//
 // No DOM, no clocks: the shell (Play.js) owns the loop, the canvas and the
 // sounds. The city is the same from the same seed, and the rival's choices
 // come from the seeded generator, so every phone in an online round gets the
@@ -42,19 +49,20 @@ function _hash(w, x, y, n = 0) {
 }
 
 // ── The world ────────────────────────────────────────────────────────────────
-export function createCity({ seed = 20261212, players = [{ name: 'P1', color: '#219a70' }], rival = true } = {}) {
+export function createCity({ seed = 20261212, players = [{ name: 'P1', color: '#219a70' }], rival = true, mods = {} } = {}) {
     const n = players.length;
     const w = {
-        seed: seed | 0, tiles: new Map(), t: 0, rng: _rng(seed ^ 0x9e3779b9),
-        rival: null, rivalOn: rival, rivalTimer: 4.5, rivalsEaten: 0,
+        seed: seed | 0, tiles: new Map(), t: 0, rng: _rng(seed ^ 0x9e3779b9), mods: { ...mods },
+        rival: null, rivalOn: rival, rivalTimer: mods.hunt ? 2.5 : 4.5, rivalsEaten: 0,
         popups: [], events: [], views: players.map(() => ({ w: 400, h: 400 })),
         players: players.map((p, i) => {
             const a = n === 1 ? 0 : (i / n) * Math.PI * 2, d = n === 1 ? 0 : 140;
             const x = Math.cos(a) * d, y = Math.sin(a) * d;
             return {
                 id: i, name: p.name, rim: p.color, glint: p.glint || '#ffffffaa',
-                x, y, vx: 0, vy: 0, r: BASE_R, heading: 0, pulse: 0, score: 0, kos: 0,
-                respawn: 0, invuln: 0, danger: 0, falling: [], best: 1,
+                x, y, vx: 0, vy: 0, r: BASE_R * clamp(p.startSize || 1, 1, 4), heading: 0, pulse: 0, score: 0, kos: 0,
+                speedMul: p.speed || 1, reach: p.reach || 1, skin: SKINS[p.skin] || null,
+                respawn: 0, invuln: 0, danger: 0, falling: [], best: clamp(p.startSize || 1, 1, 4),
                 cam: { x, y, zoom: 0.92 },
             };
         }),
@@ -69,8 +77,20 @@ function _tile(w, tx, ty) {
     out = [];
     const h = (x, y, k) => _hash(w, x, y, k);
     const ox = tx * TILE, oy = ty * TILE;
+    // A landmark fills a whole block now and then (never right next to the start).
+    const lmChance = w.mods.landmarks ? 0.22 : 0.08;
+    const landmark = Math.abs(tx) + Math.abs(ty) >= 2 && h(tx, ty, 40) < lmChance;
+    if (landmark) {
+        const L = LANDMARKS[Math.floor(h(tx * 3, ty * 5, 41) * LANDMARKS.length)];
+        const cx = ox + TILE / 2, cy = oy + TILE / 2;
+        out.push({ kind: L.kind, x: cx, y: cy, r: L.r, rot: 0, tier: 5, landmark: true, color: L.color });
+        [[ox + 84, oy + 84], [ox + TILE - 84, oy + 84], [ox + 84, oy + TILE - 84], [ox + TILE - 84, oy + TILE - 84]].forEach(([x, y], idx) => {
+            out.push({ kind: 'tree', x, y, r: 14, rot: idx, tier: 1 });
+            out.push({ kind: idx % 2 ? 'lamp' : 'bench', x: x + (x < cx ? 26 : -26), y, r: idx % 2 ? 7 : 10, rot: Math.PI / 2, tier: 1 });
+        });
+    }
     // Four quadrants inside each tile: a park, shops and cottages, or one big building.
-    for (let qy = 0; qy < 2; qy++) for (let qx = 0; qx < 2; qx++) {
+    if (!landmark) for (let qy = 0; qy < 2; qy++) for (let qx = 0; qx < 2; qx++) {
         const qLeft = ox + 60 + qx * 268, qTop = oy + 60 + qy * 268, qSize = 252;
         const qCx = qLeft + qSize / 2, qCy = qTop + qSize / 2;
         const roll = h(tx * 7 + qx * 3, ty * 11 + qy * 5, 1);
@@ -107,7 +127,8 @@ function _tile(w, tx, ty) {
         }
     }
     // Cars, vans and buses along the roads (most of them driving), hydrants and bins.
-    for (let k = 0; k < 14; k++) {
+    const cars = w.mods.rush ? 22 : 14;
+    for (let k = 0; k < cars; k++) {
         const horiz = h(tx * 29 + k, ty * 17 + k, 20) > 0.5;
         const along = lerp(80, TILE - 80, h(tx * 19 + k, ty * 23 + k, 21));
         const lane = h(tx + k * 11, ty - k * 7, 22) > 0.5 ? 22 : TILE - 22;
@@ -119,8 +140,11 @@ function _tile(w, tx, ty) {
         const dir = lane < TILE / 2 ? 1 : -1;
         const drives = (kind === 'car' || kind === 'van' || kind === 'bus') && h(tx + k, ty - k, 25) > 0.35;
         out.push({ kind, x: ox + (horiz ? along : lane), y: oy + (horiz ? lane : along), r, color: CAR_COLORS[Math.floor(h(tx + k, ty + k, 24) * CAR_COLORS.length)],
-            rot: horiz ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2), drive: drives ? (kind === 'bus' ? 28 : 42) : 0, tier });
+            rot: horiz ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2), drive: drives ? (kind === 'bus' ? 28 : 42) * (w.mods.rush ? 1.45 : 1) : 0, tier });
     }
+    // Golden things: a few small props and cars shine, and are worth a lot more.
+    const goldChance = w.mods.gold ? 0.11 : 0.022;
+    out.forEach((o, k) => { if (o.tier <= 2 && h(tx * 31 + k, ty * 37 - k, 42) < goldChance) o.gold = true; });
     w.tiles.set(id, out);
     return out;
 }
@@ -151,10 +175,39 @@ function _live(w) {
 
 // ── Rules ────────────────────────────────────────────────────────────────────
 export function edible(o, holeR) {
-    return holeR > (o.kind === 'building' ? o.r * 1.06 : o.kind === 'shop' ? o.r * 1.12 : o.r * 1.18);
+    return holeR > (o.kind === 'building' || o.landmark ? o.r * 1.06 : o.kind === 'shop' ? o.r * 1.12 : o.r * 1.18);
 }
 
-const GROWTH = { hydrant: 0.16, lamp: 0.17, bin: 0.2, bench: 0.24, planter: 0.24, tree: 0.34, car: 0.68, van: 1.05, kiosk: 1.2, gazebo: 1.38, bus: 1.85, shop: 2.8, building: 5.4 };
+/** The four landmarks, smallest first: what size of hole each one needs is r × 1.06 / BASE_R. */
+export const LANDMARKS = [
+    { kind: 'bigtop', name: 'Big Top', icon: '🎪', r: 122, color: '#e4574f' },
+    { kind: 'tower', name: 'Skyscraper', icon: '🏙️', r: 146, color: '#6f8fb8' },
+    { kind: 'hall', name: 'City Hall', icon: '🏛️', r: 160, color: '#e9dcc0' },
+    { kind: 'stadium', name: 'Stadium', icon: '🏟️', r: 178, color: '#8ea9b8' },
+];
+export const landmarkInfo = kind => LANDMARKS.find(L => L.kind === kind) || null;
+
+/** Today's twist: a round can carry one of these (the solo card picks; online rounds never do). */
+export const MODS = {
+    gold: { name: 'Gold Rush', icon: '✨', blurb: 'Five times the golden things.' },
+    rush: { name: 'Rush Hour', icon: '🚗', blurb: 'More traffic, driving faster.' },
+    landmarks: { name: 'Landmark Day', icon: '🏟️', blurb: 'Landmarks on every other block.' },
+    hunt: { name: 'Rival Hunt', icon: '😈', blurb: 'The Rival comes sooner and grows faster.' },
+};
+
+/** Hole looks for the solo card. Each is a rim, a glint and the colours inside. */
+export const SKINS = {
+    classic: { name: 'Classic', rim: '#219a70', glint: '#73e2b7', core: ['#081014', '#132229', '#213842'] },
+    ocean: { name: 'Ocean', rim: '#1f7fd1', glint: '#8fd3ff', core: ['#03121f', '#0b2a44', '#14456b'] },
+    sunset: { name: 'Sunset', rim: '#f07a3a', glint: '#ffd08a', core: ['#1a0b10', '#3a1426', '#5c2240'] },
+    candy: { name: 'Candy', rim: '#e0569b', glint: '#ffc2e2', core: ['#160a14', '#2e1230', '#4a1d4c'], stripes: '#ffffff' },
+    galaxy: { name: 'Galaxy', rim: '#7b5cff', glint: '#d9ccff', core: ['#05030f', '#160f3a', '#2b1f6b'], stars: true },
+    magma: { name: 'Magma', rim: '#ff5a1f', glint: '#ffe066', core: ['#1a0500', '#4a0f02', '#8a2a05'], glow: 'rgba(255,120,30,.35)' },
+    blackhole: { name: 'Black Hole', rim: '#f5c242', glint: '#fff3c4', core: ['#000000', '#05050a', '#151020'], swirl: true },
+};
+
+const GROWTH = { hydrant: 0.16, lamp: 0.17, bin: 0.2, bench: 0.24, planter: 0.24, tree: 0.34, car: 0.68, van: 1.05, kiosk: 1.2, gazebo: 1.38, bus: 1.85, shop: 2.8, building: 5.4,
+    bigtop: 14, tower: 17, hall: 19, stadium: 22 };
 function _growth(o, holeR) {
     // Small things barely move a big hole: hunt bigger prey.
     return (GROWTH[o.kind] || 0.18) * clamp((o.r / holeR) * 2, 0.1, 1) / (1 + (holeR - BASE_R) * 0.018);
@@ -194,7 +247,7 @@ export function step(w, dt, inputs = []) {
         let { dx = 0, dy = 0 } = inputs[p.id] || {};
         const mag = Math.hypot(dx, dy);
         if (mag > 1) { dx /= mag; dy /= mag; }
-        const speed = 260 * Math.pow(p.r / BASE_R, 0.22), acc = 1 - Math.exp(-dt * 10);
+        const speed = 260 * p.speedMul * Math.pow(p.r / BASE_R, 0.22), acc = 1 - Math.exp(-dt * 10);
         p.vx += (dx * speed - p.vx) * acc; p.vy += (dy * speed - p.vy) * acc;
         if (mag < 0.05) { const drag = Math.exp(-dt * 6); p.vx *= drag; p.vy *= drag; }
         p.x += p.vx * dt; p.y += p.vy * dt;
@@ -219,15 +272,17 @@ export function step(w, dt, inputs = []) {
         }
         for (const p of P) {
             if (p.respawn > 0 || !edible(o, p.r)) continue;
-            if (Math.hypot(o.x - p.x, o.y - p.y) < Math.max(p.r * 0.88, p.r - o.r * 0.15)) {
+            if (Math.hypot(o.x - p.x, o.y - p.y) < Math.max(p.r * 0.88, p.r - o.r * 0.15) * p.reach) {
                 o.eaten = true;
                 p.falling.push({ obj: o, x: o.x, y: o.y, rot: o.rot || 0, spin: (w.rng() > 0.5 ? 1 : -1) * (3 + w.rng() * 3), t: 0 });
                 p.score += 1;
                 p.r = Math.min(MAX_R, p.r + _growth(o, p.r));
                 p.best = Math.max(p.best, sizeOf(p));
                 p.pulse = 1;
-                w.popups.push({ x: o.x, y: o.y, vy: -38, life: 1, color: p.rim, text: o.tier >= 4 ? 'HUGE!' : o.tier === 3 ? 'YUM!' : '+1' });
-                w.events.push({ type: 'gulp', p: p.id, tier: o.tier });
+                const lm = o.landmark ? landmarkInfo(o.kind) : null;
+                w.popups.push({ x: o.x, y: o.y, vy: -38, life: lm ? 2 : 1, color: o.gold ? '#c28a00' : p.rim,
+                    text: lm ? `${lm.icon} ${lm.name.toUpperCase()}!` : o.gold ? 'GOLD!' : o.tier >= 4 ? 'HUGE!' : o.tier === 3 ? 'YUM!' : '+1' });
+                w.events.push({ type: 'gulp', p: p.id, tier: o.tier, kind: o.kind, gold: !!o.gold, landmark: !!o.landmark });
                 break;
             }
         }
@@ -252,7 +307,7 @@ export function step(w, dt, inputs = []) {
         if (w.rivalTimer <= 0) _spawnRival(w);
     } else if (w.rival) {
         const r = w.rival;
-        r.r = Math.min(MAX_R, r.r + (0.1 + w.rivalsEaten * 0.025) * dt);
+        r.r = Math.min(MAX_R, r.r + (0.1 + w.rivalsEaten * 0.025) * (w.mods.hunt ? 2 : 1) * dt);
         if (r.pulse > 0) r.pulse = Math.max(0, r.pulse - dt * 4);
         let target = null, best = Infinity, flee = null;
         for (const p of P) {
@@ -417,8 +472,94 @@ function _shape(ctx, o, scale = 1, alpha = 1) {
         _box(ctx, -5, -6, 10, 12, 3, '#dc6357'); _box(ctx, -7, -2, 14, 4, 2, '#c54942');
     } else if (k === 'bin') {
         _box(ctx, -7, -8, 14, 16, 3, '#678c85'); ctx.fillStyle = '#416962'; ctx.fillRect(-8, -8, 16, 3.5);
-    }
+    } else if (o.landmark) _landmark(ctx, o);
     ctx.restore();
+}
+
+// ── Landmarks (drawn centred, top-down, in the same flat style) ──
+function _landmark(ctx, o) {
+    const r = o.r, k = o.kind;
+    if (k === 'bigtop') {   // a circus tent: red and white wedges, a pole and a flag
+        _dot(ctx, 12, 16, r, 'rgba(24,56,40,.18)');
+        _dot(ctx, 0, 0, r, '#b8322c');
+        const n = 14;
+        for (let i = 0; i < n; i++) {
+            const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+            ctx.fillStyle = i % 2 ? '#fff4e6' : '#e4574f';
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r * 0.93, a0, a1); ctx.closePath(); ctx.fill();
+        }
+        for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * Math.PI * 2; _dot(ctx, Math.cos(a) * r * 0.96, Math.sin(a) * r * 0.96, r * 0.07, i % 2 ? '#f2c14e' : '#fff4e6'); }
+        ctx.strokeStyle = 'rgba(120,30,25,.35)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, Math.PI * 2); ctx.stroke();
+        _dot(ctx, 0, 0, r * 0.12, '#f2c14e'); _dot(ctx, 0, 0, r * 0.06, '#8a5a1c');
+        ctx.fillStyle = '#2f9bd6'; ctx.beginPath(); ctx.moveTo(2, -4); ctx.lineTo(r * 0.3, -r * 0.12); ctx.lineTo(2, -r * 0.2); ctx.closePath(); ctx.fill();
+    } else if (k === 'tower') {   // a skyscraper: stepped setbacks, glass, a helipad on top
+        const s = r * 0.9;
+        _box(ctx, -s + 34, -s + 40, s * 2, s * 2, 14, 'rgba(24,56,40,.22)');
+        _box(ctx, -s, -s, s * 2, s * 2, 12, '#55739b');
+        _box(ctx, -s + 8, -s + 8, s * 2 - 16, s * 2 - 16, 10, '#6f8fb8');
+        ctx.strokeStyle = 'rgba(205,232,250,.55)'; ctx.lineWidth = 2;
+        for (let g = -s + 22; g < s - 14; g += 22) { ctx.beginPath(); ctx.moveTo(g, -s + 10); ctx.lineTo(g, s - 10); ctx.stroke(); }
+        const m = s * 0.66;
+        _box(ctx, -m + 10, -m + 12, m * 2, m * 2, 10, 'rgba(24,40,60,.25)');
+        _box(ctx, -m, -m, m * 2, m * 2, 10, '#8fb0d6');
+        ctx.strokeStyle = 'rgba(255,255,255,.5)';
+        for (let g = -m + 18; g < m - 10; g += 18) { ctx.beginPath(); ctx.moveTo(-m + 8, g); ctx.lineTo(m - 8, g); ctx.stroke(); }
+        const t = s * 0.36;
+        _box(ctx, -t + 6, -t + 8, t * 2, t * 2, 8, 'rgba(24,40,60,.25)');
+        _box(ctx, -t, -t, t * 2, t * 2, 8, '#c9dbef');
+        _dot(ctx, 0, 0, t * 0.78, '#3f4d5c');
+        ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, t * 0.62, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.font = `900 ${Math.round(t * 0.8)}px Nunito, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('H', 0, 2); ctx.textBaseline = 'alphabetic';
+        [[-s + 14, -s + 14], [s - 14, -s + 14], [-s + 14, s - 14], [s - 14, s - 14]].forEach(([x, y]) => _dot(ctx, x, y, 5, '#ff5964'));
+    } else if (k === 'hall') {   // city hall: steps, a ring of columns, a ribbed dome with a gold top
+        const s = r * 0.92;
+        _box(ctx, -s + 14, -s + 18, s * 2, s * 2, 16, 'rgba(24,56,40,.18)');
+        _box(ctx, -s, -s, s * 2, s * 2, 16, '#d8cba9');
+        _box(ctx, -s + 12, -s + 12, s * 2 - 24, s * 2 - 24, 12, '#eee3c8');
+        ctx.fillStyle = 'rgba(150,130,95,.35)';
+        for (let i = 0; i < 4; i++) ctx.fillRect(-s * 0.4, s - 12 - i * 9, s * 0.8, 4);
+        const cr = s * 0.72;
+        for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; _dot(ctx, Math.cos(a) * cr, Math.sin(a) * cr, s * 0.055, '#fffaf0'); }
+        _dot(ctx, 6, 8, s * 0.6, 'rgba(60,50,30,.18)');
+        _dot(ctx, 0, 0, s * 0.6, '#6fa89a');
+        ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 3;
+        for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * s * 0.12, Math.sin(a) * s * 0.12); ctx.lineTo(Math.cos(a) * s * 0.58, Math.sin(a) * s * 0.58); ctx.stroke(); }
+        _dot(ctx, -s * 0.16, -s * 0.18, s * 0.22, 'rgba(255,255,255,.18)');
+        _dot(ctx, 0, 0, s * 0.12, '#f2c14e'); _dot(ctx, 0, 0, s * 0.05, '#fff3c4');
+    } else if (k === 'stadium') {   // a stadium: stands, a running track, a striped pitch
+        const rx = r, ry = r * 0.84;
+        const oval = (a, b, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(0, 0, a, b, 0, 0, Math.PI * 2); ctx.fill(); };
+        ctx.fillStyle = 'rgba(24,56,40,.2)'; ctx.beginPath(); ctx.ellipse(14, 18, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        oval(rx, ry, '#7d8f9c');
+        const seats = ['#e4574f', '#f2c14e', '#2f9bd6', '#e4574f', '#f2c14e', '#2f9bd6'];
+        for (let i = 0; i < 24; i++) {
+            const a0 = (i / 24) * Math.PI * 2, a1 = ((i + 1) / 24) * Math.PI * 2 - 0.02;
+            ctx.fillStyle = seats[i % seats.length];
+            ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.94, ry * 0.94, 0, a0, a1); ctx.ellipse(0, 0, rx * 0.74, ry * 0.74, 0, a1, a0, true); ctx.closePath(); ctx.fill();
+        }
+        oval(rx * 0.72, ry * 0.72, '#c9714f');
+        oval(rx * 0.6, ry * 0.6, '#4fa463');
+        ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.6, ry * 0.6, 0, 0, Math.PI * 2); ctx.clip();
+        ctx.fillStyle = '#5cb572';
+        for (let x = -rx; x < rx; x += 28) ctx.fillRect(x, -ry, 14, ry * 2);
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 3;
+        ctx.strokeRect(-rx * 0.42, -ry * 0.36, rx * 0.84, ry * 0.72);
+        ctx.beginPath(); ctx.moveTo(0, -ry * 0.36); ctx.lineTo(0, ry * 0.36); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, ry * 0.13, 0, Math.PI * 2); ctx.stroke();
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => _dot(ctx, sx * rx * 0.78, sy * ry * 0.78, 7, '#fff0a6'));
+    }
+}
+
+/** A gold halo under a golden thing, and sparkles that turn over it. */
+function _goldUnder(ctx, o) { _dot(ctx, 0, 0, o.r + 7, 'rgba(255,205,60,.45)'); _dot(ctx, 0, 0, o.r + 2, '#f5c242'); }
+function _sparkle(ctx, x, y, s, a) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = '#fffbe6';
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const rr = i % 2 ? s * 0.3 : s, aa = (i / 8) * Math.PI * 2; ctx.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr); }
+    ctx.closePath(); ctx.fill(); ctx.restore();
 }
 
 function _hole(ctx, w, p, zoom) {
@@ -426,10 +567,31 @@ function _hole(ctx, w, p, zoom) {
     const r = p.r * (1 + p.pulse * 0.08);
     ctx.save();
     if (p.invuln > 0 && Math.floor(w.t * 10) % 2 === 0) ctx.globalAlpha = 0.55;
+    const sk = p.skin, core = sk ? sk.core : ['#081014', '#132229', '#213842'];
+    if (sk && sk.glow) _dot(ctx, p.x, p.y, r * 1.28 + 6, sk.glow);
     _dot(ctx, p.x, p.y, r + Math.max(3, r * 0.11), p.rim);
+    if (sk && sk.stripes) {   // candy: a dashed white rim
+        ctx.strokeStyle = sk.stripes; ctx.lineWidth = Math.max(2, r * 0.07); ctx.setLineDash([r * 0.22, r * 0.22]);
+        ctx.beginPath(); ctx.arc(p.x, p.y, r + Math.max(1.5, r * 0.055), w.t * 0.6, w.t * 0.6 + Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    }
     const g = ctx.createRadialGradient(p.x - r * 0.12, p.y - r * 0.12, r * 0.1, p.x, p.y, r);
-    g.addColorStop(0, '#081014'); g.addColorStop(0.75, '#132229'); g.addColorStop(1, '#213842');
+    g.addColorStop(0, core[0]); g.addColorStop(0.75, core[1]); g.addColorStop(1, core[2]);
     _dot(ctx, p.x, p.y, r, g);
+    if (sk && sk.stars) for (let i = 0; i < 9; i++) {   // galaxy: stars that twinkle inside
+        const a = i * 2.39996 + w.t * 0.25, d = r * (0.2 + 0.68 * ((i * 0.618) % 1));
+        ctx.globalAlpha = 0.45 + 0.45 * Math.sin(w.t * 3 + i);
+        _dot(ctx, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, Math.max(1, r * (i % 3 ? 0.025 : 0.045)), '#ffffff');
+        ctx.globalAlpha = p.invuln > 0 && Math.floor(w.t * 10) % 2 === 0 ? 0.55 : 1;
+    }
+    if (sk && sk.swirl) {   // black hole: a gold swirl turning round
+        ctx.lineWidth = Math.max(1.5, r * 0.05); ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+            const a = w.t * 1.6 + (i / 3) * Math.PI * 2;
+            ctx.strokeStyle = `rgba(245,194,66,${0.55 - i * 0.1})`;
+            ctx.beginPath(); ctx.arc(p.x, p.y, r * (0.42 + i * 0.16), a, a + 1.6); ctx.stroke();
+        }
+        ctx.lineCap = 'butt';
+    }
     ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = Math.max(1.5, r * 0.06);
     ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.88, Math.PI * 1.1, Math.PI * 1.65); ctx.stroke();
     _dot(ctx, p.x + Math.cos(p.heading) * r * 0.65, p.y + Math.sin(p.heading) * r * 0.65, Math.max(2.2, r * 0.09), p.glint);
@@ -507,13 +669,18 @@ export function drawView(ctx, w, i, rect) {
         for (const f of p.falling) { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot); _shape(ctx, f.obj, Math.max(0.05, 1 - f.t), Math.max(0, 1 - f.t * 0.85)); ctx.restore(); }
         ctx.restore();
     }
-    const hw = rect.w / 2 / cam.zoom + 180, hh = rect.h / 2 / cam.zoom + 180;
+    const hw = rect.w / 2 / cam.zoom + 220, hh = rect.h / 2 / cam.zoom + 220;
     const b = _bounds(cam, rect.w, rect.h), objs = [];
     for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) objs.push(..._tile(w, x, y));
     for (const pass of [0, 1]) for (const o of objs) {   // props and traffic, then the buildings over them
-        if (o.eaten || (o.kind === 'building') !== (pass === 1)) continue;
+        if (o.eaten || (o.kind === 'building' || !!o.landmark) !== (pass === 1)) continue;
         if (Math.abs(o.x - cam.x) > hw || Math.abs(o.y - cam.y) > hh) continue;
-        ctx.save(); ctx.translate(o.x, o.y); if (pass === 0) ctx.rotate(o.rot || 0); _shape(ctx, o); ctx.restore();
+        ctx.save(); ctx.translate(o.x, o.y);
+        if (o.gold) _goldUnder(ctx, o);
+        if (pass === 0) ctx.rotate(o.rot || 0);
+        _shape(ctx, o);
+        if (o.gold) { ctx.rotate(-(o.rot || 0)); const tw = w.t * 2 + o.x * 0.01; _sparkle(ctx, o.r * 0.7, -o.r * 0.7, 5 + 2 * Math.sin(tw * 2), tw); _sparkle(ctx, -o.r * 0.6, o.r * 0.5, 3.5, -tw); }
+        ctx.restore();
     }
     ctx.textAlign = 'center';
     ctx.font = `900 ${Math.round(14 / Math.sqrt(cam.zoom))}px Nunito, system-ui, sans-serif`;
@@ -526,6 +693,8 @@ export function drawView(ctx, w, i, rect) {
         ctx.fillStyle = g; ctx.fillRect(0, 0, rect.w, rect.h);
     }
     if (w.rival) _pointer(ctx, cam, w.rival.x, w.rival.y, rect, RIVAL_COL[_rivalLook(w, viewer)], `${(w.rival.r / BASE_R).toFixed(1)}×`);
+    const lm = viewer.respawn > 0 ? null : nearestLandmark(w, viewer);
+    if (lm) { const need = lm.r * 1.06 / BASE_R; _pointer(ctx, cam, lm.x, lm.y, rect, edible(lm, viewer.r) ? '#1f9b72' : '#5e776f', `${landmarkInfo(lm.kind).icon}${need.toFixed(1)}×`); }
     w.players.forEach(p => { if (p !== viewer && p.respawn <= 0) _pointer(ctx, cam, p.x, p.y, rect, p.rim, p.name.slice(0, 6)); });
     if (viewer.respawn > 0) {
         ctx.fillStyle = 'rgba(20,35,32,.45)'; ctx.fillRect(0, 0, rect.w, rect.h);
@@ -533,6 +702,20 @@ export function drawView(ctx, w, i, rect) {
         ctx.fillText(`Swallowed! Back in ${Math.ceil(viewer.respawn)}…`, rect.w / 2, rect.h / 2 + 6);
     }
     ctx.restore();
+}
+
+/** The closest landmark left standing within two blocks of a hole of 3× or more (for its arrow). */
+export function nearestLandmark(w, p) {
+    if (sizeOf(p) < 3) return null;
+    const cx = Math.floor(p.x / TILE), cy = Math.floor(p.y / TILE);
+    let best = null, bd = Infinity;
+    for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) {
+        const o = _tile(w, x, y)[0];
+        if (!o || !o.landmark || o.eaten) continue;
+        const d = Math.hypot(o.x - p.x, o.y - p.y);
+        if (d < bd) { bd = d; best = o; }
+    }
+    return best;
 }
 
 /** Probes: where everyone is and how big. */
