@@ -92,6 +92,16 @@ const GAMES = {
         watchdogMs: 150000, soloMs: 150000,
         profile: { genre: 'brain', control: 'tap', wire: 'none', seats: [2, 4], live: false },
     },
+    holecity: {
+        load: () => import('./HoleCity.js'),
+        info: { icon: '🕳️', title: 'LITTLE BIG CITY', desc: 'Lay the phone flat between you: your half of the screen is your own camera on one city. You are each a hole in the street. Drag in your half to move and swallow anything smaller than you: hydrants, cars, buses, shops, whole buildings. A hole 12% bigger than the other can swallow it (it loses a quarter of its size and comes back). Dodge the Crimson Rival, or grow big enough to eat it. Biggest hole after 60 seconds wins.' },
+        netInfo: 'The same city on every phone, one hole each and the same Crimson Rival. Drag to move and swallow anything smaller than you; the more you eat, the bigger you get. Getting eaten by the Rival costs a quarter of your size. Biggest hole after 60 seconds wins.',
+        orientation: 'faceoff',
+        watchdogMs: 100000, soloMs: 90000,
+        net: 'parallel',
+        shape: 'split',
+        profile: { genre: 'scramble', control: 'thumb', wire: 'none', seats: [2, 2], live: false },
+    },
     yatzy: {
         load: () => import('./Yatzy.js'),
         info: { icon: '🎲', title: 'YATZY', desc: 'The full 13-box card. On your turn roll up to three times, tapping dice to hold the ones you want. Every open box in your column shows what it would score, so pick one and press PLAY. Score 63 or more in the top half for a +35 bonus. Highest total when both cards are full wins.' },
