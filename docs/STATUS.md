@@ -1,13 +1,15 @@
 # Status: CLAWGames
 
-**Updated:** 2026-12-12 · **State:** Active
+**Updated:** 2026-12-13 · **State:** Active
 **One line:** Every HundredBlockDash minigame in one arcade app, plus solo games (Playroom Parkour, Sparkwright, Tiny Planet), quick board games and online rooms. Live on GitHub Pages.
 
 This is the hand-off. Read it first; update it in the same PR as the work (see `CLAUDE.md`, Session protocol). History goes in [`LOG.md`](LOG.md).
 
 ## In flight
 
-Nothing open.
+- Yatzy bonus dial + burst (this PR).
+- Next, each in its own PR: **Little Big City** (the hole game Caleb uploaded: a SOLO card, Play Together online for up to 12, and 2-player split screen) and a **porta potty hill-climb racer** (SOLO, coins buy upgrades, stages unlock).
+- The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.
 
 ## Next up (ranked)
 

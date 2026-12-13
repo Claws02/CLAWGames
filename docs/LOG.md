@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-13 · Yatzy: the bonus dial and the bonus burst
+
+- **Did:** Each player's bonus ring is now a dial: it fills round in their colour as the upper boxes add up toward 63, and the number and the totals count up to each new score (0.65 s). Reaching 63 bursts the ring (a pop, a gold glow, ten stars), and a +35 pops out above it and flies into that player's total, which takes it and pops. The card waits for the burst before turning to the next player. Reduced motion turns the animations off. `qaScore(p, card)` is a QA-only export that puts scores on a live card.
+- **Verified:** `qa/yatzy.js` ALL OK, `npm run smoke` PASS, arcade audit 0 FAIL. A scratch Playwright run on a 390×844 phone put 18 then 67 on P1's card: the dial filled to 18/63 and then all the way, stars burst, the +35 flew to the chip, and the total went 67 → 102 with no page errors (screenshots checked).
+- **Left:** Feel on a real phone (speed of the count-up and the burst).
+
 ## 2026-12-12 · Adopt the CLAW repo standard
 
 - **Did:** Added `docs/STATUS.md` (this repo's hand-off), `docs/LOG.md`, the session protocol in `CLAUDE.md` and the `.claude/hooks/docs-check.sh` Stop hook, which stops a session once if it changed files but not these two docs. The old `docs/STATUS.md` (a guide to everything in the arcade plus the shipped table) is now `docs/OVERVIEW.md`; the new STATUS is the short hand-off. docs-check runs after the existing `stop-check.sh`.

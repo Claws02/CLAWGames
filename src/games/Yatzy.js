@@ -13,7 +13,9 @@
 //
 // The point of this version is the arithmetic in plain sight: after every roll
 // each open box in your column shows what it would score, the bonus rings count
-// toward 63, and the totals tick up as you go.
+// toward 63 (each one fills round like a dial as the upper boxes add up), and the
+// totals tick up as you go. Reaching 63 bursts the ring: stars, a glow, and the
+// +35 flies down into that player's total.
 //
 // Bot: for each hold it samples rerolls and keeps the hold whose best box is
 // worth most, where a box is worth its score minus what that box usually earns.
@@ -82,6 +84,8 @@ const PAR = { ones: 2, twos: 5, threes: 8.5, fours: 12, fives: 15.5, sixes: 19,
 const ROLL_TIME = 0.6;      // s the dice tumble
 const FACE_STEP = 0.07;     // s between faces while tumbling
 const FLIP_MS   = 450;      // the card turning round to the next player
+const COUNT_MS  = 650;      // the bonus dial and the totals counting up to a new score
+const BURST_MS  = 1500;     // the bonus burst: stars, then the +35 flying into the total
 
 // ── Module state ────────────────────────────────────────────────────────────
 let _done = false, _onWin = null, _isBot = false, _botSkill = 0.55;
@@ -91,6 +95,9 @@ let _turn = 0, _dice = null, _held = null, _rollsUsed = 0, _pick = null;
 let _rolling = null;        // { t, step } while the dice tumble
 let _lockUntil = 0, _facing = 0, _flash = null, _note = '';
 let _el = {};
+let _shown = null;          // [{ up, tot } × 2]: what the dials and totals show while they count up
+let _count = null;          // [{ from: {up, tot}, t0 } × 2]: the count-up running, per player
+let _held35 = [0, 0];       // +35 still flying to a total (left out of it until it lands)
 const _cleanups = [];
 const _timers   = [];
 
@@ -112,6 +119,7 @@ export function start(isBot, onWin, botSkill = 0.55) {
     _turn = Math.random() < 0.5 ? 0 : 1;
     _facing = _isBot ? 0 : _turn;
     _last = 0; _lockUntil = 0; _rolling = null; _flash = null;
+    _shown = [{ up: 0, tot: 0 }, { up: 0, tot: 0 }]; _count = [null, null]; _held35 = [0, 0];
     registerMinigameCleanup(_destroy);   // R3
     _build();
     _newTurn(true);
@@ -148,9 +156,20 @@ const CSS = `
 .yz-bonus{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,var(--c));column-gap:calc(var(--c)*.14);align-items:center}
 .yz-blab{font:900 calc(var(--c)*.19) Nunito,system-ui,sans-serif;color:#3f4652;line-height:1.1}
 .yz-blab b{display:block;font:calc(var(--c)*.42) 'Bebas Neue',Impact,sans-serif;color:#8a3fb0}
-.yz-ring{width:var(--c);height:var(--c);border-radius:50%;background:#fdf3e2;border:calc(var(--c)*.08) solid #f2c9a0;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;font:calc(var(--c)*.3) 'Bebas Neue',Impact,sans-serif;color:#3f4652;line-height:1}
-.yz-ring.got{border-color:var(--pc);background:#fff}
-.yz-ring small{font:800 calc(var(--c)*.14) Nunito,system-ui,sans-serif}
+.yz-ring{width:var(--c);height:var(--c);border-radius:50%;position:relative;box-sizing:border-box;padding:calc(var(--c)*.09);background:conic-gradient(var(--pc) calc(var(--f,0)*360deg),#f2c9a0 0)}
+.yz-rin{width:100%;height:100%;border-radius:50%;background:#fdf3e2;display:flex;flex-direction:column;align-items:center;justify-content:center;font:calc(var(--c)*.3) 'Bebas Neue',Impact,sans-serif;color:#3f4652;line-height:1}
+.yz-ring.got .yz-rin{background:#fff}
+.yz-rin small{font:800 calc(var(--c)*.14) Nunito,system-ui,sans-serif}
+.yz-ring.burst{animation:yzburst .7s cubic-bezier(.3,1.6,.5,1);z-index:2}
+@keyframes yzburst{0%{transform:scale(1);box-shadow:0 0 0 0 var(--pc)}35%{transform:scale(1.45);box-shadow:0 0 0 calc(var(--c)*.25) #ffd20099}100%{transform:scale(1);box-shadow:0 0 0 calc(var(--c)*.5) #ffd20000}}
+.yz-star{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:3}
+.yz-star::before{content:'★';position:absolute;transform:translate(-50%,-50%);font-size:calc(var(--c)*.34);color:#ffd200;-webkit-text-stroke:1px #3f4652;animation:yzstar .9s ease-out forwards}
+@keyframes yzstar{0%{transform:translate(-50%,-50%) rotate(var(--a)) translateY(0) scale(.4);opacity:1}70%{opacity:1}100%{transform:translate(-50%,-50%) rotate(var(--a)) translateY(calc(var(--c)*-1.15)) scale(1) rotate(160deg);opacity:0}}
+.yz-plus{position:absolute;pointer-events:none;z-index:4;transform:translate(-50%,-50%);font:calc(var(--c)*.6) 'Bebas Neue',Impact,sans-serif;color:#ffd200;-webkit-text-stroke:2px #3f4652;transition:left .6s cubic-bezier(.5,0,.6,1),top .6s cubic-bezier(.5,0,.6,1),opacity .2s .5s}
+.yz-plus.in{animation:yzplusin .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes yzplusin{0%{transform:translate(-50%,-50%) scale(.2)}100%{transform:translate(-50%,-50%) scale(1)}}
+.yz-tchip.gain{animation:yzpop .5s ease-out}
+@media (prefers-reduced-motion:reduce){.yz-ring.burst,.yz-star::before,.yz-plus.in,.yz-tchip.gain{animation:none}.yz-star{display:none}.yz-plus{transition:none}}
 .yz-tot{display:flex;gap:calc(var(--c)*.3);align-items:center}
 .yz-tchip{display:flex;align-items:baseline;gap:6px;background:#fff;border:3px solid var(--pc);border-radius:999px;padding:2px 14px;font:800 calc(var(--c)*.2) Nunito,system-ui,sans-serif;color:#3f4652}
 .yz-tchip b{font:calc(var(--c)*.46) 'Bebas Neue',Impact,sans-serif}
@@ -220,7 +239,7 @@ function _build() {
         <div class="yz-card">
           <div class="yz-half">${UPPER.map(row).join('')}
             <div class="yz-bonus"><div class="yz-blab">BONUS<b>+${BONUS}</b></div>${[0, 1].map(p =>
-                `<div class="yz-ring" data-p="${p}" style="--pc:${_hex(p)}"></div>`).join('')}</div></div>
+                `<div class="yz-ring" data-p="${p}" style="--pc:${_hex(p)}"><div class="yz-rin"></div></div>`).join('')}</div></div>
           <div class="yz-half">${LOWER.map(row).join('')}</div>
         </div>
         <div class="yz-tot">${[0, 1].map(p => `<div class="yz-tchip" data-p="${p}" style="--pc:${_hex(p)}">${_name(p)} <b>0</b></div>`).join('')}</div>
@@ -326,7 +345,8 @@ function _commit() {
     _flash = { cat, p };
     if (cat === 'yatzy' && s) { sfx('mg_win'); haptic('heavy'); }
     else sfx(s > 0 ? 'coin_gain' : 'land_bad');
-    if (!hadBonus && totals(_cards[p]).bonus) _after(() => sfx('bell'), 250);
+    const gotBonus = !hadBonus && totals(_cards[p]).bonus > 0;
+    if (gotBonus) { _held35[p] = BONUS; _after(() => _bonusBurst(p), COUNT_MS); }
     _note = `${_name(p)} +${s} ${NAME[cat]}`;
     _render();
     if (CATS.every(c => _cards[0][c] !== undefined && _cards[1][c] !== undefined)) {
@@ -335,7 +355,7 @@ function _commit() {
         return;
     }
     _lockUntil = performance.now() + 700;
-    _after(() => { _turn = 1 - _turn; _newTurn(); }, 700);
+    _after(() => { _turn = 1 - _turn; _newTurn(); }, gotBonus ? COUNT_MS + BURST_MS : 700);   // let the bonus be seen before the card turns
 }
 
 // ── Loop (R1: only the tumble moves) ────────────────────────────────────────
@@ -345,6 +365,7 @@ function _tick() {
     const now = performance.now();
     const dt = _last === 0 ? 1 / 60 : Math.min((now - _last) / 1000, 0.1);
     _last = now;
+    _paintCounts(now);
     if (!_rolling) return;
     _rolling.t += dt; _rolling.step += dt;
     if (_rolling.step >= FACE_STEP) {
@@ -366,6 +387,65 @@ function _tick() {
 function _paintDie(d, v) {
     d.classList.toggle('blank', !v);
     if (d._v !== v) { d.innerHTML = v ? _pips(v) : ''; d._v = v; }
+}
+
+// ── The bonus dials and totals: count up to the card, burst at 63 ──────────
+// _render sets each player's target ({ up, tot }); the frame loop eases the shown
+// numbers to it, fills the dial (upper / 63 of the way round) and writes the text.
+function _target(q) { return _count?.[q]?.to || _shown[q]; }
+
+function _paintCounts(now) {
+    if (!_shown || !_el.rings) return;
+    [0, 1].forEach(q => {
+        const c = _count[q];
+        if (c) {
+            const k = Math.min(1, (now - c.t0) / COUNT_MS), e = 1 - (1 - k) ** 3;
+            _shown[q] = { up: c.from.up + (c.to.up - c.from.up) * e, tot: c.from.tot + (c.to.tot - c.from.tot) * e };
+            if (k >= 1) { _shown[q] = { ...c.to }; _count[q] = null; }
+        } else if (_el.rings[q].dataset.drawn) return;   // nothing changed since the last frame
+        const up = Math.round(_shown[q].up), ring = _el.rings[q], got = up >= BONUS_AT;
+        ring.style.setProperty('--f', Math.min(1, _shown[q].up / BONUS_AT).toFixed(4));
+        ring.classList.toggle('got', got);
+        ring.firstChild.innerHTML = got ? `+${BONUS}<small>${up}/63</small>` : `${up}/63`;
+        _el.chips[q].querySelector('b').textContent = Math.round(_shown[q].tot);
+        ring.dataset.drawn = c ? '' : '1';
+        if (c) delete ring.dataset.drawn;
+    });
+}
+
+// Frame-local position of an element's centre (the frame may be turned round, so
+// screen coordinates would point the wrong way).
+function _centre(el) {
+    let x = el.offsetWidth / 2, y = el.offsetHeight / 2;
+    for (let n = el; n && n !== _frame; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
+    return { x, y };
+}
+
+function _bonusBurst(p) {
+    const ring = _el.rings[p], chip = _el.chips[p];
+    if (!ring || !chip) return;
+    sfx('bell'); haptic('medium');
+    ring.classList.remove('burst'); void ring.offsetWidth; ring.classList.add('burst');
+    for (let i = 0; i < 10; i++) {
+        const st = document.createElement('i');
+        st.className = 'yz-star';
+        st.style.setProperty('--a', `${i * 36 + Math.random() * 14}deg`);
+        ring.appendChild(st);
+        _after(() => st.remove(), 950);
+    }
+    const from = _centre(ring), to = _centre(chip.querySelector('b'));
+    const plus = document.createElement('div');
+    plus.className = 'yz-plus in';
+    plus.textContent = `+${BONUS}`;
+    plus.style.left = `${from.x}px`; plus.style.top = `${from.y - ring.offsetHeight * 0.85}px`;   // pops out above the ring, clear of its label
+    _frame.appendChild(plus);
+    _after(() => { plus.classList.remove('in'); plus.style.left = `${to.x}px`; plus.style.top = `${to.y}px`; plus.style.opacity = '0'; }, 500);
+    _after(() => {   // it lands: the total takes the +35 and pops
+        plus.remove();
+        _held35[p] = 0;
+        chip.classList.remove('gain'); void chip.offsetWidth; chip.classList.add('gain');
+        _render();
+    }, 1100);
 }
 
 function _render() {
@@ -393,10 +473,8 @@ function _render() {
 
     [0, 1].forEach(q => {
         const t = totals(_cards[q]);
-        const r = _el.rings[q];
-        r.classList.toggle('got', t.bonus > 0);
-        r.innerHTML = t.bonus ? `+${BONUS}<small>${t.upper}/63</small>` : `${t.upper}/63`;
-        _el.chips[q].querySelector('b').textContent = t.total;
+        const want = { up: t.upper, tot: t.total - _held35[q] };
+        if (_shown && (want.up !== _target(q).up || want.tot !== _target(q).tot)) _count[q] = { from: { ..._shown[q] }, to: want, t0: performance.now() };
         _el.chips[q].classList.toggle('up', q === p);
     });
 
@@ -498,6 +576,17 @@ function _finishNow() {
     _onWin(w, undefined, standings);
 }
 
+// QA only (qa/yatzy.js): put scores on a card mid-game and watch the dial count up and,
+// if it reaches 63, burst, exactly as a PLAY would.
+export function qaScore(p, card) {
+    if (!_cards || _done) return false;
+    const had = totals(_cards[p]).bonus > 0;
+    Object.assign(_cards[p], card);
+    if (!had && totals(_cards[p]).bonus) { _held35[p] = BONUS; _after(() => _bonusBurst(p), COUNT_MS); }
+    _render();
+    return true;
+}
+
 // ── Cleanup (R3) ────────────────────────────────────────────────────────────
 function _destroy() {
     _done = true;
@@ -506,4 +595,5 @@ function _destroy() {
     if (_af) { cancelAnimationFrame(_af); _af = null; }
     if (_overlay) { _overlay.remove(); _overlay = null; }
     _frame = null; _el = {}; _rolling = null; _endTotals = null; _last = 0;
+    _shown = null; _count = null; _held35 = [0, 0];
 }
