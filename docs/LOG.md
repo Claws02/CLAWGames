@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-13 · Little Big City (hole game)
+
+- **Did:** Ported Caleb's uploaded "Little Big City / Endless Hole" page into the app as one engine (`src/games/hole/City.js`, seeded city, N holes, rival hole, traffic) with a canvas player (`hole/Play.js`, thumbsticks, split view). Three ways to play: a SOLO card (`hole/HubGame.js`, best size saved), a 2-player split screen in the arcade (P2 can be a bot), and Play Together on any number of phones (`HoleCity.js`, `net:'parallel'`: same city, 60 s, biggest hole wins). Holes can't eat each other for the first 10 s (countdown on screen); after that a hole 12% bigger swallows a smaller one. Card clips for both cards.
+- **Verified:** `qa/hole.js` (engine, solo card, 2P vs bot, two phones on one seed) HOLE PASS; `npm run smoke` PASS; `qa/gamecards.js` PASS (now 34 solo cards: the SOLO card plus its arcade high-score card); `qa/rules.js`, `qa/mix.js` PASS; game audit 0 FAIL.
+- **Left:** Feel on a real phone (stick size, growth speed), and a real two-phone online round.
+
 ## 2026-12-13 · Yatzy: the bonus dial and the bonus burst
 
 - **Did:** Each player's bonus ring is now a dial: it fills round in their colour as the upper boxes add up toward 63, and the number and the totals count up to each new score (0.65 s). Reaching 63 bursts the ring (a pop, a gold glow, ten stars), and a +35 pops out above it and flies into that player's total, which takes it and pops. The card waits for the burst before turning to the next player. Reduced motion turns the animations off. `qaScore(p, card)` is a QA-only export that puts scores on a live card.
