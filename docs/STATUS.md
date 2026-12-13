@@ -1,0 +1,42 @@
+# Status: CLAWGames
+
+**Updated:** 2026-12-13 · **State:** Active
+**One line:** Every HundredBlockDash minigame in one arcade app, plus solo games (Playroom Parkour, Sparkwright, Tiny Planet), quick board games and online rooms. Live on GitHub Pages.
+
+This is the hand-off. Read it first; update it in the same PR as the work (see `CLAUDE.md`, Session protocol). History goes in [`LOG.md`](LOG.md).
+
+## In flight
+
+- Porta Potty Racer (SOLO hill climb, upgrades, five stages). PR #106 on `claude/potty-racer`.
+- The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.
+
+## Next up (ranked)
+
+1. Real-device game night for the online audit (`docs/ONLINE_AUDIT.md` test sheet). None of the online play has been tried on real phones over real WiFi yet.
+2. TURN relay for rooms on strict networks: paste credentials into `TURN_SERVERS` (see `docs/TURN.md`).
+3. Room UX: a live score rail. Then TV mode where the TV runs the games (`docs/DESIGN.md` §13).
+4. More online games. Easy conversions: High Noon, Grid Recall, Rhythm Forge, Pinball. Medium: Bowling, Block Party, Sack Race, Red Light Green Light, Rooftop Run, Yatzy.
+5. Play Little Big City on a phone and in a two-phone room; tune stick and growth.
+6. Play Porta Potty Racer on a phone: pedal size, tip-up feel, stage 1 difficulty and upgrade prices.
+7. Playtest the Jungle rope courses J1 to J12 on a phone (merged in PR #101 and #102).
+
+## Later / ideas
+
+- Crab Royale mode (bottom third out each round); live TV games (Tug of War, Most Likely To) once `Room` has a live-round message.
+- Accounts and friends across networks (needs a backend) and store packaging (`docs/DESIGN.md` §4, §11).
+- Publishing goal: about 10 solid games before an app store account.
+
+## Waiting on Caleb
+
+- Switch the GitHub default branch from `claude/main` to `main` (Settings > General > Default branch). `claude/main` is 332 commits behind `main`.
+- TURN relay credentials, if rooms fail on a strict network.
+- Which unmerged branches to keep (listed in the repo-standard PR).
+
+## Known issues
+
+- `claude/main` has 5 commits that aren't on `main` (Safari share arrow, QR join and Pages deploy, an older CLAUDE.md). The QR join and share arrow look superseded by PR #92 (inferred, not diffed line by line).
+
+## Read more
+
+- [`OVERVIEW.md`](OVERVIEW.md): every game, how to play, where the online code lives, tests, and the full table of what shipped before this log.
+- [`DESIGN.md`](DESIGN.md), [`ONLINE_AUDIT.md`](ONLINE_AUDIT.md), [`ADDING_A_GAME.md`](ADDING_A_GAME.md).
