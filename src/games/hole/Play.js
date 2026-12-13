@@ -6,6 +6,10 @@
 //   opts: seed, players [{ name, color, bot?, skill? }], split (two halves,
 //         the top one turned round for the far end of a flat phone),
 //         seconds (60), sfx(name), haptic(pattern), onEnd({ sizes, scores, best })
+//   solo extras: mods (City MODS), onEvent(ev, world) and onTick(world) for a
+//         mission tracker, lines() → [{ text, done, failed }] drawn under the
+//         size, coins() → a number shown top right, intro (a toast at the start).
+//   r.toast(text) shows a line for everyone.
 //
 // Drag anywhere in your half: a thumbstick appears under your thumb. Keyboard:
 // WASD (and the arrows, alone) or P1 WASD / P2 arrows in a split.
@@ -16,13 +20,14 @@ export function createPlay(root, opts = {}) {
     const seconds = opts.seconds ?? 60;
     const sfx = opts.sfx || (() => {}), haptic = opts.haptic || (() => {});
     const players = opts.players || [{ name: 'YOU', color: '#219a70' }];
-    const w = City.createCity({ seed: opts.seed ?? (Math.random() * 1e9) | 0, players });
+    const w = City.createCity({ seed: opts.seed ?? (Math.random() * 1e9) | 0, players, mods: opts.mods || {} });
     const cv = document.createElement('canvas');
     cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;';
     root.appendChild(cv);
     const ctx = cv.getContext('2d', { alpha: false });
     let W = 0, H = 0, dpr = 1, raf = 0, last = 0, left = seconds, lastSec = Math.ceil(seconds), paused = false, over = false, dead = false;
     const toasts = [];                     // { text, life, p (or -1 for everyone) }
+    if (opts.intro) toasts.push({ text: opts.intro, life: 3, p: -1 });
     const sticks = players.map(() => ({ id: null, ox: 0, oy: 0, x: 0, y: 0, dx: 0, dy: 0 }));
     const keys = new Set();
 
@@ -112,6 +117,25 @@ export function createPlay(root, opts = {}) {
         pill(v.w / 2, top, `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`, s <= 10 && !over ? '#d62839' : '#18332f', '#fff', 18);
         ctx.font = '900 13px Nunito, system-ui, sans-serif';
         pill(58, top + 2, `${City.sizeOf(p).toFixed(1)}× · ${p.score}`, p.rim, '#fff', 14);
+        if (opts.coins && players.length === 1) pill(v.w - 62 - (opts.coinsInset || 0), top + 2, `🪙 ${Math.floor(opts.coins()).toLocaleString('en-US')}`, 'rgba(255,255,255,.92)', '#7a5a00', 14);
+        if (opts.lines && !opts.split) {   // missions, small, under the size
+            const ls = opts.lines();
+            ctx.font = '800 12px Nunito, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ls.forEach((l, k) => {
+                const y = top + 42 + k * 25, txt = l.text;
+                const tw = Math.min(v.w * 0.62, ctx.measureText(txt).width + 32);
+                ctx.globalAlpha = l.failed ? 0.55 : 1;
+                ctx.fillStyle = l.done ? 'rgba(31,155,114,.92)' : 'rgba(24,51,47,.72)';
+                ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(8, y, tw, 21, 10.5); else ctx.rect(8, y, tw, 21); ctx.fill();
+                ctx.fillStyle = '#fff';
+                ctx.fillText(l.done ? '✓' : l.failed ? '✕' : '•', 16, y + 11);
+                let t = txt;
+                while (t.length > 4 && ctx.measureText(t).width > tw - 32) t = t.slice(0, -2);
+                ctx.fillText(t === txt ? t : t + '…', 28, y + 11);
+                ctx.globalAlpha = 1;
+            });
+            ctx.textBaseline = 'alphabetic';
+        }
         if (players.length > 1) {   // the others' sizes, small, on the right
             const others = w.players.filter(q => q !== p).map(q => `${q.name.slice(0, 8)} ${City.sizeOf(q).toFixed(1)}×`).join('  ');
             pill(v.w - 70, top + 2, others, 'rgba(255,255,255,.9)', '#18332f', 12);
@@ -159,8 +183,10 @@ export function createPlay(root, opts = {}) {
                 return s.id !== null ? { dx: s.dx, dy: s.dy } : keyInput(i);
             });
             City.step(w, dt, inputs);
-            w.events.splice(0).forEach(react);
-            for (let k = toasts.length - 1; k >= 0; k--) if ((toasts[k].life -= dt) <= 0) toasts.splice(k, 1);
+            w.events.splice(0).forEach(ev => { react(ev); try { opts.onEvent?.(ev, w); } catch (e) { console.error('[hole] onEvent', e); } });
+            try { opts.onTick?.(w); } catch (e) { console.error('[hole] onTick', e); }
+            if (toasts.length && (toasts[0].life -= dt) <= 0) toasts.shift();   // one at a time, in order
+            if (toasts.length > 4) toasts.splice(1, toasts.length - 4);
             if (left <= 0) finish();
         }
         render();
@@ -172,7 +198,9 @@ export function createPlay(root, opts = {}) {
         world: w,
         left: () => left,
         over: () => over,
-        pause(on) { paused = !!on; last = performance.now(); },
+        pause(on) { paused = !!on; last = performance.now(); if (paused) blur(); },
+        paused: () => paused,
+        toast(text, life = 2) { toasts.push({ text, life, p: -1 }); },
         /** Probes: end the round now. */
         endNow() { if (!over) { left = 0; finish(); } },
         destroy() {

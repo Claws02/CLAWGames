@@ -1322,7 +1322,7 @@ body.tv .tv-screen .st-place:empty { display: none; }
     #scr-home {
         --col: 1100px;
         display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-rows: auto auto auto auto auto; align-content: start;
+        grid-template-rows: auto auto auto auto auto; align-content: start; align-content: safe center;
         column-gap: 24px; row-gap: 16px;
         padding-top: calc(env(safe-area-inset-top) + 4vh);
     }

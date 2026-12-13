@@ -67,6 +67,7 @@ const SHOTS = process.env.QA_SHOTS || '';
     await page.$eval('#solo-list [data-game="hole"]', e => e.scrollIntoView({ block: 'center' }));
     await page.click('#solo-list [data-game="hole"]'); await page.click('#pv-play');
     await page.waitForSelector('.hc-wrap .hc-go');
+    ok(await page.$$eval('.hc-wrap .hc-mis', m => m.length) === 3, 'City Hall shows three missions before the first round');
     await shot(page, 'solo-start');
     await page.click('.hc-wrap .hc-go');
     await page.waitForFunction(() => !!window.__holePlay);
