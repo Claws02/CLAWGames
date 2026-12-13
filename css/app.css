@@ -1296,3 +1296,78 @@ body.tv .tv-screen .st-place:empty { display: none; }
 #btn-net-join.invite-go { background: #2fd67b; animation: invite-pulse 1.2s ease-in-out infinite; }
 @keyframes invite-pulse { 0%, 100% { box-shadow: 0 4px 0 var(--ink), 0 0 0 0 rgba(47,214,123,.7); } 50% { box-shadow: 0 4px 0 var(--ink), 0 0 0 10px rgba(47,214,123,0); } }
 @media (prefers-reduced-motion: reduce) { #btn-net-join.invite-go { animation: none; } }
+
+/* ============================================================
+   COMPUTERS AND iPADS
+   The shell was laid out for a phone: one 760px column. On a laptop or an
+   iPad the menu screens scroll across the whole window (so the scrollbar and
+   the mouse wheel work anywhere, not only over the column), the column widens
+   where there is more to show, and home becomes two columns. Game screens
+   (sologame, critter, wheel, the TV screens) keep their own layout.
+   body.desk is set by src/arcade/DeskKeys.js on a mouse-and-keyboard device.
+   ============================================================ */
+#scr-home, #scr-trophies, #scr-players, #scr-player, #scr-seats, #scr-grid, #scr-party,
+#scr-golf, #scr-draft, #scr-standings, #scr-podium, #scr-together, #scr-solo, #scr-room,
+#scr-netcard, #scr-soloresult, #scr-netresult {
+    --col: 760px;
+    max-width: none;
+    padding-left:  max(16px, calc((100% - var(--col)) / 2 + 16px));
+    padding-right: max(16px, calc((100% - var(--col)) / 2 + 16px));
+}
+@media (min-width: 900px) {
+    #scr-grid, #scr-solo, #scr-trophies, #scr-players, #scr-golf { --col: 1120px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+
+    /* Home: the logo and the party on the left, everything else on the right. */
+    #scr-home {
+        --col: 1100px;
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto auto auto auto auto; align-content: start; align-content: safe center;
+        column-gap: 24px; row-gap: 16px;
+        padding-top: calc(env(safe-area-inset-top) + 4vh);
+    }
+    #scr-home > * { grid-column: 1 / -1; }
+    #scr-home > .logo { grid-column: 1; grid-row: 1 / 3; align-self: center; margin-top: 0; }
+    #scr-home > .party-hero { grid-column: 1; grid-row: 3 / 6; justify-content: center; }
+    #scr-home > .home-btns { grid-column: 2; grid-row: 1; margin-top: 0; }
+    #scr-home > .golf-hero { grid-column: 2; grid-row: 2; }
+    #scr-home > .golf-hero.critter-hero { grid-column: 2; grid-row: 3; }
+    #scr-home > .crew { grid-column: 2; grid-row: 4; }
+    #scr-home > .home-row { grid-column: 2; grid-row: 5; }
+    #scr-home .ph-lbl { font-size: clamp(72px, 8vw, 120px); }
+    #scr-home .ph-ico { font-size: 72px; }
+}
+/* A short window (a laptop, an iPad on its side): the logo stops eating the fold. */
+@media (min-width: 900px) and (max-height: 860px) {
+    #scr-home .logo-claw { font-size: 48px; }
+    #scr-home .logo h1 { font-size: clamp(56px, 7vw, 84px); }
+}
+
+/* The game card sheet: on a phone it rises from the bottom; on anything wider
+   it is a dialog in the middle, small enough that PLAY never sits off-screen. */
+@media (min-width: 700px) {
+    .pv-back { align-items: center; padding: 16px; }
+    .pv-sheet { width: min(100%, 520px); max-height: calc(100vh - 32px); border-bottom: var(--line); border-radius: 24px; }
+    .pv-media { max-height: min(46vh, 340px); }
+}
+
+/* Hover where there is a mouse, a visible ring where there is a keyboard. */
+@media (hover: hover) and (pointer: fine) {
+    .big-btn:hover, .party-hero:hover, .golf-hero:hover, .hub-card:hover, .grid > button:hover { filter: brightness(1.06); }
+}
+
+/* Board games turn the table round to face whoever's go it is. On a computer
+   everybody looks at the screen from the same side, so it stays put, and the
+   end card is shown once. */
+body.desk .bt-frame.flip, body.desk .yz-frame.flip, body.desk .as-frame.flip { transform: none; }
+body.desk .bt-endhalf.top, body.desk .yz-endhalf.top, body.desk .as-endhalf.top { display: none; }
+
+/* The hold page on a computer: the keyboard, not the grip. */
+#desk-hold { display: none; }
+body.desk #desk-hold { display: block; }
+body.desk #mg-page-hold .phone-diagram-wrap, body.desk #orient-name, body.desk #orient-subtitle, body.desk #orient-instructions { display: none !important; }
+#desk-hold .dk-seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 10px 0 6px; }
+#desk-hold .dk-seat { border: 3px solid currentColor; border-radius: 14px; padding: 8px 10px; text-align: center; background: rgba(255,255,255,.06); }
+#desk-hold .dk-seat b { display: block; font-family: 'Bebas Neue', Nunito, sans-serif; letter-spacing: .04em; font-size: 20px; }
+#desk-hold kbd { display: inline-block; min-width: 26px; padding: 2px 6px; margin: 2px; border: 2px solid currentColor; border-bottom-width: 4px; border-radius: 7px; font: 800 13px Nunito, sans-serif; color: inherit; }
+#desk-hold p { margin: 6px 0 0; font-size: 13px; font-weight: 700; opacity: .85; line-height: 1.35; }
