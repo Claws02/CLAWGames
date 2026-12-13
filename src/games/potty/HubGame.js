@@ -172,6 +172,10 @@ const CSS = `
 .pr-zone.l{left:max(12px,env(safe-area-inset-left));background:rgba(210,60,52,.32)}
 .pr-zone.r{right:max(12px,env(safe-area-inset-right));background:rgba(40,170,95,.32)}
 .pr-zone.on{transform:scale(.95)}
+.pr-key{display:none}
+body.desk .pr-key{display:block;margin-top:4px;font:900 12px Nunito,system-ui,sans-serif;letter-spacing:.04em;opacity:.9;text-shadow:none}
+body.desk .pr-tut .pr-key{font-size:16px;margin-top:8px}
+body.desk .pr-rkt .pr-key{position:absolute;left:0;right:0;top:-22px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .pr-zone.l.on{background:rgba(230,70,60,.8);border-color:#fff}
 .pr-zone.r.on{background:rgba(47,194,122,.8);border-color:#fff}
 .pr-rkt{position:absolute;z-index:3;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));margin-left:-40px;width:80px;height:80px;border-radius:50%;border:0;background:radial-gradient(circle at 40% 35%,#ffe58a,#f2b632);font-size:34px;box-shadow:0 5px 0 #b5820f,0 8px 18px rgba(0,0,0,.3);touch-action:none}
@@ -358,10 +362,10 @@ function _start() {
         h('div', { class: 'pr-right' }, h('div', { class: 'pr-pill pr-coins', text: coinTxt(0) }),
             h('button', { class: 'pr-pause', type: 'button', 'aria-label': 'Pause', onclick: _pause, text: '⏸' })));
     const touch = h('div', { class: 'pr-touch' });
-    const zl = h('div', { class: 'pr-zone l pr-bb' }, '◀ BRAKE', h('small', { text: 'in the air: nose down' }));
-    const zr = h('div', { class: 'pr-zone r pr-bb' }, 'GAS ▶', h('small', { text: 'in the air: nose up' }));
-    const rkt = _save.lv.rocket ? h('button', { class: 'pr-rkt', type: 'button', 'aria-label': 'Rocket' }, '🚀', h('span', { class: 'm' }, h('i'))) : null;
-    _wrap.append(_cv, touch, hud, h('div', { class: 'pr-dist pr-bb', text: '0 m' }), h('div', { class: 'pr-fly pr-bb' }), zl, zr, rkt);
+    const zl = h('div', { class: 'pr-zone l pr-bb' }, '◀ BRAKE', h('small', { text: 'in the air: nose down' }), h('b', { class: 'pr-key', text: 'A or ←' }));
+    const zr = h('div', { class: 'pr-zone r pr-bb' }, 'GAS ▶', h('small', { text: 'in the air: nose up' }), h('b', { class: 'pr-key', text: 'D or →' }));
+    const rkt = _save.lv.rocket ? h('button', { class: 'pr-rkt', type: 'button', 'aria-label': 'Rocket' }, '🚀', h('span', { class: 'm' }, h('i')), h('b', { class: 'pr-key', text: 'SPACE' })) : null;
+    _wrap.append(_cv, touch, hud, h('div', { class: 'pr-dist pr-bb', text: '0 m' }), h('div', { class: 'pr-fly pr-bb' }), zl, zr, ...(rkt ? [rkt] : []));
     _hud = { fuel: hud.querySelector('.pr-fuel'), fbar: hud.querySelector('.bar i'), c: hud.querySelector('.pr-coins'), m: _wrap.querySelector('.pr-dist'),
         fill: rail.querySelector('.fill'), me: rail.querySelector('.me'), fly: _wrap.querySelector('.pr-fly'), zl, zr, rkt, rbar: rkt && rkt.querySelector('.m i'), last: {} };
 
@@ -388,8 +392,8 @@ function _start() {
     // First race ever: show which half does what until the first press.
     _tutor = !_save.tut && !window.__pottyAutoplay;
     if (_tutor) _wrap.append(h('div', { class: 'pr-tut' },
-        h('div', { class: 'l pr-bb' }, 'HOLD HERE', h('span', { text: '◀ BRAKE' }), h('small', { text: 'In the air: nose down' })),
-        h('div', { class: 'r pr-bb' }, 'HOLD HERE', h('span', { text: 'GAS ▶' }), h('small', { text: 'In the air: nose up and propeller' })),
+        h('div', { class: 'l pr-bb' }, 'HOLD HERE', h('span', { text: '◀ BRAKE' }), h('small', { text: 'In the air: nose down' }), h('b', { class: 'pr-key', text: 'or hold A or ←' })),
+        h('div', { class: 'r pr-bb' }, 'HOLD HERE', h('span', { text: 'GAS ▶' }), h('small', { text: 'In the air: nose up and propeller' }), h('b', { class: 'pr-key', text: 'or hold D or →' })),
         h('p', { text: 'Hit the ramps and fly. Land on your wheels!' })));
     else if (!_calm) _wrap.append(h('div', { class: 'pr-banner pr-bb', text: 'GO!' }));
     _last = performance.now(); _acc = 0;
