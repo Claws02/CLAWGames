@@ -52,6 +52,8 @@ const CSS = `
 .hc-logo{flex:none;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 42% 40%,#081014,#132229 70%,#213842);box-shadow:0 0 0 5px var(--rim,#219a70),0 8px 18px rgba(24,51,47,.25);position:relative}
 .hc-logo::after{content:"";position:absolute;width:9px;height:9px;border-radius:50%;background:var(--glint,#73e2b7);right:9px;top:15px}
 .hc-title{flex:1;min-width:0}
+.hc-keys{display:none}
+body.desk .hc-keys{display:block}
 .hc-title h2{margin:0;font-size:25px;font-weight:900;letter-spacing:-.02em;line-height:1.05}
 .hc-title .hc-sub{margin-top:3px;font-size:14px;font-weight:800;color:#5e776f}
 .hc-coins{flex:none;display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:999px;background:#fff6d8;color:#7a5a00;font-weight:900;font-size:16px;box-shadow:inset 0 0 0 2px #f5d77a}
@@ -156,7 +158,8 @@ function _home() {
         <button class="hc-btn daily" type="button" data-act="daily"><span class="hc-bi">📅</span><span class="hc-bt">Daily City<small>${M.icon} ${esc(M.name)} · ${streak ? `🔥 ${streak}-day streak` : 'start a streak'}${playedToday ? ` · best 🪙 ${fmt(s.daily.best)}` : ''}</small></span>${playedToday ? '' : '<span class="hc-tag">×2 coins</span>'}</button>
         <div class="hc-row"><button class="hc-btn" type="button" data-act="up"><span class="hc-bi">⬆️</span><span class="hc-bt">Upgrades${can ? `<small>${can} ready to buy</small>` : ''}</span></button>
         <button class="hc-btn" type="button" data-act="skins"><span class="hc-bi">🎨</span><span class="hc-bt">Holes</span></button></div>
-        ${s.rounds ? `<div class="hc-best">${_bestLine() ? `${_bestLine()} · ` : ''}best haul 🪙 ${fmt(s.bestCoins)} · ${s.rounds} round${s.rounds === 1 ? '' : 's'}</div>` : '<div class="hc-best">Drag anywhere to steer. Swallow anything smaller than you.</div>'}`,
+        ${s.rounds ? `<div class="hc-best">${_bestLine() ? `${_bestLine()} · ` : ''}best haul 🪙 ${fmt(s.bestCoins)} · ${s.rounds} round${s.rounds === 1 ? '' : 's'}</div>` : '<div class="hc-best">Drag anywhere to steer. Swallow anything smaller than you.</div>'}
+        <div class="hc-best hc-keys">On a keyboard: WASD or the arrow keys to steer, Esc or P to pause.</div>`,
     o => {
         o.querySelector('.hc-go').addEventListener('click', () => { sfx('click'); _start(); });
         _on(o, '[data-act="daily"]', () => _start({ daily: true }));
@@ -251,6 +254,16 @@ function _pausePanel() {
         _on(o, '[data-act="quit"]', () => { _stop(); _home(); });
     });
 }
+// On a computer, Escape or P pauses a round (and resumes from the pause panel).
+// Capture phase, so mid-round Escape doesn't reach the arcade's "Escape goes back" (DeskKeys).
+const _onKey = e => {
+    if (e.key !== 'Escape' && e.code !== 'KeyP') return;
+    if (!_play || _play.over() || !_round) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.repeat) return;
+    const go = _wrap?.querySelector('.hc-over .hc-go');
+    if (_play.paused() && go) go.click(); else if (!_play.paused()) _pausePanel();
+};
 const _onHide = e => { if ((document.hidden || e?.type === 'pagehide') && _play && !_play.paused()) _pausePanel(); };
 
 // ── A round ─────────────────────────────────────────────────────────────────
@@ -325,6 +338,7 @@ export function mount(el) {
     el.appendChild(_wrap);
     document.addEventListener('visibilitychange', _onHide);
     window.addEventListener('pagehide', _onHide);
+    window.addEventListener('keydown', _onKey, true);
     _home();
 }
 
@@ -332,6 +346,7 @@ export function unmount() {
     cancelAnimationFrame(_countTimer);
     document.removeEventListener('visibilitychange', _onHide);
     window.removeEventListener('pagehide', _onHide);
+    window.removeEventListener('keydown', _onKey, true);
     _stop();
     if (_wrap) { _wrap.remove(); _wrap = null; }
 }
