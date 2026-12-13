@@ -1,60 +1,85 @@
 // ============================================================
 // PORTA POTTY RACER: the simulation. No DOM, so qa/potty.js can drive it.
 //
-// A porta potty bolted on a two-wheel cart, driven side-on over seeded hills.
-// World units are metres and seconds, y points up. The cart is one rigid body
-// with two wheels hung on springs: the engine turns the wheels, the wheels push
-// the ground, and the engine's kick tips the nose up (wheelies, flips).
+// A porta potty bolted on a two-wheel cart, driven side-on over seeded hills
+// with wooden kicker ramps. World units are metres and seconds, y points up.
+// The cart is one rigid body with two wheels hung on springs: the engine turns
+// the wheels, the wheels push the ground, and the engine's kick tips the nose up.
+// Off the ground it is a plane: wings fold out, lift and drag act on the body,
+// and the controls pitch the nose (GAS = nose up plus a little propeller push,
+// BRAKE = nose down). Hands off, it weathervanes into its own glide.
 //
 //   STAGES / UPGRADES / cost(id, level)      what the garage sells and unlocks
 //   stats(levels)                            what the upgrade levels add up to
 //   createRun(stageIndex, levels)            a fresh run at the start line
 //   step(run, dt, {gas, brake, rocket})      advance; pushes run.events
 //   botInput(run)                            a simple driver (card clip, probe)
-//   ground(stage, x) / slope(stage, x)       the hill under x
+//   ground(stage, x) / slope(stage, x)       the surface under x (hills + ramps)
+//   terrain(stage, x) / ramps(stage)         the hills alone / the ramp list
 //
 // A run ends (run.over) on: 'finish' (the flag), 'flip' (the roof touched the
 // ground, or stuck on its side), 'fuel' (empty and stopped), 'quit'.
 // ============================================================
 
+// rho: air density (wing lift). Moon Camp has almost no air, so wings do little there.
 export const STAGES = [
-    { id: 'field', name: 'Fairground Field', icon: '🎡', len: 500, g: 12, grip: 1.0, amp: [16, 4.5, 0.4], wave: [64, 22, 8], can: 190, coin: 5, seed: 11,
-        sky: ['#7cc8f5', '#e4f6ff'], hill: '#a6dc8e', far: '#c9ebb6', ground: '#7a5233', top: '#55b947' },
-    { id: 'dunes', name: 'Desert Dunes', icon: '🌵', len: 700, g: 12, grip: 0.8, amp: [21, 5.5, 0.4], wave: [66, 24, 9], can: 210, coin: 10, seed: 23,
-        sky: ['#f6b26b', '#fff0d6'], hill: '#eab676', far: '#f3d3a2', ground: '#b67a3e', top: '#efc56d' },
-    { id: 'snow', name: 'Snowy Slopes', icon: '⛄', len: 800, g: 12, grip: 0.6, amp: [19, 5, 0.45], wave: [62, 22, 9], can: 220, coin: 15, seed: 37,
-        sky: ['#9fb9d8', '#eef4fb'], hill: '#d9e5f2', far: '#e9f0f8', ground: '#7d8ea3', top: '#ffffff' },
-    { id: 'moon', name: 'Moon Camp', icon: '🌙', len: 900, g: 4.2, grip: 0.9, amp: [40, 11, 0.8], wave: [80, 26, 10], can: 270, coin: 20, seed: 41,
-        sky: ['#0d1430', '#2c3a6b'], hill: '#3b4670', far: '#2a335a', ground: '#5b5f6e', top: '#b9bcc8' },
-    { id: 'volcano', name: 'Volcano Run', icon: '🌋', len: 1000, g: 12, grip: 1.05, amp: [31, 9, 0.6], wave: [60, 21, 8], can: 270, coin: 25, seed: 53,
-        sky: ['#3a1d2a', '#d9643a'], hill: '#5a2f2f', far: '#7a3a30', ground: '#2d2424', top: '#e2552c' },
+    { id: 'field', name: 'Fairground Field', icon: '🎡', len: 600, g: 12, grip: 1.0, rho: 1, amp: [16, 4.5, 0.4], wave: [64, 22, 8], can: 240, coin: 5, seed: 11, ramp: [2.4, 3.2],
+        sky: ['#5fb4ef', '#d9f1ff'], hill: '#8fd07a', far: '#b9e3a6', ground: '#7a5233', top: '#55b947', deco: 'field' },
+    { id: 'dunes', name: 'Desert Dunes', icon: '🌵', len: 800, g: 12, grip: 0.8, rho: 1, amp: [21, 5.5, 0.4], wave: [66, 24, 9], can: 250, coin: 7, seed: 23, ramp: [2.8, 3.6],
+        sky: ['#f39a4f', '#ffe6bf'], hill: '#e2a862', far: '#efc68f', ground: '#b67a3e', top: '#efc56d', deco: 'dunes' },
+    { id: 'snow', name: 'Snowy Slopes', icon: '⛄', len: 900, g: 12, grip: 0.6, rho: 1, amp: [19, 5, 0.45], wave: [62, 22, 9], can: 260, coin: 9, seed: 37, ramp: [2.8, 3.8],
+        sky: ['#87a9d2', '#eef4fb'], hill: '#c9d9ec', far: '#dfe8f4', ground: '#6f8199', top: '#ffffff', deco: 'snow' },
+    { id: 'moon', name: 'Moon Camp', icon: '🌙', len: 1000, g: 4.2, grip: 0.9, rho: 0.25, amp: [40, 11, 0.8], wave: [80, 26, 10], can: 300, coin: 11, seed: 41, ramp: [3.2, 4.4],
+        sky: ['#070b22', '#26315e'], hill: '#353f68', far: '#252d52', ground: '#555968', top: '#b9bcc8', deco: 'moon' },
+    { id: 'volcano', name: 'Volcano Run', icon: '🌋', len: 1100, g: 12, grip: 1.05, rho: 1, amp: [31, 9, 0.6], wave: [60, 21, 8], can: 250, coin: 13, seed: 53, ramp: [3.2, 4.4],
+        sky: ['#2a1220', '#d8582e'], hill: '#4e2729', far: '#6e3328', ground: '#2d2424', top: '#e2552c', deco: 'volcano' },
 ];
 
 export const UPGRADES = [
     { id: 'engine', name: 'Engine', icon: '⚙️', what: 'more push and a higher top speed' },
-    { id: 'wheels', name: 'Wheels', icon: '🛞', what: 'more grip on hills, sand and snow' },
-    { id: 'susp', name: 'Suspension', icon: '🌀', what: 'softer landings, less bouncing' },
     { id: 'fuel', name: 'Fuel tank', icon: '⛽', what: 'drive longer between cans' },
+    { id: 'wings', name: 'Wings', icon: '🪽', what: 'bigger wings: longer glides off the ramps' },
+    { id: 'wheels', name: 'Tyres', icon: '🛞', what: 'more grip on hills, sand and snow' },
+    { id: 'susp', name: 'Suspension', icon: '🌀', what: 'softer landings, less bouncing' },
     { id: 'rocket', name: 'Rocket', icon: '🚀', what: 'a boost button; each level burns longer' },
 ];
 export const MAX_LEVEL = 5;
-const COSTS = [120, 300, 650, 1300, 2600];
+/** Coins paid at the end of a run for the metres covered (later stages pay more per metre). */
+export const distancePay = run => Math.round(Math.min(run.dist, run.stage.len) * (0.5 + run.si * 0.1));
+/** Coins for reaching a stage's flag. */
+export const flagBonus = si => 150 * (si + 1);
+// Three stars per stage: reach the flag, one long flight, and a coin haul in one run
+// (coins picked up, not stunt bonuses). Each star pays starBonus once.
+export const GOALS = {
+    field: { fly: 50, coins: 400 }, dunes: { fly: 60, coins: 750 }, snow: { fly: 55, coins: 1100 },
+    moon: { fly: 120, coins: 1300 }, volcano: { fly: 80, coins: 1900 },
+};
+export const starBonus = si => 100 * (si + 1);
+/** Which of a stage's three goals this run met: [flag, flight, coins]. */
+export const goalsMet = run => {
+    const g = GOALS[run.stage.id];
+    return [run.over === 'finish', run.longest >= g.fly, run.coins - run.bonus >= g.coins];
+};
+const COSTS = [150, 450, 1300, 3200, 7000];
 export const cost = (id, level) => (level >= MAX_LEVEL ? null : Math.round(COSTS[level] * (id === 'rocket' ? 1.3 : 1)));
 
 /** What a set of upgrade levels ({engine: 2, ...}) adds up to. */
 export function stats(lv = {}) {
     const L = k => Math.max(0, Math.min(MAX_LEVEL, lv[k] | 0));
     return {
-        torque: 1.15 + 0.5 * L('engine'),        // per wheel
-        vmax: 8 + 3 * L('engine'),            // m/s at the wheel rim
-        grip: 1 + 0.14 * L('wheels'),
+        torque: 0.85 + 0.45 * L('engine'),       // per wheel
+        vmax: 6.2 + 2.7 * L('engine'),           // m/s at the wheel rim
+        grip: 0.85 + 0.15 * L('wheels'),
         k: 55 + 9 * L('susp'), c: 3.2 + 1.3 * L('susp'),
-        tank: 20 + 7 * L('fuel'),                // seconds of throttle
+        tank: 7 + 6.5 * L('fuel'),                 // seconds of throttle
+        wing: 0.1 + 0.075 * L('wings'),          // wing area: lift and glide
+        span: 0.75 + 0.22 * L('wings'),          // drawn half-span, metres
+        prop: 2.2 + 0.7 * L('engine'),           // propeller push in the air
         boost: L('rocket') ? 1.2 + 0.9 * L('rocket') : 0,   // seconds of rocket
     };
 }
 
-// ---- the hills ----------------------------------------------------------------
+// ---- the hills and the ramps --------------------------------------------------
 function _rng(seed) {
     let a = seed >>> 0;
     return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -70,8 +95,8 @@ function _lat(st) {
     return l;
 }
 const _smooth = t => t * t * (3 - 2 * t);
-/** Height of the ground at x (metres). Flat for the start line, harder further along. */
-export function ground(st, x) {
+/** Height of the hills alone at x (metres). Flat for the start line, harder further along. */
+export function terrain(st, x) {
     const lat = _lat(st);
     const start = _smooth(Math.max(0, Math.min(1, (x - 14) / 34)));
     const ramp = 0.3 + 0.7 * Math.min(1, Math.max(0, x) / st.len);
@@ -83,16 +108,56 @@ export function ground(st, x) {
     }
     return h * start;
 }
+
+// Kicker ramps: a curved wooden ramp of length len rising h metres above the hill,
+// then a short drop off the lip. World x (not metres from the start line).
+const LIP = 0.6;
+const _ramps = new Map();
+export function ramps(st) {
+    let list = _ramps.get(st.id);
+    if (list) return list;
+    list = [];
+    const r = _rng(st.seed * 131 + 7);
+    for (let x = 34 + r() * 6; x < st.len - 40; x += 80 + r() * 60) {
+        const h = st.ramp[0] + r() * (st.ramp[1] - st.ramp[0]), len = h * 4;
+        // Only where the hill is level or falling away, so the lip launches into open air
+        // (a ramp on a climb leaves a notch the cart gets stuck in).
+        let at = list.length || st.id !== 'field' ? null : 24;   // stage 1's first ramp is early, on the flat start
+        for (let q = x; at == null && q < x + 45; q += 3) {
+            const w = q + 6, t0 = terrain(st, w), tl = terrain(st, w + len), tf = terrain(st, w + len + 14);
+            if (tl - t0 < 0.6 && tf - tl < 0.4 && Math.abs(terrain(st, w + len * 0.5) - (t0 + tl) / 2) < 1.2) at = w;
+        }
+        if (at == null) continue;
+        list.push({ x: at, len, h });
+        x = at - 6;
+    }
+    _ramps.set(st.id, list);
+    return list;
+}
+/** Height a ramp adds at x (0 off the ramps). */
+export function rampAt(st, x) {
+    for (const k of ramps(st)) {
+        const u = x - k.x;
+        if (u < 0) return 0;
+        if (u <= k.len) return k.h * Math.pow(u / k.len, 1.6);
+        if (u <= k.len + LIP) return k.h * (1 - (u - k.len) / LIP);
+    }
+    return 0;
+}
+/** The surface the wheels ride on: the hills plus any ramp. */
+export const ground = (st, x) => terrain(st, x) + rampAt(st, x);
 export const slope = (st, x) => (ground(st, x + 0.25) - ground(st, x - 0.25)) / 0.5;
 
 // ---- the cart ---------------------------------------------------------------------
 export const R = 0.42;                  // wheel radius
 const MB = 1, MW = 0.15, IB = 0.55, IW = 0.5 * MW * R * R;
 export const ANCH = [[-0.95, -0.5], [0.95, -0.5]];    // suspension tops, body frame
-const REST = 0.42, KP = 2000, CP = 24, REACT = 0.55, AIR = 2.4, THRUST = 15;
+const REST = 0.42, KP = 2000, CP = 24, REACT = 0.55, AIR = 2.6, THRUST = 15;
 const HULL = [[-1.2, -0.48], [1.2, -0.48], [1.2, -0.12], [-1.2, -0.12], [-0.6, 0.6], [0.6, 0.6]];
 export const ROOF = [[-0.62, 1.5], [0.62, 1.5], [0, 1.72]];   // touching ground = tipped over
 const SUBSTEPS = 8;
+// Wing aerodynamics: lift slope per radian, stall angle, induced drag, the body's own drag.
+const CLA = 4.6, STALL = 0.3, CD0 = 0.06, KI = 0.11, BODYD = 0.018, STAB = 0.028;
 
 export function createRun(si, lv = {}) {
     const st = STAGES[si], s = stats(lv), x0 = 6;
@@ -103,21 +168,38 @@ export function createRun(si, lv = {}) {
         body: { x: x0, y: by, a: 0, vx: 0, vy: 0, w: 0 },
         wheels: ANCH.map(([lx]) => ({ x: x0 + lx, y: gy + R, vx: 0, vy: 0, spin: 0, ang: 0, ground: true })),
         fuel: s.tank, boost: s.boost, coins: 0, bonus: 0, dist: 0, over: null,
-        air: 0, airRot: 0, stopT: 0, gainT: 0, sideT: 0, boosting: false, events: [],
-        coinsList: [], cans: [],
+        air: 0, airRot: 0, airX: 0, airTop: 0, flown: 0, longest: 0, wingOut: 0, stopT: 0, gainT: 0, sideT: 0,
+        boosting: false, prop: false, events: [], coinsList: [], cans: [],
     };
     const r = _rng(st.seed);
-    for (let x = st.can; x < st.len - 25; x += st.can) run.cans.push({ x, y: ground(st, x) + 0.9, got: false });
-    const step = 16 + st.coin * 0.2;
-    for (let x = 22; x < st.len - 8; x += step + r() * 8) {
-        if (run.cans.some(c => Math.abs(c.x - x) < 12)) continue;
-        const n = 3 + Math.floor(r() * 4), lift = 1.0 + r() * 0.8;
+    const rl = ramps(st);
+    const nearRamp = x => rl.some(k => x > k.x - 6 && x < k.x + k.len + 30);
+    // Fuel cans every st.can metres, nudged past a ramp's landing so they sit on open ground.
+    for (let x = st.can + x0; x < st.len - 25; x += st.can) {
+        const k = rl.find(q => x > q.x - 10 && x < q.x + q.len + 32), cx = k ? k.x + k.len + 34 : x;
+        run.cans.push({ x: cx, y: ground(st, cx) + 0.9, got: false });
+    }
+    // Ground coins in little rows.
+    const stepX = 20 + st.coin * 0.2;
+    for (let x = 22; x < st.len - 8; x += stepX + r() * 10) {
+        if (run.cans.some(c => Math.abs(c.x - x) < 12) || nearRamp(x)) continue;
+        const n = 3 + Math.floor(r() * 3), lift = 1.0 + r() * 0.8;
         for (let i = 0; i < n; i++) { const cx = x + i * 1.5; run.coinsList.push({ x: cx, y: ground(st, cx) + lift, v: st.coin, got: false }); }
+    }
+    // Sky coins: an arc over each ramp's landing, worth double. Only a good flight gets them all.
+    for (const k of rl) {
+        const lip = k.x + k.len, top = ground(st, lip);
+        for (let i = 0; i < 7; i++) {
+            const cx = lip + 5 + i * 3.2, u = i / 6;
+            const cy = Math.max(top + 1.5 + 4 * u * (1 - u) * 4.5 - u * 2, terrain(st, cx) + 1.6);
+            run.coinsList.push({ x: cx, y: cy, v: st.coin * 2, got: false, sky: true });
+        }
     }
     return run;
 }
 
 const _ev = (run, type, extra) => run.events.push({ type, ...extra });
+export const airborne = run => !run.wheels[0].ground && !run.wheels[1].ground;
 
 /** Advance the run by dt seconds. inp: {gas, brake, rocket} (booleans). */
 export function step(run, dt, inp = {}) {
@@ -127,16 +209,17 @@ export function step(run, dt, inp = {}) {
     for (let k = 0; k < SUBSTEPS && !run.over; k++) _sub(run, h, inp);
     run.t += dt;
     const b = run.body;
+    run.wingOut += ((airborne(run) && run.air > 0.12 ? 1 : 0) - run.wingOut) * Math.min(1, dt * 9);
     if (b.x - run.x0 > run.dist + 0.5) { run.dist = b.x - run.x0; run.gainT = 0; } else run.gainT += dt;
     // Pickups: near the cart's middle or the potty.
     const near = (o, rad) => { const dx = o.x - b.x, dy = o.y - (b.y + 0.5); return dx * dx + dy * dy < rad * rad; };
-    for (const c of run.coinsList) if (!c.got && near(c, 1.4)) { c.got = true; run.coins += c.v; _ev(run, 'coin', { v: c.v, x: c.x, y: c.y }); }
-    for (const c of run.cans) if (!c.got && near(c, 1.6)) { c.got = true; run.fuel = run.s.tank; run.boost = run.s.boost; _ev(run, 'can', { x: c.x, y: c.y }); }
+    for (const c of run.coinsList) if (!c.got && near(c, 1.5)) { c.got = true; run.coins += c.v; _ev(run, 'coin', { v: c.v, x: c.x, y: c.y, sky: !!c.sky }); }
+    for (const c of run.cans) if (!c.got && (near(c, 1.7) || (Math.abs(c.x - b.x) < 1.6 && b.y > c.y && b.y - c.y < 5))) { c.got = true; run.fuel = run.s.tank; run.boost = run.s.boost; _ev(run, 'can', { x: c.x, y: c.y }); }
     if (b.x - run.x0 >= run.stage.len) { run.over = 'finish'; _ev(run, 'finish'); return; }
-    // Out of fuel and rolled to a stop.
+    // Out of fuel and rolled to a stop (a glide still counts as going somewhere).
     const speed = Math.hypot(b.vx, b.vy);
     run.stopT = run.fuel <= 0 && speed < 0.5 ? run.stopT + dt : 0;
-    if (run.stopT > 2.2 || (run.fuel <= 0 && run.gainT > 4)) { run.over = 'fuel'; _ev(run, 'over', { why: 'fuel' }); return; }
+    if (run.stopT > 2.2 || (run.fuel <= 0 && run.gainT > 4 && !airborne(run))) { run.over = 'fuel'; _ev(run, 'over', { why: 'fuel' }); return; }
     // Lying on its side and not getting up.
     const side = Math.abs(Math.atan2(Math.sin(b.a), Math.cos(b.a))) > 1.35;
     run.sideT = side && speed < 1.2 ? run.sideT + dt : 0;
@@ -149,6 +232,7 @@ function _sub(run, h, inp) {
     const tx = ca, ty = sa, dx = sa, dy = -ca;    // body forward, body down
     let fx = 0, fy = -g * MB, tq = 0;
     const fuel = run.fuel > 0;
+    const grounded = run.wheels[0].ground || run.wheels[1].ground;
     let drive = 0;
     for (let i = 0; i < 2; i++) {
         const w = run.wheels[i], [lx, ly] = ANCH[i];
@@ -173,13 +257,35 @@ function _sub(run, h, inp) {
         w.spin += (T / IW) * h;
         drive += T;
     }
-    tq += drive * REACT;
-    const grounded = run.wheels[0].ground || run.wheels[1].ground;
-    if (!grounded) tq += (inp.gas ? AIR : 0) - (inp.brake ? AIR : 0);
+    if (grounded) tq += drive * REACT;
+    else {
+        // Flying: GAS pulls the nose up, BRAKE pushes it down.
+        tq += (inp.gas ? AIR : 0) - (inp.brake ? AIR : 0);
+        const V2 = b.vx * b.vx + b.vy * b.vy, V = Math.sqrt(V2);
+        if (V > 0.5) {
+            const ux = b.vx / V, uy = b.vy / V;
+            let aoa = Math.atan2(uy, ux);
+            aoa = b.a - aoa; aoa = Math.atan2(Math.sin(aoa), Math.cos(aoa));   // angle of attack
+            const wingOn = Math.min(1, run.wingOut + 0.15);
+            const area = s.wing * wingOn, q = 0.5 * st.rho * V2;
+            const aa = Math.abs(aoa);
+            let cl = aa < STALL ? CLA * aa : CLA * STALL * Math.max(0.25, 1 - (aa - STALL) * 1.6);
+            if (aa > Math.PI / 2) cl = 0;                     // flying backwards: no lift
+            cl *= Math.sign(aoa);
+            const lift = q * area * cl, drag = q * (area * (CD0 + KI * cl * cl) + BODYD);
+            fx += -uy * lift - ux * drag; fy += ux * lift - uy * drag;
+            // The tail turns it into the wind; spin is damped by the air.
+            tq += -STAB * V2 * st.rho * Math.sin(aoa) * (0.4 + wingOn) - 0.06 * V * st.rho * b.w;
+        }
+        // The propeller: a gentle push while GAS is held, burning fuel.
+        run.prop = !!(inp.gas && fuel);
+        if (run.prop) { fx += tx * s.prop * MB; fy += ty * s.prop * MB; }
+    }
+    if (grounded) run.prop = false;
     run.boosting = !!(inp.rocket && run.boost > 0);
     if (run.boosting) { fx += tx * THRUST * MB; fy += ty * THRUST * MB; run.boost = Math.max(0, run.boost - h); }
-    if (fuel && (inp.gas || inp.brake)) run.fuel = Math.max(0, run.fuel - h);
-    else if (fuel) run.fuel = Math.max(0, run.fuel - h * 0.35);
+    if (fuel && (inp.gas || inp.brake) && (grounded || inp.gas)) run.fuel = Math.max(0, run.fuel - h);
+    else if (fuel && grounded) run.fuel = Math.max(0, run.fuel - h * 0.35);
 
     b.vx += (fx / MB) * h; b.vy += (fy / MB) * h; b.w += (tq / IB) * h;
     b.w *= 1 - 0.25 * h;
@@ -228,23 +334,35 @@ function _sub(run, h, inp) {
         b.vx += (jt * tgx) / MB; b.vy += (jt * tgy) / MB; b.w += (rt * jt) / IB;
     }
 
-    // Air time and flips: paid out on landing.
+    // Air time, flights and flips: paid out on landing.
     const now = run.wheels[0].ground || run.wheels[1].ground;
-    if (!now) { run.air += h; run.airRot += b.w * h; }
-    else if (run.air > 0) {
+    if (!now) {
+        if (run.air === 0) { run.airX = b.x; run.airTop = b.y; }
+        run.air += h; run.airRot += b.w * h; run.airTop = Math.max(run.airTop, b.y);
+    } else if (run.air > 0) {
         const flips = Math.floor(Math.abs(run.airRot) / (Math.PI * 2 * 0.92));
+        const far = Math.max(0, b.x - run.airX);
+        if (run.air >= 0.6 && far > 4) { run.flown += far; run.longest = Math.max(run.longest, far); }
         if (flips) { const v = 60 * flips; run.bonus += v; run.coins += v; _ev(run, 'flip', { n: flips, v }); }
-        else if (run.air >= 1.4) { const v = Math.round(run.air * 10); run.bonus += v; run.coins += v; _ev(run, 'air', { sec: run.air, v }); }
+        if (far >= 14) { const v = Math.round(far * 1.5); run.bonus += v; run.coins += v; _ev(run, 'flight', { m: far, v }); }
+        else if (run.air >= 1.4 && !flips) { const v = Math.round(run.air * 10); run.bonus += v; run.coins += v; _ev(run, 'air', { sec: run.air, v }); }
         if (landed) _ev(run, 'land', { hard: landed });
         run.air = 0; run.airRot = 0;
     }
 }
 
-/** A simple driver: keep the nose near the hill's angle, level out in the air. */
+/** A simple driver: keep the nose near the hill's angle; in the air, glide nose a little up. */
 export function botInput(run) {
     const b = run.body, st = run.stage;
     const a = Math.atan2(Math.sin(b.a), Math.cos(b.a));
-    if (!run.wheels[0].ground && !run.wheels[1].ground) return { gas: a < -0.2, brake: a > 0.3, rocket: false };
+    if (airborne(run)) {
+        const below = b.y - ground(st, b.x);
+        const path = Math.atan2(b.vy, Math.max(0.1, b.vx));
+        // High up: fly a shallow glide. Near the ground: level out to the hill to land on the wheels.
+        const fall = below / Math.max(0.1, -b.vy);    // seconds until it meets the ground
+        const want = below > 3.5 && fall > 1.1 ? Math.max(path + 0.12, -0.25) : Math.atan(slope(st, b.x + 2 + b.vx * 0.3));
+        return { gas: a < want - 0.12, brake: a > want + 0.18, rocket: false };
+    }
     const sl = slope(st, b.x + 2.5), rel = a - Math.atan(sl);
     const speed = Math.hypot(b.vx, b.vy);
     return { gas: rel < 0.42, brake: rel > 0.75, rocket: run.boost > 0 && rel < 0.25 && speed < 5 && sl > 0.2 };
