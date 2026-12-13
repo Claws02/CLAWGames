@@ -39,6 +39,11 @@ const SOLO = {
         // Bounce House on the checker's ★★★ route: the sponges, the bounce shaft, the big drop
         window.__ppkAutoplay = true; window.__ppkCampaign.play('c1'); await wait(1500);
     } },
+    potty: { open: 'potty', sel: '.pr-wrap', play: async () => {
+        // the dunes with a fitted rocket: the bot drives, coins pop, the TP streams
+        const s = window.__potty.save(); s.lv = { engine: 3, wheels: 2, susp: 3, fuel: 2, rocket: 2 };
+        window.__pottyAutoplay = true; window.__potty.start(1); await wait(2500);
+    } },
     shelf: { open: 'shelf', sel: '#ps-cv', prep: async () => {
         const M = await import('/src/arcade/PrizeShelf.js'), c = M._debug().pile.find(x => x.tier === 'gold'); M._setRnd(() => 0.97); window.__gold = c;
     }, play: async () => {
