@@ -618,7 +618,13 @@ function _stopRun() {
 const KEYMAP = { ArrowRight: 'gas', KeyD: 'gas', ArrowUp: 'gas', KeyW: 'gas', ArrowLeft: 'brake', KeyA: 'brake', ArrowDown: 'brake', KeyS: 'brake', Space: 'rocket', ShiftLeft: 'rocket', ShiftRight: 'rocket' };
 function _key(e) {
     if (!_run || !_keys || _run.over) return;
-    if (e.type === 'keydown' && (e.code === 'KeyP' || e.code === 'Escape')) { e.preventDefault(); if (_paused) _resume(); else _pause(); return; }
+    // P or Escape pause. This listener runs in the capture phase, so during a race
+    // Escape pauses instead of reaching the arcade's "Escape goes back" (DeskKeys).
+    if (e.code === 'KeyP' || e.code === 'Escape') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (e.type === 'keydown' && !e.repeat) { if (_paused) _resume(); else _pause(); }
+        return;
+    }
     const k = KEYMAP[e.code];
     if (!k) return;
     e.preventDefault();
@@ -640,7 +646,7 @@ export function mount(el) {
     _wrap.style.top = `${bar ? Math.round(bar.getBoundingClientRect().bottom) : 0}px`;
     el.appendChild(_wrap);
     _keys = {};
-    window.addEventListener('keydown', _key); window.addEventListener('keyup', _key);
+    window.addEventListener('keydown', _key, true); window.addEventListener('keyup', _key, true);
     window.addEventListener('resize', _resize);
     window.addEventListener('blur', _onBlur);
     window.addEventListener('pagehide', _pause);
@@ -657,7 +663,7 @@ export function unmount() {
     // Leaving mid-run still banks what was picked up.
     if (_run && !_run.banked && _save) _bank(_run, 'quit');
     _stopRun();
-    window.removeEventListener('keydown', _key); window.removeEventListener('keyup', _key);
+    window.removeEventListener('keydown', _key, true); window.removeEventListener('keyup', _key, true);
     window.removeEventListener('resize', _resize);
     window.removeEventListener('blur', _onBlur);
     window.removeEventListener('pagehide', _pause);

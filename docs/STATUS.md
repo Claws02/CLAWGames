@@ -7,7 +7,8 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## In flight
 
-- Porta Potty Racer v2: half-screen gas/brake, the potty flies off ramps, harder economy with three stars per stage, new art and garage. PR on `claude/porta-potty-racer-v2`, waiting on Caleb's phone test and merge. (v1 merged in PR #106.)
+- Porta Potty Racer v2: half-screen gas/brake, the potty flies off ramps, harder economy with three stars per stage, new art and garage. PR #109 on `claude/porta-potty-racer-v2`, waiting on Caleb's phone test and merge. (v1 merged in PR #106.) Keyboard play is built in; Escape during a race pauses.
+- Little Big City rework (replay value) is in its own branch. Its keyboard play gets checked after it merges.
 - The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.
 
 ## Next up (ranked)
@@ -18,7 +19,8 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 4. More online games. Easy conversions: High Noon, Grid Recall, Rhythm Forge, Pinball. Medium: Bowling, Block Party, Sack Race, Red Light Green Light, Rooftop Run, Yatzy.
 5. Play Little Big City on a phone and in a two-phone room; tune stick and growth.
 6. Porta Potty Racer after the v2 phone test: tune flight lift, prices (`COSTS`) and star goals (`GOALS`) in `Sim.js` from how it feels; add product colour tokens.
-7. Playtest the Jungle rope courses J1 to J12 on a phone (merged in PR #101 and #102).
+7. Upright text for the second player on a computer, game by game (claw-core screen mode, as Sumo has).
+8. Playtest the Jungle rope courses J1 to J12 on a phone (merged in PR #101 and #102).
 
 ## Later / ideas
 
@@ -31,6 +33,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 - Phone test and merge of the Porta Potty Racer v2 PR (test list in the PR).
 - Switch the GitHub default branch from `claude/main` to `main` (Settings > General > Default branch). `claude/main` is 332 commits behind `main`.
 - TURN relay credentials, if rooms fail on a strict network.
+- Try the computers and iPads changes on a real laptop and iPad (merged in PR #107).
 - Which unmerged branches to keep (listed in the repo-standard PR).
 
 ## Known issues
