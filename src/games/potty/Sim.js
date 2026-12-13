@@ -6,8 +6,9 @@
 // The cart is one rigid body with two wheels hung on springs: the engine turns
 // the wheels, the wheels push the ground, and the engine's kick tips the nose up.
 // Off the ground it is a plane: wings fold out, lift and drag act on the body,
-// and the controls pitch the nose (GAS = nose up plus a little propeller push,
-// BRAKE = nose down). Hands off, it weathervanes into its own glide.
+// and the controls spin it (BRAKE, the left side = counter-clockwise, nose up; GAS, the right side = clockwise, nose
+// down, plus a little propeller push). Held, they spin it at a steady rate, enough for flips; hands off, it weathervanes
+// into its own glide.
 //
 //   STAGES / UPGRADES / cost(id, level)      what the garage sells and unlocks
 //   stats(levels)                            what the upgrade levels add up to
@@ -152,7 +153,9 @@ export const slope = (st, x) => (ground(st, x + 0.25) - ground(st, x - 0.25)) / 
 export const R = 0.42;                  // wheel radius
 const MB = 1, MW = 0.15, IB = 0.55, IW = 0.5 * MW * R * R;
 export const ANCH = [[-0.95, -0.5], [0.95, -0.5]];    // suspension tops, body frame
-const REST = 0.42, KP = 2000, CP = 24, REACT = 0.55, AIR = 2.6, THRUST = 15;
+const REST = 0.42, KP = 2000, CP = 24, REACT = 0.55, THRUST = 15;
+// In the air, a held control spins the cart toward SPIN rad/s (about a flip and a half a second), getting there in about 1/GRIP s.
+export const SPIN = 4.2, GRIP = 7;
 const HULL = [[-1.2, -0.48], [1.2, -0.48], [1.2, -0.12], [-1.2, -0.12], [-0.6, 0.6], [0.6, 0.6]];
 export const ROOF = [[-0.62, 1.5], [0.62, 1.5], [0, 1.72]];   // touching ground = tipped over
 const SUBSTEPS = 8;
@@ -259,8 +262,11 @@ function _sub(run, h, inp) {
     }
     if (grounded) tq += drive * REACT;
     else {
-        // Flying: GAS pulls the nose up, BRAKE pushes it down.
-        tq += (inp.gas ? AIR : 0) - (inp.brake ? AIR : 0);
+        // Flying: BRAKE (left) spins it counter-clockwise, nose up; GAS (right) clockwise, nose down. Held, it turns at a steady
+        // rate whatever the wings are doing (real control: a flip is yours to make), and the tail's pull back into the glide eases off.
+        const spin = (inp.brake ? 1 : 0) - (inp.gas ? 1 : 0);
+        const k = Math.max(0, Math.min(1, (run.air - 0.12) / 0.25));      // (fades in over the first third of a second up: a hop off a bump isn't a flip)
+        if (spin && k) tq += IB * (spin * SPIN * k - b.w) * GRIP * k;
         const V2 = b.vx * b.vx + b.vy * b.vy, V = Math.sqrt(V2);
         if (V > 0.5) {
             const ux = b.vx / V, uy = b.vy / V;
@@ -275,7 +281,7 @@ function _sub(run, h, inp) {
             const lift = q * area * cl, drag = q * (area * (CD0 + KI * cl * cl) + BODYD);
             fx += -uy * lift - ux * drag; fy += ux * lift - uy * drag;
             // The tail turns it into the wind; spin is damped by the air.
-            tq += -STAB * V2 * st.rho * Math.sin(aoa) * (0.4 + wingOn) - 0.06 * V * st.rho * b.w;
+            tq += (-STAB * V2 * st.rho * Math.sin(aoa) * (0.4 + wingOn) - 0.06 * V * st.rho * b.w) * (spin ? 1 - k : 1);
         }
         // The propeller: a gentle push while GAS is held, burning fuel.
         run.prop = !!(inp.gas && fuel);
@@ -361,7 +367,7 @@ export function botInput(run) {
         // High up: fly a shallow glide. Near the ground: level out to the hill to land on the wheels.
         const fall = below / Math.max(0.1, -b.vy);    // seconds until it meets the ground
         const want = below > 3.5 && fall > 1.1 ? Math.max(path + 0.12, -0.25) : Math.atan(slope(st, b.x + 2 + b.vx * 0.3));
-        return { gas: a < want - 0.12, brake: a > want + 0.18, rocket: false };
+        return { gas: a > want + 0.18, brake: a < want - 0.12, rocket: false };      // (brake: nose up; gas: nose down)
     }
     const sl = slope(st, b.x + 2.5), rel = a - Math.atan(sl);
     const speed = Math.hypot(b.vx, b.vy);

@@ -7,6 +7,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## In flight
 
+- Porta Potty Racer: real air control (brake spins back, gas spins forward). PR on `claude/potty-air-control`. Next: a flying-first balance (bigger ramps, gaps to fly, rewards in the sky, a long grind per stage), then a garage redesign.
 - Keyboard polish for Porta Potty Racer and Little Big City (Escape pauses a Little Big City round, key labels on a computer). PR on `claude/desk-potty-city`, waiting on Caleb's merge.
 - The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.
 
