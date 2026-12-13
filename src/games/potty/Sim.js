@@ -14,7 +14,8 @@
 //   stats(levels)                            what the upgrade levels add up to
 //   createRun(stageIndex, levels)            a fresh run at the start line
 //   step(run, dt, {gas, brake, rocket})      advance; pushes run.events
-//   botInput(run)                            a simple driver (card clip, probe)
+//   botInput(run)                            a simple driver
+//   pilotInput(run)                          a good pilot that looks ahead (autoplay, probe, economy check)
 //   ground(stage, x) / slope(stage, x)       the surface under x (hills + ramps)
 //   terrain(stage, x) / ramps(stage)         the hills alone / the ramp list
 //
@@ -26,15 +27,15 @@
 // gap: how wide the gaps are, from the start of the stage to its end (metres); pit: what's down in them (a pond, quicksand, an
 // ice crevasse, a crater, lava). Fall in and the run is over: the gaps are what flying is for.
 export const STAGES = [
-    { id: 'field', name: 'Fairground Field', icon: '🎡', len: 600, g: 12, grip: 1.0, rho: 1, amp: [16, 4.5, 0.4], wave: [64, 22, 8], can: 240, coin: 5, seed: 11, ramp: [3.6, 4.8], gap: [12, 19], pit: 'pond',
+    { id: 'field', name: 'Fairground Field', icon: '🎡', len: 600, g: 12, grip: 1.0, rho: 1, amp: [16, 4.5, 0.4], wave: [64, 22, 8], can: 240, coin: 5, seed: 11, ramp: [3.6, 4.8], gap: [16, 24], pit: 'pond',
         sky: ['#5fb4ef', '#d9f1ff'], hill: '#8fd07a', far: '#b9e3a6', ground: '#7a5233', top: '#55b947', deco: 'field' },
-    { id: 'dunes', name: 'Desert Dunes', icon: '🌵', len: 800, g: 12, grip: 0.8, rho: 1, amp: [21, 5.5, 0.4], wave: [66, 24, 9], can: 250, coin: 7, seed: 23, ramp: [4.2, 5.4], gap: [24, 40], pit: 'sand',
+    { id: 'dunes', name: 'Desert Dunes', icon: '🌵', len: 800, g: 12, grip: 0.8, rho: 1, amp: [21, 5.5, 0.4], wave: [66, 24, 9], can: 250, coin: 7, pay: 0.45, seed: 23, ramp: [4.2, 5.4], gap: [40, 60], pit: 'sand',
         sky: ['#f39a4f', '#ffe6bf'], hill: '#e2a862', far: '#efc68f', ground: '#b67a3e', top: '#efc56d', deco: 'dunes' },
-    { id: 'snow', name: 'Snowy Slopes', icon: '⛄', len: 900, g: 12, grip: 0.6, rho: 1, amp: [19, 5, 0.45], wave: [62, 22, 9], can: 260, coin: 9, seed: 37, ramp: [4.2, 5.7], gap: [22, 36], pit: 'ice',
+    { id: 'snow', name: 'Snowy Slopes', icon: '⛄', len: 900, g: 12, grip: 0.6, rho: 1, amp: [19, 5, 0.45], wave: [62, 22, 9], can: 260, coin: 9, pay: 0.4, seed: 37, ramp: [4.2, 5.7], gap: [70, 95], pit: 'ice',
         sky: ['#87a9d2', '#eef4fb'], hill: '#c9d9ec', far: '#dfe8f4', ground: '#6f8199', top: '#ffffff', deco: 'snow' },
-    { id: 'moon', name: 'Moon Camp', icon: '🌙', len: 1500, g: 4.2, grip: 0.9, rho: 0.25, amp: [40, 11, 0.8], wave: [80, 26, 10], can: 300, coin: 20, seed: 41, ramp: [4.8, 6.6], gap: [100, 150], gapFrom: 0, pit: 'crater',
+    { id: 'moon', name: 'Moon Camp', icon: '🌙', len: 1500, g: 6, grip: 0.9, rho: 0.25, amp: [40, 11, 0.8], wave: [80, 26, 10], can: 300, coin: 20, pay: 0.55, seed: 41, ramp: [4.8, 6.6], gap: [70, 100], gapFrom: 0, pit: 'crater',
         sky: ['#070b22', '#26315e'], hill: '#353f68', far: '#252d52', ground: '#555968', top: '#b9bcc8', deco: 'moon' },
-    { id: 'volcano', name: 'Volcano Run', icon: '🌋', len: 1450, g: 12, grip: 1.05, rho: 1, amp: [31, 9, 0.6], wave: [60, 21, 8], can: 250, coin: 30, seed: 53, ramp: [4.8, 6.6], gap: [38, 62], pit: 'lava',
+    { id: 'volcano', name: 'Volcano Run', icon: '🌋', len: 1450, g: 12, grip: 1.05, rho: 1, amp: [31, 9, 0.6], wave: [60, 21, 8], can: 250, coin: 30, pay: 0.35, seed: 53, ramp: [4.8, 6.6], gap: [38, 62], pit: 'lava',
         sky: ['#2a1220', '#d8582e'], hill: '#4e2729', far: '#6e3328', ground: '#2d2424', top: '#e2552c', deco: 'volcano' },
 ];
 
@@ -50,7 +51,9 @@ export const UPGRADES = [
 export const MAX_LEVEL = 7;
 export const maxLevel = () => MAX_LEVEL;
 /** Coins paid at the end of a run for the metres covered (later stages pay more per metre). */
-export const distancePay = run => Math.round(Math.min(run.dist, run.stage.len) * (0.5 + run.si * 0.1));
+export const distancePay = run => Math.round(Math.min(run.dist, run.stage.len) * (0.5 + run.si * 0.1) * payK(run.stage));
+/** A stage's pay factor: scales its coins, stunt bonuses and distance pay (tuned so each stage takes a long grind). */
+export const payK = st => st.pay ?? 1;
 /** Coins for reaching a stage's flag. */
 export const flagBonus = si => 150 * (si + 1);
 // Three stars per stage: reach the flag, one long flight, and a coin haul in one run
@@ -77,7 +80,7 @@ export function stats(lv = {}) {
         grip: 0.85 + 0.15 * L('wheels'),
         k: 55 + 9 * L('susp'), c: 3.2 + 1.3 * L('susp'),
         tank: 7 + 6.5 * L('fuel'),                 // seconds of throttle
-        wing: 0.08 + 0.12 * L('wings'),          // wing area: lift and glide (the big one: wings are what clears the gaps)
+        wing: 0.1 + 0.05 * L('wings'),           // wing area: lift (the span below is what buys glide range)
         span: 0.7 + 0.3 * L('wings'),            // drawn half-span, metres
         prop: 1.8 + 0.95 * L('engine'),          // propeller push in the air
         boost: L('rocket') ? 1.2 + 0.9 * L('rocket') : 0,   // seconds of rocket
@@ -123,13 +126,18 @@ export function gaps(st) {
     list = [];
     ramps(st).forEach((k, i) => {
         if (i < (st.gapFrom ?? 1)) return;          // (no gap after stage 1's first ramp: you learn to jump first)
-        const x0 = k.x + k.len + LIP + 3, f = Math.min(1, x0 / st.len), w = st.gap[0] + (st.gap[1] - st.gap[0]) * f;
-        if (x0 + w > st.len - 20) return;
+        const x0 = k.x + k.len + LIP + 3, f = Math.min(1, x0 / st.len), w0 = st.gap[0] + (st.gap[1] - st.gap[0]) * f;
+        // The far side has to be lower than the ramp's top (a flight can't climb a wall): narrower if need be, else no gap.
+        const top = _hills(st, k.x + k.len) + k.h;
+        let w = w0; while (w > w0 * 0.6 && _hills(st, x0 + w) > top - 1.5) w -= 2;
+        if (_hills(st, x0 + w) > top - 1.5 || x0 + w > st.len - 20) return;
         list.push({ x0, x1: x0 + w, rim: Math.max(_hills(st, x0), _hills(st, x0 + w)) });
     });
     _gaps.set(st.id, list);
     return list;
 }
+/** Forget the stages' cached layouts (for tuning tools that change a stage's numbers). */
+export function resetLayouts() { _lattice.clear(); _ramps.clear(); _gaps.clear(); }
 /** The gap at x, if any. */
 export const gapAt = (st, x) => gaps(st).find(g => x > g.x0 && x < g.x1) || null;
 /** Height of the ground at x without the ramps: the hills, with each gap cut down into a pit. */
@@ -191,7 +199,12 @@ const HULL = [[-1.2, -0.48], [1.2, -0.48], [1.2, -0.12], [-1.2, -0.12], [-0.6, 0
 export const ROOF = [[-0.62, 1.5], [0.62, 1.5], [0, 1.72]];   // touching ground = tipped over
 const SUBSTEPS = 8;
 // Wing aerodynamics: lift slope per radian, stall angle, induced drag, the body's own drag.
-const CLA = 4.6, STALL = 0.3, CD0 = 0.06, KI = 0.11, BODYD = 0.018, STAB = 0.028;
+const CLA = 4.6, STALL = 0.3, CD0 = 0.04, KI = 0.11, BODYD = 0.06, STAB = 0.028;
+// Longer wings lose less to induced drag (a glider's slender wings): KI shrinks with the square of the span, so every wing
+// level glides further, not just slower. KI_SPAN is the span (half-span, metres) at which KI is as above.
+const KI_SPAN = 0.7;
+// Hands off, the tail trims the nose TRIM radians above the flight path (with the wings out): the angle that glides furthest.
+const TRIM = 0.24;
 
 export function createRun(si, lv = {}) {
     const st = STAGES[si], s = stats(lv), x0 = 6;
@@ -222,7 +235,7 @@ export function createRun(si, lv = {}) {
     for (let x = 22; x < st.len - 8; x += stepX + r() * 10) {
         if (run.cans.some(c => Math.abs(c.x - x) < 12) || nearRamp(x) || inGap(x) || inGap(x + 8)) continue;
         const n = 3 + Math.floor(r() * 3), lift = 1.0 + r() * 0.8;
-        for (let i = 0; i < n; i++) { const cx = x + i * 1.5; run.coinsList.push({ x: cx, y: ground(st, cx) + lift, v: Math.max(1, Math.round(st.coin * 0.6)), got: false }); }
+        for (let i = 0; i < n; i++) { const cx = x + i * 1.5; run.coinsList.push({ x: cx, y: ground(st, cx) + lift, v: Math.max(1, Math.round(st.coin * 0.6 * payK(st))), got: false }); }
     }
     // Sky coins: an arc over each ramp's landing, worth double. Only a good flight gets them all.
     for (const k of rl) {
@@ -230,7 +243,7 @@ export function createRun(si, lv = {}) {
         for (let i = 0; i < n; i++) {
             const u = i / (n - 1), cx = lip + 5 + u * span;
             const cy = Math.max(top + 1.5 + 4 * u * (1 - u) * (4.5 + span * 0.08) - u * 2, (g ? g.rim : terrain(st, cx)) + 1.6);
-            run.coinsList.push({ x: cx, y: cy, v: st.coin * 3, got: false, sky: true });
+            run.coinsList.push({ x: cx, y: cy, v: Math.max(1, Math.round(st.coin * 3 * payK(st))), got: false, sky: true });
         }
     }
     return run;
@@ -314,10 +327,10 @@ function _sub(run, h, inp) {
             let cl = aa < STALL ? CLA * aa : CLA * STALL * Math.max(0.25, 1 - (aa - STALL) * 1.6);
             if (aa > Math.PI / 2) cl = 0;                     // flying backwards: no lift
             cl *= Math.sign(aoa);
-            const lift = q * area * cl, drag = q * (area * (CD0 + KI * cl * cl) + BODYD);
+            const ki = KI * (KI_SPAN / s.span) ** 2, lift = q * area * cl, drag = q * (area * (CD0 + ki * cl * cl) + BODYD);
             fx += -uy * lift - ux * drag; fy += ux * lift - uy * drag;
             // The tail turns it into the wind; spin is damped by the air.
-            tq += (-STAB * V2 * st.rho * Math.sin(aoa) * (0.4 + wingOn) - 0.06 * V * st.rho * b.w) * (spin ? 1 - k : 1);
+            tq += (-STAB * V2 * st.rho * Math.sin(aoa - TRIM * wingOn) * (0.4 + wingOn) - 0.25 * V * st.rho * b.w) * (spin ? 1 - k : 1);      // (the tail trims it to its best glide, a little nose up)
         }
         // The propeller: a gentle push while GAS is held, burning fuel.
         run.prop = !!(inp.gas && fuel);
@@ -385,9 +398,10 @@ function _sub(run, h, inp) {
         const flips = Math.floor(Math.abs(run.airRot) / (Math.PI * 2 * 0.92));
         const far = Math.max(0, b.x - run.airX);
         if (run.air >= 0.6 && far > 4) { run.flown += far; run.longest = Math.max(run.longest, far); }
-        if (flips) { const v = 60 * flips; run.bonus += v; run.coins += v; _ev(run, 'flip', { n: flips, v }); }
-        if (far >= 14) { const v = Math.round(far * FLIGHT_PAY); run.bonus += v; run.coins += v; _ev(run, 'flight', { m: far, v }); }
-        else if (run.air >= 1.4 && !flips) { const v = Math.round(run.air * 10); run.bonus += v; run.coins += v; _ev(run, 'air', { sec: run.air, v }); }
+        const pk = payK(run.stage);
+        if (flips) { const v = Math.round(60 * flips * pk); run.bonus += v; run.coins += v; _ev(run, 'flip', { n: flips, v }); }
+        if (far >= 14) { const v = Math.round(far * FLIGHT_PAY * pk); run.bonus += v; run.coins += v; _ev(run, 'flight', { m: far, v }); }
+        else if (run.air >= 1.4 && !flips) { const v = Math.round(run.air * 10 * pk); run.bonus += v; run.coins += v; _ev(run, 'air', { sec: run.air, v }); }
         if (landed) _ev(run, 'land', { hard: landed });
         run.air = 0; run.airRot = 0;
     }
@@ -403,11 +417,39 @@ export function botInput(run) {
         // High up: fly a shallow glide. Near the ground: level out to the hill to land on the wheels.
         const fall = below / Math.max(0.1, -b.vy);    // seconds until it meets the ground
         const want = below > 3.5 && fall > 1.1 ? Math.max(path + 0.12, -0.25) : Math.atan(slope(st, b.x + 2 + b.vx * 0.3));
-        const g = gapAt(st, b.x + 3) || gapAt(st, b.x), save = !!g && run.boost > 0 && b.y < g.rim + 4 && b.vy < 0;      // (over a gap and sinking: the rocket stretches the jump)
-        const aim = save ? 0.2 : want;       // (rocketing: nose a little up, so it pushes along and up, not into the far wall)
-        return { gas: a > aim + 0.18, brake: a < aim - 0.12, rocket: save && a > 0 };      // (brake: nose up; gas: nose down)
+        // Over a gap (or about to be): hands off, the tail trims it to its best glide; the rocket if it's sinking toward the rim.
+        const g = gapAt(st, b.x + 3) || gapAt(st, b.x) || gapAt(st, b.x + 12);
+        if (g && b.x < g.x1 - 4) return { gas: false, brake: false, rocket: run.boost > 0 && b.y < g.rim + 4 && b.vy < 0 && a > -0.1 };
+        return { gas: a > want + 0.18, brake: a < want - 0.12, rocket: false };      // (brake: nose up; gas: nose down)
     }
     const sl = slope(st, b.x + 2.5), rel = a - Math.atan(sl);
     const speed = Math.hypot(b.vx, b.vy);
     return { gas: rel < 0.42, brake: rel > 0.75, rocket: run.boost > 0 && rel < 0.25 && speed < 5 && sl > 0.2 };
+}
+
+// ---- a better pilot: looks ahead where it matters -------------------------------------------------------------------------
+// botInput above is simple and flies crudely. pilotInput drives like it on the ground, but in the air (and on the run-up to a
+// ramp before a gap) it tries each choice on a copy of the run, plays it ahead, and keeps the one that gets furthest without
+// crashing and lands on its wheels. Used by autoplay, the probe and the economy check (qa/potty-econ.mjs), so the stages are
+// tuned against good flying, not against a bot's quirks.
+const _copy = r => ({ ...r, body: { ...r.body }, wheels: r.wheels.map(w => ({ ...w })), coinsList: r.coinsList.map(c => ({ ...c })), cans: r.cans.map(c => ({ ...c })), events: [], _plan: null });
+const _CHOICES = [{}, { gas: true }, { brake: true }, { rocket: true }, { gas: true, rocket: true }, { brake: true, rocket: true }];
+function _ahead(r0, inp, hold, ahead) {
+    const r = _copy(r0), dt = 1 / 60;
+    for (let t = 0; t < hold && !r.over; t += dt) step(r, dt, inp);
+    for (let t = 0; t < ahead && !r.over; t += dt) step(r, dt, airborne(r) ? {} : botInput(r));
+    if (r.over === 'gap' || r.over === 'flip') return -1e6 + r.body.x;
+    if (r.over === 'finish') return 1e6;
+    const a = Math.atan2(Math.sin(r.body.a), Math.cos(r.body.a)), level = Math.abs(a - Math.atan(slope(r.stage, r.body.x)));
+    return r.body.x + r.fuel * 0.5 + r.boost * 2 - (airborne(r) ? 0 : level * 8);
+}
+/** A good pilot (looks ahead in the air and before a gap's ramp). Slower than botInput: for autoplay and tests. */
+export function pilotInput(run) {
+    const st = run.stage, b = run.body, air = airborne(run);
+    const lip = ramps(st).find(k => k.x + k.len > b.x - 1 && k.x + k.len < b.x + 25), gapAhead = lip && gaps(st).some(g => g.x0 > lip.x + lip.len && g.x0 < lip.x + lip.len + 8);
+    if (!air && !gapAhead) { run._plan = null; return botInput(run); }
+    if (run._plan && run.t < run._planT) return run._plan;
+    let best = null, bs = -Infinity;
+    for (const c of _CHOICES) { if (c.rocket && run.boost <= 0) continue; const sc = _ahead(run, c, 0.25, air ? 2.2 : 3.2); if (sc > bs) { bs = sc; best = c; } }
+    run._plan = best; run._planT = run.t + 0.1; return best;
 }

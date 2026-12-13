@@ -28,7 +28,7 @@ import * as Draw from './Draw.js';
 
 export const meta = {
     id: 'potty', icon: '🚽', title: 'Porta Potty Racer',
-    blurb: 'A porta potty with wings, a lot of hills and not much fuel. Hold the right side of the screen for gas and the left side to brake. Hit the ramps and fly: in the air, brake spins you back and gas spins you forward, so you can flip. Grab coins and fuel cans, land on your wheels, and spend your coins on a bigger engine, fuel tank, wings, tyres, suspension and a rocket. Three stars on every stage.',
+    blurb: 'A porta potty with wings, a lot of hills and not much fuel. Hold the right side of the screen for gas and the left side to brake. Hit the ramps and fly over the gaps (fall in and the run is over): let go and the wings glide, brake spins you back, gas spins you forward. The best coins and fuel are up in the sky. Grab coins and fuel cans, land on your wheels, and spend your coins on a bigger engine, fuel tank, wings, tyres, suspension and a rocket. Three stars on every stage.',
 };
 
 const KEY = 'potty', SAVE_V = 2;
@@ -420,7 +420,7 @@ function _resize() {
 }
 
 function _input() {
-    if (window.__pottyAutoplay) return Sim.botInput(_run);
+    if (window.__pottyAutoplay) return Sim.pilotInput(_run);
     if (_tutor) return { gas: false, brake: false, rocket: false };
     return { gas: _inp.gas || !!_keys?.gas, brake: _inp.brake || !!_keys?.brake, rocket: _inp.rocket || !!_keys?.rocket };
 }
@@ -559,7 +559,8 @@ function _end() {
     if (!r || r.banked) return;
     if (_raf) cancelAnimationFrame(_raf); _raf = 0;
     const t = _bank(r);
-    const head = { finish: 'MADE IT!', flip: 'TIPPED OVER!', fuel: 'OUT OF FUEL!', quit: 'BACK TO THE GARAGE' }[r.over] || 'RUN OVER';
+    const fell = { pond: 'SPLASH!', sand: 'SUNK IN THE SAND!', ice: 'DOWN THE CREVASSE!', crater: 'LOST IN THE CRATER!', lava: 'INTO THE LAVA!' }[r.stage.pit] || 'FELL IN!';
+    const head = { finish: 'MADE IT!', flip: 'TIPPED OVER!', fuel: 'OUT OF FUEL!', gap: fell, quit: 'BACK TO THE GARAGE' }[r.over] || 'RUN OVER';
     sfx(r.over === 'finish' ? 'win' : r.over === 'flip' ? 'mg_lose' : 'coin_loss');
     haptic(r.over === 'flip' ? [60, 40, 60] : r.over === 'finish' ? [30, 40, 30, 40, 60] : [30]);
     if (!_wrap || !t) return;

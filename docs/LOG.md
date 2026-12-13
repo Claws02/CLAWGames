@@ -3,6 +3,18 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-13 · Porta Potty Racer: fly to win, and a long grind per stage
+
+- **Did:** Caleb: "the maps can be finished too quickly, I should need to upgrade more; need to fly more; make the wheels and ground less useful, promote flying upgrades." His answers: a long grind (about 8–10 runs a stage); bigger ramps, gaps to fly over, flying pays, better wings.
+  - **Gaps:** after most ramps the ground drops into a pit (pond, quicksand, ice crevasse, crater, lava: one per stage); fall in and the run ends (`over: 'gap'`, its own headline). A sign over each gives its width. Gaps only go where the far side is lower than the ramp's top. Ramps are half as tall again.
+  - **Flight model:** longer wings lose less to induced drag (`KI` falls with the span squared), the bare cart has more drag, and hands off the tail trims the cart to its best glide (`TRIM`) instead of nosing into the wind, so letting go glides and each wing level glides further (hands-off glide from 30 m: 52 m with no wings up to 156 m at level 7). More pitch damping. Every upgrade now goes to level 7.
+  - **Flying pays:** sky coins over every landing arc and gap worth 3× (ground coins 0.6×), a fuel can over every gap, ground cans rarer, flight bonus 2.5 a metre; driving on the ground burns fuel 1.4× as fast.
+  - **The grind:** prices up (`COSTS` to 24 000 at level 7), a pay factor per stage (`pay`), Moon Camp 1500 m with heavier gravity (6) and gaps from its first ramp, Volcano Run 1450 m.
+  - **A better pilot:** `Sim.pilotInput` looks ahead (tries gas, brake, rocket on a copy of the run) in the air and before a gap's ramp. The simple `botInput` flew so crudely that stages tuned against it were tuned against its quirks. Autoplay, the probe and the new economy check use the pilot.
+  - **`qa/potty-econ.mjs`:** plays a fresh save with the pilot, banks each run like the game, buys upgrades (wings first, else cheapest), and counts runs per stage; `--check` fails outside 6–13.
+- **Verified:** `qa/potty-econ.mjs --check` PASS: 8, 8, 11, 8, 7 runs (stages 1–5). `qa/potty.js` POTTY PASS (no upgrades: stops short of every flag; all upgrades: the pilot clears all five; wings fly further; the 190-coin first price). `npm run smoke` PASS. Screenshots of a pond gap on stage 1 and a crevasse on stage 3.
+- **Left:** Phone feel: is a gap readable in time (the pit is low in the frame while flying; the camera may need more room below), and is 8–11 runs a stage the right grind for a person (the pilot is a strong flier). The garage redesign is the next PR.
+
 ## 2026-12-13 · Porta Potty Racer: real control in the air
 
 - **Did:** Caleb: "Gas and brakes should give you real control while in flight, left to rotate CCW, right to rotate CW." In the air, gas used to lift the nose (counter-clockwise) and brake dip it, and the push (torque 2.6) was too weak to beat the tail's weathervaning. Now BRAKE (left) spins the cart counter-clockwise and GAS (right) clockwise (still with the propeller), driving the spin toward a steady 4.2 rad/s (about half a turn a second, flips are possible) while held; the tail's pull back into the glide is off while a control is held. Labels, blurb, header comments and `botInput` swapped to match.

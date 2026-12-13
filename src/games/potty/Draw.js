@@ -170,6 +170,7 @@ export function draw(ctx, run, W, H, cam, fx = newFx()) {
         }
     }
 
+    _pits(ctx, run, sx, sy, s, x0, x1, fx.t || 0);
     _startFinish(ctx, run, sx, sy, s, x0, x1);
     _ramps(ctx, run, sx, sy, s, x0, x1);
     _signs(ctx, run, sx, sy, s, x0, x1, fx.best);
@@ -459,6 +460,36 @@ function _ramps(ctx, run, sx, sy, s, x0, x1) {
     }
 }
 
+// The gaps: what's down in each (a pond, quicksand, an ice crevasse, a crater, lava) up to the line where it ends a run,
+// and a sign over the gap with how wide it is.
+const PIT = {
+    pond: { fill: '#3f9ad8', deep: '#1f5f9c', top: '#dff6ff' }, sand: { fill: '#d9a45e', deep: '#a8743a', top: '#f2cf86' },
+    ice: { fill: '#bfe6f7', deep: '#7fb4d8', top: '#ffffff' }, crater: { fill: '#1a1d33', deep: '#0b0d1a', top: '#6e7399' },
+    lava: { fill: '#ff5a1f', deep: '#b8240c', top: '#ffd23a' },
+};
+function _pits(ctx, run, sx, sy, s, x0, x1, t) {
+    const st = run.stage, look = PIT[st.pit] || PIT.pond;
+    for (const g of Sim.gaps(st)) {
+        if (g.x1 < x0 - 2 || g.x0 > x1 + 2) continue;
+        const surf = g.rim - 2.5, bot = g.rim - Sim.PIT_D - 1;
+        const gr = ctx.createLinearGradient(0, sy(surf), 0, sy(bot)); gr.addColorStop(0, look.fill); gr.addColorStop(1, look.deep);
+        ctx.fillStyle = gr; ctx.fillRect(sx(g.x0 - 0.2), sy(surf), sx(g.x1 + 0.2) - sx(g.x0 - 0.2), sy(bot) - sy(surf));
+        // the surface: waves (pond, lava), swirls (sand), cracks (ice), glints (crater)
+        ctx.strokeStyle = look.top; ctx.lineWidth = Math.max(1.5, s * 0.08); ctx.beginPath();
+        for (let x = g.x0; x <= g.x1; x += 0.5) { const y = surf + (st.pit === 'ice' || st.pit === 'crater' ? 0 : Math.sin(x * 1.3 + t * 2.4) * 0.12); ctx[x === g.x0 ? 'moveTo' : 'lineTo'](sx(x), sy(y)); }
+        ctx.stroke();
+        if (st.pit === 'lava') { ctx.fillStyle = 'rgba(255,210,58,.55)'; for (let k = 0; k < (g.x1 - g.x0) / 3; k++) { const x = g.x0 + 1.5 + k * 3 + Math.sin(k * 7.1) * 0.8, y = surf - 0.4 - (((t * 0.6 + k * 0.37) % 1) * 1.2); ctx.beginPath(); ctx.arc(sx(x), sy(y), s * 0.12, 0, TAU); ctx.fill(); } }
+        if (st.pit === 'ice') { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = Math.max(1, s * 0.04); for (let k = 0; k < (g.x1 - g.x0) / 4; k++) { const x = g.x0 + 2 + k * 4; ctx.beginPath(); ctx.moveTo(sx(x), sy(surf)); ctx.lineTo(sx(x + 0.6), sy(surf - 1.2)); ctx.lineTo(sx(x + 0.2), sy(surf - 2.4)); ctx.stroke(); } }
+        if (st.pit === 'crater') { ctx.fillStyle = 'rgba(190,200,255,.6)'; for (let k = 0; k < (g.x1 - g.x0) / 5; k++) { const x = g.x0 + 2 + k * 5 + Math.sin(k * 3.3), y = surf - 2 - Math.abs(Math.sin(k * 1.7)) * 6; ctx.fillRect(sx(x), sy(y), Math.max(2, s * 0.08), Math.max(2, s * 0.08)); } }
+        // the sign: how wide, on a post at the near edge
+        const px = sx(g.x0 - 0.4), py = sy(g.rim), w = s * 2.6, h = s * 0.9;
+        ctx.fillStyle = '#7a5233'; ctx.fillRect(px - s * 0.06, py - s * 2.2, s * 0.12, s * 2.2);
+        ctx.fillStyle = '#fff4dc'; ctx.strokeStyle = '#2b1d33'; ctx.lineWidth = Math.max(1.5, s * 0.06);
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px - w / 2, py - s * 2.9, w, h, s * 0.15) : ctx.rect(px - w / 2, py - s * 2.9, w, h); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#2b1d33'; ctx.font = `bold ${Math.max(10, Math.round(s * 0.5))}px Nunito, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(`↔ ${Math.round(g.x1 - g.x0)} m`, px, py - s * 2.9 + h / 2);
+    }
+}
 function _signs(ctx, run, sx, sy, s, x0, x1, best) {
     const st = run.stage;
     ctx.font = `900 ${Math.max(11, s * 0.42)}px "Bebas Neue",Nunito,system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
