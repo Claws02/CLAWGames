@@ -38,6 +38,7 @@ import { isHost as Room_isHost } from './net/Room.js';
 import * as RoomNS from './net/Room.js';
 import * as TvHost from './arcade/TvHost.js';
 import * as TvLive from './arcade/TvLive.js';
+import * as DeskKeys from './arcade/DeskKeys.js';
 import * as Drinks from './arcade/Drinks.js';
 import * as DrinkCard from './arcade/DrinkCard.js';
 import * as WakeLock from './arcade/WakeLock.js';
@@ -328,6 +329,7 @@ CritterSquare.init();
 SoloHub.init(show, { arcade: playArcadeSolo, arcadeGames: Solo.GAMES });
 TvHost.init(show, () => _current);
 TvLive.init();
+DeskKeys.init();   // computers: body.desk, the keyboard as each seat's thumb, Escape = back
 // The Easter egg: five quick taps on the crab flip party mode ⇄ drinking mode.
 document.querySelector('.logo-claw').addEventListener('click', () => {
     if (!Drinks.tap()) return;

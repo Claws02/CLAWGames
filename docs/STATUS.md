@@ -7,7 +7,8 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## In flight
 
-- Porta Potty Racer (SOLO hill climb, upgrades, five stages). PR #106 on `claude/potty-racer`.
+- Computers and iPads: keyboard, mouse and wide-screen layouts (`src/arcade/DeskKeys.js`, end of `css/app.css`). PR on `claude/computers-and-ipads`, waiting on Caleb's merge.
+- Porta Potty Racer and Little Big City reworks (gas and brake by screen half, flying off jumps, upgrade balance, new art; Little Big City replay value) are in their own branches. Their keyboard play gets checked after they merge.
 - The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.
 
 ## Next up (ranked)
@@ -18,7 +19,8 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 4. More online games. Easy conversions: High Noon, Grid Recall, Rhythm Forge, Pinball. Medium: Bowling, Block Party, Sack Race, Red Light Green Light, Rooftop Run, Yatzy.
 5. Play Little Big City on a phone and in a two-phone room; tune stick and growth.
 6. Play Porta Potty Racer on a phone: pedal size, tip-up feel, stage 1 difficulty and upgrade prices.
-7. Playtest the Jungle rope courses J1 to J12 on a phone (merged in PR #101 and #102).
+7. Upright text for the second player on a computer, game by game (claw-core screen mode, as Sumo has).
+8. Playtest the Jungle rope courses J1 to J12 on a phone (merged in PR #101 and #102).
 
 ## Later / ideas
 
@@ -30,6 +32,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 - Switch the GitHub default branch from `claude/main` to `main` (Settings > General > Default branch). `claude/main` is 332 commits behind `main`.
 - TURN relay credentials, if rooms fail on a strict network.
+- Merge the computers and iPads PR after trying it on a laptop and an iPad.
 - Which unmerged branches to keep (listed in the repo-standard PR).
 
 ## Known issues

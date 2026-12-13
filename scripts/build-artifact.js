@@ -58,9 +58,23 @@ html = html
 const BOOT = "if (typeof window.THREE === 'undefined' || typeof window.CANNON === 'undefined') {";
 if (!html.includes(BOOT)) throw new Error('boot check not found in index.html');
 html = html.replace(BOOT, "window.__clawLibs.then(function () {\n        " + BOOT);
-const BOOT_END = "document.body.appendChild(m);\n        }";
-if (!html.includes(BOOT_END)) throw new Error('boot check end not found in index.html');
-html = html.replace(BOOT_END, BOOT_END + "\n        });");
+// Close the wrapper after the whole if/else, found by matching braces (the
+// else branch grows: a fixed string here broke the build when it did).
+function _close(src, open) {
+    let d = 0;
+    for (let i = open; i < src.length; i++) {
+        if (src[i] === '{') d++;
+        else if (src[i] === '}' && --d === 0) return i;
+    }
+    return -1;
+}
+const ifAt = html.indexOf(BOOT);
+const ifEnd = _close(html, html.indexOf('{', ifAt + BOOT.length - 1));
+const elseAt = html.slice(ifEnd + 1).search(/\S/) + ifEnd + 1;
+if (ifEnd < 0 || !html.startsWith('else', elseAt)) throw new Error('boot check end not found in index.html');
+const elseEnd = _close(html, html.indexOf('{', elseAt));
+if (elseEnd < 0) throw new Error('boot check end not found in index.html');
+html = html.slice(0, elseEnd + 1) + "\n        });" + html.slice(elseEnd + 1);
 for (const s of ['vendor/three.min.js', 'vendor/cannon.min.js']) if (html.includes(s)) throw new Error('still references ' + s);
 fs.rmSync(path.join(OUT, 'vendor'), { recursive: true, force: true });
 fs.rmSync(path.join(OUT, 'assets'), { recursive: true, force: true });
