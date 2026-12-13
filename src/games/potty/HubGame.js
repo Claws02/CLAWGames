@@ -7,8 +7,8 @@
 // next stage; each stage also has two more stars (a long flight, a coin haul).
 //
 // Controls: hold the RIGHT half of the screen for gas, the LEFT half for the brake
-// (any number of fingers; sliding across switches). In the air, gas lifts the nose
-// and spins the propeller, brake dips the nose. Keys: →/D/W gas, ←/A/S brake,
+// (any number of fingers; sliding across switches). In the air, brake spins the cart
+// counter-clockwise (nose up) and gas clockwise (nose down, and the propeller). Keys: →/D/W gas, ←/A/S brake,
 // Space/Shift rocket, P/Esc pause.
 //
 // Everything is kept on this device under Store key 'potty' (save version SAVE_V):
@@ -28,7 +28,7 @@ import * as Draw from './Draw.js';
 
 export const meta = {
     id: 'potty', icon: '🚽', title: 'Porta Potty Racer',
-    blurb: 'A porta potty with wings, a lot of hills and not much fuel. Hold the right side of the screen for gas and the left side to brake. Hit the ramps and fly: in the air, gas lifts the nose and brake dips it. Grab coins and fuel cans, land on your wheels, and spend your coins on a bigger engine, fuel tank, wings, tyres, suspension and a rocket. Three stars on every stage.',
+    blurb: 'A porta potty with wings, a lot of hills and not much fuel. Hold the right side of the screen for gas and the left side to brake. Hit the ramps and fly: in the air, brake spins you back and gas spins you forward, so you can flip. Grab coins and fuel cans, land on your wheels, and spend your coins on a bigger engine, fuel tank, wings, tyres, suspension and a rocket. Three stars on every stage.',
 };
 
 const KEY = 'potty', SAVE_V = 2;
@@ -362,8 +362,8 @@ function _start() {
         h('div', { class: 'pr-right' }, h('div', { class: 'pr-pill pr-coins', text: coinTxt(0) }),
             h('button', { class: 'pr-pause', type: 'button', 'aria-label': 'Pause', onclick: _pause, text: '⏸' })));
     const touch = h('div', { class: 'pr-touch' });
-    const zl = h('div', { class: 'pr-zone l pr-bb' }, '◀ BRAKE', h('small', { text: 'in the air: nose down' }), h('b', { class: 'pr-key', text: 'A or ←' }));
-    const zr = h('div', { class: 'pr-zone r pr-bb' }, 'GAS ▶', h('small', { text: 'in the air: nose up' }), h('b', { class: 'pr-key', text: 'D or →' }));
+    const zl = h('div', { class: 'pr-zone l pr-bb' }, '◀ BRAKE', h('small', { text: 'in the air: spin back ↺' }), h('b', { class: 'pr-key', text: 'A or ←' }));
+    const zr = h('div', { class: 'pr-zone r pr-bb' }, 'GAS ▶', h('small', { text: 'in the air: spin forward ↻' }), h('b', { class: 'pr-key', text: 'D or →' }));
     const rkt = _save.lv.rocket ? h('button', { class: 'pr-rkt', type: 'button', 'aria-label': 'Rocket' }, '🚀', h('span', { class: 'm' }, h('i')), h('b', { class: 'pr-key', text: 'SPACE' })) : null;
     _wrap.append(_cv, touch, hud, h('div', { class: 'pr-dist pr-bb', text: '0 m' }), h('div', { class: 'pr-fly pr-bb' }), zl, zr, ...(rkt ? [rkt] : []));
     _hud = { fuel: hud.querySelector('.pr-fuel'), fbar: hud.querySelector('.bar i'), c: hud.querySelector('.pr-coins'), m: _wrap.querySelector('.pr-dist'),
@@ -392,8 +392,8 @@ function _start() {
     // First race ever: show which half does what until the first press.
     _tutor = !_save.tut && !window.__pottyAutoplay;
     if (_tutor) _wrap.append(h('div', { class: 'pr-tut' },
-        h('div', { class: 'l pr-bb' }, 'HOLD HERE', h('span', { text: '◀ BRAKE' }), h('small', { text: 'In the air: nose down' }), h('b', { class: 'pr-key', text: 'or hold A or ←' })),
-        h('div', { class: 'r pr-bb' }, 'HOLD HERE', h('span', { text: 'GAS ▶' }), h('small', { text: 'In the air: nose up and propeller' }), h('b', { class: 'pr-key', text: 'or hold D or →' })),
+        h('div', { class: 'l pr-bb' }, 'HOLD HERE', h('span', { text: '◀ BRAKE' }), h('small', { text: 'In the air: spin back ↺ (nose up)' }), h('b', { class: 'pr-key', text: 'or hold A or ←' })),
+        h('div', { class: 'r pr-bb' }, 'HOLD HERE', h('span', { text: 'GAS ▶' }), h('small', { text: 'In the air: spin forward ↻ (nose down) and propeller' }), h('b', { class: 'pr-key', text: 'or hold D or →' })),
         h('p', { text: 'Hit the ramps and fly. Land on your wheels!' })));
     else if (!_calm) _wrap.append(h('div', { class: 'pr-banner pr-bb', text: 'GO!' }));
     _last = performance.now(); _acc = 0;
