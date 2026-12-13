@@ -4,12 +4,20 @@
 //
 // Garage → race → result → garage. Coins from every run go in the bank and buy
 // upgrades (Sim.UPGRADES, five levels each). Reaching a stage's flag opens the
-// next stage. Everything is kept on this device under Store key 'potty':
-//   { coins, lv: {engine, wheels, susp, fuel, rocket}, open: n, best: {stageId: m} }
+// next stage; each stage also has two more stars (a long flight, a coin haul).
+//
+// Controls: hold the RIGHT half of the screen for gas, the LEFT half for the brake
+// (any number of fingers; sliding across switches). In the air, gas lifts the nose
+// and spins the propeller, brake dips the nose. Keys: →/D/W gas, ←/A/S brake,
+// Space/Shift rocket, P/Esc pause.
+//
+// Everything is kept on this device under Store key 'potty' (save version SAVE_V):
+//   { v, coins, lv: {engine, fuel, wings, wheels, susp, rocket}, open: n,
+//     best: {stageId: m}, stars: {stageId: [flag, fly, coins]}, tut: bool }
 // The best distance in metres, all stages added up, is SoloStats 'potty'.
 //
 // QA hooks: window.__pottyAutoplay (the bot drives: the card clip and the probe),
-// window.__potty { run(), save(), stop() }.
+// window.__potty { run(), save(), stop(), start(si), pause(), resume(), paused(), input() }.
 // ============================================================
 // Namespaces, not named imports: a phone with an older cached module still boots.
 import * as SoloStats from '../../arcade/SoloStats.js';
@@ -20,280 +28,609 @@ import * as Draw from './Draw.js';
 
 export const meta = {
     id: 'potty', icon: '🚽', title: 'Porta Potty Racer',
-    blurb: 'A porta potty on wheels, a lot of hills and not much fuel. Hold GAS to climb, BRAKE to slow down, and lean in the air. Grab coins and fuel cans, and do not land on your roof. Spend coins on a better engine, wheels, suspension, fuel tank and a rocket, and reach the flag to open the next stage.',
+    blurb: 'A porta potty with wings, a lot of hills and not much fuel. Hold the right side of the screen for gas and the left side to brake. Hit the ramps and fly: in the air, gas lifts the nose and brake dips it. Grab coins and fuel cans, land on your wheels, and spend your coins on a bigger engine, fuel tank, wings, tyres, suspension and a rocket. Three stars on every stage.',
 };
 
-const KEY = 'potty';
+const KEY = 'potty', SAVE_V = 2;
 const sfx = n => { try { Audio.sfx(n); } catch (e) {} };
 const haptic = p => { try { Audio.haptic?.(p); } catch (e) {} };
+const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+
 let _wrap = null, _save = null, _si = 0, _raf = 0, _run = null, _cv = null, _ctx = null;
 let _inp = { gas: false, brake: false, rocket: false }, _keys = null, _cam = null, _fx = null, _acc = 0, _last = 0, _hud = null;
+let _ptrs = new Map(), _paused = false, _tutor = false, _flyShown = 0, _calm = false;
 
+// ---- save ---------------------------------------------------------------------------
+const _blankLv = () => ({ engine: 0, fuel: 0, wings: 0, wheels: 0, susp: 0, rocket: 0 });
 const _load = () => {
     const s = Store.load(KEY, null) || {};
-    return { coins: s.coins | 0, lv: { engine: 0, wheels: 0, susp: 0, fuel: 0, rocket: 0, ...(s.lv || {}) }, open: Math.max(1, s.open | 0), best: { ...(s.best || {}) } };
+    const lv = _blankLv();
+    for (const k of Object.keys(lv)) lv[k] = Math.max(0, Math.min(Sim.MAX_LEVEL, (s.lv && s.lv[k]) | 0));
+    const stars = {};
+    for (const st of Sim.STAGES) { const a = (s.stars && s.stars[st.id]) || []; stars[st.id] = [!!a[0], !!a[1], !!a[2]]; }
+    // Older saves (v1) had no wings, no stars and no tutorial flag: they keep their coins and levels.
+    return { v: SAVE_V, coins: Math.max(0, s.coins | 0), lv, open: Math.max(1, Math.min(Sim.STAGES.length, s.open | 0)), best: { ...(s.best || {}) }, stars, tut: !!s.tut };
 };
-const _store = () => Store.save(KEY, _save);
+const _store = () => { try { Store.save(KEY, _save); } catch (e) {} };
 const _total = sv => Sim.STAGES.reduce((a, st) => a + Math.round(sv.best[st.id] || 0), 0);
+const _starCount = sv => Sim.STAGES.reduce((a, st) => a + sv.stars[st.id].filter(Boolean).length, 0);
 
 export function bestText() {
     const s = _load();
     if (!s.coins && !Object.keys(s.best).length) return '';
-    return `stage ${Math.min(s.open, Sim.STAGES.length)}/${Sim.STAGES.length} · ${s.coins} coins`;
+    return `stage ${s.open}/${Sim.STAGES.length} · ★ ${_starCount(s)}/${Sim.STAGES.length * 3} · ${s.coins} coins`;
 }
 
+// ---- tiny DOM helper: text always goes in as textContent ------------------------------
+function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+        if (v == null || v === false) continue;
+        if (k === 'class') e.className = v;
+        else if (k === 'text') e.textContent = v;
+        else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+        else if (k === 'style') e.style.cssText = v;
+        else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat()) if (c != null && c !== false) e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    return e;
+}
+const coinTxt = n => `🪙 ${Math.round(n).toLocaleString('en-US')}`;
+
 const CSS = `
-.pr-wrap{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#eaf4fb;overflow:hidden;font-family:Nunito,system-ui,sans-serif;color:#1c2a38;user-select:none;-webkit-user-select:none;touch-action:none}
-.pr-wrap canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.pr-gar{position:absolute;inset:0;overflow-y:auto;touch-action:pan-y;padding:14px 14px 22px;background:linear-gradient(180deg,#d6ecfb,#f4f9fd)}
-.pr-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
-.pr-top h2{margin:0;font-size:22px;font-weight:900;letter-spacing:-.01em}
-.pr-bank{background:#fff;border-radius:999px;padding:6px 12px;font-weight:900;box-shadow:0 2px 0 #c7d7e6}
-.pr-h{font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#4e6478;margin:12px 2px 6px}
-.pr-stages{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;touch-action:pan-x}
-.pr-stage{flex:0 0 112px;border:3px solid transparent;border-radius:16px;background:#fff;padding:8px 8px 9px;text-align:center;font:inherit;color:inherit;box-shadow:0 3px 0 #c7d7e6}
-.pr-stage .i{font-size:28px;line-height:1.1}
-.pr-stage .n{font-weight:900;font-size:13px;line-height:1.15;margin-top:2px}
-.pr-stage .b{font-size:11px;font-weight:800;color:#55697c;margin-top:3px}
-.pr-stage.on{border-color:#2f78d0}
-.pr-stage.lock{opacity:.55}
-.pr-up{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:8px;background:#fff;border-radius:16px;padding:9px 10px;margin-bottom:7px;box-shadow:0 3px 0 #c7d7e6}
-.pr-up .i{font-size:24px;text-align:center}
-.pr-up .n{font-weight:900;font-size:15px}
-.pr-up .w{font-size:12px;font-weight:700;color:#55697c}
-.pr-pips{display:flex;gap:3px;margin-top:4px}
-.pr-pips i{width:16px;height:6px;border-radius:3px;background:#d5e0ea}
-.pr-pips i.f{background:#2f9b62}
-.pr-buy{border:0;border-radius:12px;background:#f2b632;color:#3a2a00;font:900 14px Nunito,system-ui,sans-serif;padding:9px 10px;min-width:74px;min-height:44px;box-shadow:0 3px 0 #b5820f}
-.pr-buy:disabled{background:#e1e7ee;color:#7b8a99;box-shadow:0 3px 0 #c3ccd6}
-.pr-go{width:100%;margin-top:12px;border:0;border-radius:18px;background:linear-gradient(180deg,#2fb36f,#249158);color:#fff;font:900 20px Nunito,system-ui,sans-serif;padding:16px;box-shadow:0 5px 0 #17703f}
-.pr-go:active,.pr-buy:active{transform:translateY(2px)}
-.pr-hud{position:absolute;left:10px;right:10px;top:8px;display:flex;gap:8px;align-items:center;pointer-events:none}
-.pr-pill{background:rgba(255,255,255,.88);border-radius:999px;padding:5px 10px;font-weight:900;font-size:14px;box-shadow:0 2px 0 rgba(0,0,0,.12);white-space:nowrap}
-.pr-fuel{flex:1;display:flex;align-items:center;gap:6px}
-.pr-bar{flex:1;height:10px;border-radius:5px;background:rgba(0,0,0,.15);overflow:hidden}
-.pr-bar i{display:block;height:100%;width:100%;background:#36b36a;border-radius:5px;transform-origin:left}
-.pr-fuel.low .pr-bar i{background:#e0453a}
-.pr-fuel.low{animation:prblink .6s steps(2) infinite}
-@keyframes prblink{50%{opacity:.45}}
-.pr-prog{position:absolute;left:14px;right:14px;top:46px;height:6px;border-radius:3px;background:rgba(0,0,0,.14);pointer-events:none}
-.pr-prog i{position:absolute;left:0;top:0;bottom:0;background:#fff;border-radius:3px}
-.pr-prog b{position:absolute;right:-6px;top:-9px;font-size:14px}
-.pr-quit{position:absolute;right:10px;top:58px;border:0;border-radius:12px;background:rgba(255,255,255,.85);font:900 13px Nunito,system-ui,sans-serif;padding:8px 12px;min-height:40px;color:#1c2a38}
-.pr-ped{position:absolute;bottom:14px;width:34%;height:96px;border:0;border-radius:22px;font:900 20px Nunito,system-ui,sans-serif;color:#fff;touch-action:none;box-shadow:0 6px 0 rgba(0,0,0,.25)}
-.pr-ped.brake{left:12px;background:#d2453b}
-.pr-ped.gas{right:12px;background:#2f9b62}
-.pr-ped.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.25);filter:brightness(1.1)}
-.pr-rkt{position:absolute;right:12px;bottom:122px;width:74px;height:74px;border-radius:50%;border:0;background:#f2b632;font-size:30px;box-shadow:0 5px 0 #b5820f;touch-action:none}
+.pr-wrap{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#0e1628;overflow:hidden;font-family:Nunito,system-ui,sans-serif;color:#f4f7ff;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+.pr-wrap button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pr-wrap canvas.pr-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pr-bb{font-family:'Bebas Neue',Nunito,system-ui,sans-serif;font-weight:400;letter-spacing:.02em}
+
+/* garage */
+.pr-gar{position:absolute;inset:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;background:radial-gradient(120% 60% at 50% 0%,#24386a 0%,#14203a 55%,#0e1628 100%);padding:14px 14px calc(96px + env(safe-area-inset-bottom));padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+.pr-head{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:1100px;margin:0 auto 10px}
+.pr-logo{font-size:30px;line-height:.9;color:#ffd23f;text-shadow:0 3px 0 #b5820f,0 6px 14px rgba(0,0,0,.4)}
+.pr-logo small{display:block;font-size:17px;color:#fff;text-shadow:0 2px 0 #2f78d0}
+.pr-bank{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.pr-bank b{background:#ffd23f;color:#3a2a00;border-radius:999px;padding:6px 14px;font-size:20px;box-shadow:0 3px 0 #b5820f}
+.pr-bank span{font-size:14px;font-weight:800;color:#9fb0d0}
+.pr-cols{display:grid;gap:14px;max-width:1100px;margin:0 auto}
+@media (min-width:760px){.pr-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.pr-show{position:relative;border-radius:22px;overflow:hidden;aspect-ratio:16/8;background:#1e2c4a;box-shadow:0 6px 0 #0a1020,inset 0 0 0 2px rgba(255,255,255,.06)}
+.pr-show canvas{position:absolute;inset:0;width:100%;height:100%}
+.pr-show .t{position:absolute;left:12px;bottom:10px;font-size:26px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+.pr-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.pr-stat{background:#1e2c4a;border-radius:14px;padding:8px 9px;box-shadow:inset 0 0 0 1px #2d3f66}
+.pr-stat .l{font-size:13px;font-weight:800;color:#9fb0d0}
+.pr-stat .v{font-size:20px;line-height:1.1}
+.pr-meter{height:6px;border-radius:3px;background:#0e1628;margin-top:4px;overflow:hidden}
+.pr-meter i{display:block;height:100%;background:linear-gradient(90deg,#2fc27a,#ffd23f);border-radius:3px}
+.pr-h{font-size:22px;color:#ffd23f;margin:14px 2px 8px;display:flex;justify-content:space-between;align-items:baseline}
+.pr-h span{font-family:Nunito,system-ui,sans-serif;font-size:14px;font-weight:800;color:#9fb0d0}
+.pr-stages{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;touch-action:pan-x pan-y;scroll-snap-type:x mandatory}
+.pr-stage{flex:0 0 156px;scroll-snap-align:start;border:3px solid transparent;border-radius:18px;background:#1e2c4a;padding:0 0 9px;text-align:left;color:inherit;overflow:hidden;box-shadow:0 4px 0 #0a1020;min-height:44px}
+.pr-stage canvas{display:block;width:100%;height:86px}
+.pr-stage .n{font-size:20px;line-height:1;margin:7px 9px 2px}
+.pr-stage .b{font-size:13px;font-weight:800;color:#9fb0d0;margin:0 9px}
+.pr-stage .s{margin:3px 9px 0;font-size:16px;letter-spacing:2px;color:#ffd23f}
+.pr-stage .s .o{color:#3b4d75}
+.pr-stage .p{height:5px;margin:5px 9px 0;border-radius:3px;background:#0e1628;overflow:hidden}
+.pr-stage .p i{display:block;height:100%;background:#2fc27a}
+.pr-stage.on{border-color:#ffd23f}
+.pr-stage.lock canvas{filter:grayscale(1) brightness(.45)}
+.pr-stage.lock .n,.pr-stage.lock .s{opacity:.55}
+.pr-goals{display:grid;gap:6px}
+.pr-goal{display:flex;align-items:center;gap:10px;background:#1e2c4a;border-radius:14px;padding:9px 12px;font-weight:800;font-size:15px;box-shadow:inset 0 0 0 1px #2d3f66}
+.pr-goal .k{font-size:22px;color:#3b4d75;width:22px;text-align:center}
+.pr-goal.got .k{color:#ffd23f}
+.pr-goal .r{margin-left:auto;color:#ffd23f;white-space:nowrap}
+.pr-goal.got .r{color:#2fc27a}
+.pr-ups{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pr-up{position:relative;background:#1e2c4a;border-radius:18px;padding:10px;box-shadow:0 4px 0 #0a1020,inset 0 0 0 1px #2d3f66;display:flex;flex-direction:column;gap:4px}
+.pr-up .top{display:flex;align-items:center;gap:8px}
+.pr-up .top>div:last-child{flex:1}
+.pr-up .i{font-size:28px;width:40px;height:40px;display:grid;place-items:center;background:#14203a;border-radius:12px}
+.pr-up .n{font-size:21px;line-height:1;margin-bottom:4px}
+.pr-up .w{font-size:13px;font-weight:700;color:#9fb0d0;line-height:1.25;min-height:32px}
+.pr-up .st{font-size:14px;font-weight:900;color:#d8e2f5}
+.pr-up .st em{font-style:normal;color:#2fc27a}
+.pr-pips{display:flex;gap:4px}
+.pr-pips i{flex:1;height:7px;border-radius:4px;background:#0e1628}
+.pr-pips i.f{background:#ffd23f}
+.pr-buy{margin-top:auto;border:0;border-radius:12px;background:#ffd23f;color:#3a2a00;font-weight:900;font-size:16px;padding:9px 10px;min-height:44px;box-shadow:0 3px 0 #b5820f}
+.pr-buy.no{background:#2d3f66;color:#9fb0d0;box-shadow:0 3px 0 #1a2643}
+.pr-buy.max{background:#2fc27a;color:#062a16;box-shadow:0 3px 0 #17703f}
+.pr-buy:active{transform:translateY(2px);box-shadow:0 1px 0 #b5820f}
+.pr-up.pop{animation:prpop .35s ease-out}
+@keyframes prpop{40%{transform:scale(1.05)}}
+.pr-gobar{position:absolute;left:0;right:0;bottom:0;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(14,22,40,0),rgba(14,22,40,.95) 40%);display:flex;justify-content:center;pointer-events:none}
+.pr-go{pointer-events:auto;width:min(560px,100%);border:0;border-radius:20px;background:linear-gradient(180deg,#36d487,#22a862);color:#fff;font-size:30px;padding:12px 16px 10px;min-height:60px;box-shadow:0 6px 0 #127a42,0 10px 24px rgba(0,0,0,.35);text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.pr-go small{display:block;font-family:Nunito,system-ui,sans-serif;font-size:14px;font-weight:800;opacity:.9;text-shadow:none}
+.pr-go:active{transform:translateY(3px);box-shadow:0 3px 0 #127a42}
+
+/* race */
+.pr-touch{position:absolute;inset:0;z-index:1;touch-action:none}
+.pr-hud{position:absolute;left:0;right:0;top:0;z-index:2;pointer-events:none;padding:8px max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start}
+.pr-pill{background:rgba(14,22,40,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);border-radius:999px;padding:5px 12px;font-weight:900;font-size:16px;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);white-space:nowrap}
+.pr-fuel{display:flex;align-items:center;gap:7px;min-width:120px}
+.pr-fuel .bar{flex:1;height:11px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden;min-width:64px}
+.pr-fuel .bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#2fc27a,#9be36a);border-radius:6px;transform-origin:left}
+.pr-fuel.low .bar i{background:#ff5d5d}
+.pr-fuel.low{animation:prblink .7s steps(2) infinite}
+@keyframes prblink{50%{background:rgba(160,30,30,.8)}}
+.pr-track{position:relative;height:30px;margin-top:2px}
+.pr-track .rail{position:absolute;left:0;right:16px;top:12px;height:6px;border-radius:3px;background:rgba(14,22,40,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.pr-track .fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#fff}
+.pr-track .rp{position:absolute;top:-3px;width:4px;height:12px;margin-left:-2px;border-radius:2px;background:#f2b632}
+.pr-track .bm{position:absolute;top:-6px;width:3px;height:18px;margin-left:-1px;background:#ffd23f}
+.pr-track .me{position:absolute;top:-8px;margin-left:-11px;font-size:18px;line-height:1}
+.pr-track .fl{position:absolute;right:-4px;top:2px;font-size:18px}
+.pr-right{display:flex;gap:8px;align-items:flex-start}
+.pr-pause{pointer-events:auto;width:48px;height:48px;border:0;border-radius:14px;background:rgba(14,22,40,.72);color:#fff;font-size:22px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.pr-dist{position:absolute;z-index:2;left:50%;top:52px;transform:translateX(-50%);pointer-events:none;font-size:24px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+.pr-fly{position:absolute;z-index:2;left:50%;top:78px;transform:translateX(-50%) scale(.8);pointer-events:none;opacity:0;transition:opacity .2s,transform .2s;font-size:36px;color:#9fd2ff;text-shadow:0 3px 0 #16365e}
+.pr-fly.on{opacity:1;transform:translateX(-50%) scale(1)}
+.pr-zone{position:absolute;z-index:2;bottom:calc(12px + env(safe-area-inset-bottom));width:min(30vw,190px);height:min(22vh,120px);border-radius:24px;pointer-events:none;display:grid;place-items:center;text-align:center;font-size:30px;line-height:.95;color:rgba(255,255,255,.92);text-shadow:0 2px 0 rgba(0,0,0,.35);border:3px solid rgba(255,255,255,.35);transition:background .08s,transform .08s}
+.pr-zone small{display:block;font-family:Nunito,system-ui,sans-serif;font-size:13px;font-weight:800;opacity:.85;text-shadow:none}
+.pr-zone.l{left:max(12px,env(safe-area-inset-left));background:rgba(210,60,52,.32)}
+.pr-zone.r{right:max(12px,env(safe-area-inset-right));background:rgba(40,170,95,.32)}
+.pr-zone.on{transform:scale(.95)}
+.pr-zone.l.on{background:rgba(230,70,60,.8);border-color:#fff}
+.pr-zone.r.on{background:rgba(47,194,122,.8);border-color:#fff}
+.pr-rkt{position:absolute;z-index:3;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));margin-left:-40px;width:80px;height:80px;border-radius:50%;border:0;background:radial-gradient(circle at 40% 35%,#ffe58a,#f2b632);font-size:34px;box-shadow:0 5px 0 #b5820f,0 8px 18px rgba(0,0,0,.3);touch-action:none}
 .pr-rkt.on{transform:translateY(3px);box-shadow:0 2px 0 #b5820f}
-.pr-rkt:disabled{background:#cfd6de;box-shadow:0 5px 0 #9aa5b1}
-.pr-rkt .m{position:absolute;left:10px;right:10px;bottom:9px;height:5px;border-radius:3px;background:rgba(0,0,0,.2);overflow:hidden}
+.pr-rkt:disabled{background:#56627a;box-shadow:0 5px 0 #2d3548}
+.pr-rkt .m{position:absolute;left:14px;right:14px;bottom:11px;height:6px;border-radius:3px;background:rgba(0,0,0,.25);overflow:hidden}
 .pr-rkt .m i{display:block;height:100%;background:#fff;transform-origin:left}
-.pr-over{position:absolute;inset:0;display:grid;place-items:center;padding:20px;background:rgba(18,30,44,.45);z-index:3}
-.pr-card{width:min(380px,100%);background:#fff;border-radius:24px;padding:22px 18px 18px;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.25)}
-.pr-card h2{margin:0 0 6px;font-size:28px;font-weight:900}
-.pr-card p{margin:0 0 6px;font-weight:800;color:#4e6478}
-.pr-card .big{font-size:20px;color:#1c2a38;font-weight:900}
-.pr-card .new{color:#2f9b62;font-weight:900}
-.pr-row{display:flex;gap:8px;margin-top:12px}
-.pr-row button{flex:1;border:0;border-radius:14px;font:900 16px Nunito,system-ui,sans-serif;padding:13px;min-height:48px}
-.pr-row .a{background:#2f9b62;color:#fff;box-shadow:0 4px 0 #17703f}
-.pr-row .b{background:#e6edf4;color:#1c2a38;box-shadow:0 4px 0 #c3ccd6}
-@media (prefers-reduced-motion: reduce){.pr-fuel.low{animation:none}}
+.pr-tut{position:absolute;inset:0;z-index:4;display:grid;grid-template-columns:1fr 1fr;pointer-events:none}
+.pr-tut>div{display:grid;place-content:center;text-align:center;padding:20px;font-size:40px;line-height:.95;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+.pr-tut>div span{display:block;font-size:30px;margin-top:6px}
+.pr-tut>div small{display:block;margin-top:8px;font-family:Nunito,system-ui,sans-serif;font-size:16px;font-weight:800;text-shadow:none}
+.pr-tut .l{background:linear-gradient(90deg,rgba(210,60,52,.6),rgba(210,60,52,.15))}
+.pr-tut .r{background:linear-gradient(270deg,rgba(40,170,95,.6),rgba(40,170,95,.15))}
+.pr-tut p{position:absolute;left:50%;top:92px;transform:translateX(-50%);margin:0;width:min(440px,86%);background:rgba(14,22,40,.85);border-radius:16px;padding:10px 14px;font-weight:800;font-size:16px;text-align:center}
+.pr-banner{position:absolute;z-index:3;left:50%;top:38%;transform:translate(-50%,-50%);font-size:72px;color:#ffd23f;text-shadow:0 5px 0 #b5820f,0 10px 30px rgba(0,0,0,.35);pointer-events:none;animation:prgo .9s ease-out forwards}
+@keyframes prgo{0%{transform:translate(-50%,-50%) scale(.4);opacity:0}25%{transform:translate(-50%,-50%) scale(1.1);opacity:1}75%{opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
+
+/* overlays */
+.pr-over{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:16px;background:rgba(8,12,24,.6);overflow-y:auto}
+.pr-card{width:min(420px,100%);background:linear-gradient(180deg,#1e2c4a,#14203a);border-radius:26px;padding:20px 18px 16px;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.45),inset 0 0 0 2px #2d3f66;animation:prin .3s ease-out}
+@keyframes prin{from{transform:translateY(16px) scale(.96);opacity:0}}
+.pr-card h2{margin:0;font-size:44px;line-height:1;color:#ffd23f;text-shadow:0 3px 0 #b5820f}
+.pr-card .sub{margin:4px 0 10px;font-weight:800;font-size:16px;color:#9fb0d0}
+.pr-card .big{font-size:30px;color:#fff;margin:4px 0 6px}
+.pr-run{position:relative;height:10px;border-radius:5px;background:#0e1628;margin:0 4px 12px}
+.pr-run i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:#2fc27a}
+.pr-run b{position:absolute;top:-4px;width:3px;height:18px;background:#ffd23f}
+.pr-tally{display:grid;gap:4px;text-align:left;background:#0e1628;border-radius:16px;padding:10px 12px}
+.pr-tally div{display:flex;justify-content:space-between;gap:10px;font-weight:800;font-size:16px;color:#d8e2f5}
+.pr-tally div.star{color:#ffd23f}
+.pr-tally div.tot{border-top:1px solid #2d3f66;padding-top:6px;margin-top:2px;font-size:20px;color:#fff}
+.pr-note{margin:10px 0 0;font-weight:800;font-size:15px;color:#9fb0d0}
+.pr-note.good{color:#2fc27a}
+.pr-row{display:flex;gap:10px;margin-top:14px}
+.pr-row button{flex:1;border:0;border-radius:16px;font-weight:900;font-size:17px;padding:12px;min-height:52px;color:#fff}
+.pr-row .a{background:linear-gradient(180deg,#36d487,#22a862);box-shadow:0 4px 0 #127a42}
+.pr-row .b{background:#2d3f66;box-shadow:0 4px 0 #1a2643}
+.pr-row button:active{transform:translateY(2px)}
+.pr-col{display:grid;gap:10px;margin-top:12px}
+.pr-col button{border:0;border-radius:16px;font-weight:900;font-size:18px;padding:12px;min-height:52px;background:#2d3f66;color:#fff;box-shadow:0 4px 0 #1a2643}
+.pr-col button.a{background:linear-gradient(180deg,#36d487,#22a862);box-shadow:0 4px 0 #127a42}
+@media (prefers-reduced-motion: reduce){.pr-fuel.low,.pr-banner,.pr-card,.pr-up.pop{animation:none}.pr-banner{opacity:0}}
 `;
 
 // ---- the garage ----------------------------------------------------------------
+function _canvas(cls, draw) {
+    const c = h('canvas', { class: cls || null, 'aria-hidden': 'true' });
+    // Size after layout so the backing store matches the CSS box.
+    requestAnimationFrame(() => {
+        if (!c.isConnected) return;
+        const dpr = Math.min(2, window.devicePixelRatio || 1), r = c.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+        const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        try { draw(ctx, r.width, r.height); } catch (e) {}
+    });
+    return c;
+}
+
+const _statDefs = [
+    ['Speed', lv => Sim.stats(lv).vmax, 'm/s', 6.2, 19.7],
+    ['Fuel', lv => Sim.stats(lv).tank, 's', 7, 39.5],
+    ['Glide', lv => Sim.stats(lv).wing * 100, '', 10, 47.5],
+    ['Grip', lv => Sim.stats(lv).grip * 100, '%', 85, 160],
+];
+// What the next level of an upgrade changes, in numbers a player can feel.
+function _upLine(id, l) {
+    const a = Sim.stats({ ...(_save.lv), [id]: l }), b = Sim.stats({ ...(_save.lv), [id]: l + 1 });
+    const f = {
+        engine: s => `${s.vmax.toFixed(1)} m/s`, fuel: s => `${s.tank.toFixed(0)} s`, wings: s => `${Math.round(s.wing * 100)} lift`,
+        wheels: s => `${Math.round(s.grip * 100)}% grip`, susp: s => `${Math.round(s.k)} spring`, rocket: s => `${s.boost.toFixed(1)} s boost`,
+    }[id];
+    if (l >= Sim.MAX_LEVEL) return [f(a), null];
+    if (id === 'rocket' && !l) return ['not fitted', f(b)];
+    return [f(a), f(b)];
+}
+
 function _garage() {
     _stopRun();
-    _wrap.innerHTML = '';
-    const g = document.createElement('div');
-    g.className = 'pr-gar';
-    const sv = _save;
-    const stages = Sim.STAGES.map((st, i) => {
-        const lock = i >= sv.open, best = Math.round(sv.best[st.id] || 0);
-        const line = lock ? `🔒 reach the ${Sim.STAGES[i - 1].icon} flag` : best >= st.len ? '🏁 cleared' : best ? `best ${best} / ${st.len} m` : `${st.len} m`;
-        return `<button class="pr-stage${i === _si ? ' on' : ''}${lock ? ' lock' : ''}" data-si="${i}" type="button" aria-label="${st.name}${lock ? ', locked' : ''}"><div class="i">${st.icon}</div><div class="n">${st.name}</div><div class="b">${line}</div></button>`;
-    }).join('');
-    const ups = Sim.UPGRADES.map(u => {
-        const l = sv.lv[u.id] | 0, c = Sim.cost(u.id, l);
-        const pips = Array.from({ length: Sim.MAX_LEVEL }, (_, k) => `<i class="${k < l ? 'f' : ''}"></i>`).join('');
-        const btn = c == null ? '<button class="pr-buy" type="button" disabled>MAX</button>'
-            : `<button class="pr-buy" type="button" data-up="${u.id}"${sv.coins < c ? ' disabled' : ''}>🪙 ${c}</button>`;
-        return `<div class="pr-up"><div class="i">${u.icon}</div><div><div class="n">${u.name}${u.id === 'rocket' && !l ? ' (not fitted)' : ''}</div><div class="w">${u.what}</div><div class="pr-pips">${pips}</div></div>${btn}</div>`;
-    }).join('');
-    g.innerHTML = `<div class="pr-top"><h2>🚽 Garage</h2><div class="pr-bank" id="pr-bank">🪙 ${sv.coins}</div></div>
-        <div class="pr-h">Stage</div><div class="pr-stages">${stages}</div>
-        <div class="pr-h">Upgrades</div>${ups}
-        <button class="pr-go" type="button">GO! ${Sim.STAGES[_si].icon}</button>`;
-    g.addEventListener('click', e => {
-        const st = e.target.closest('[data-si]'), up = e.target.closest('[data-up]');
-        if (st) {
-            const i = +st.dataset.si;
-            if (i >= _save.open) { sfx('land_bad'); return; }
-            const top = g.scrollTop; _si = i; sfx('seq_lit'); _garage(); _wrap.querySelector('.pr-gar').scrollTop = top;
-        } else if (up) buy(up.dataset.up);
-        else if (e.target.closest('.pr-go')) _start();
+    if (!_wrap) return;
+    _wrap.textContent = '';
+    const sv = _save, st = Sim.STAGES[_si];
+    const g = h('div', { class: 'pr-gar' });
+
+    const head = h('div', { class: 'pr-head' },
+        h('div', { class: 'pr-logo pr-bb' }, 'PORTA POTTY', h('small', { text: 'RACER' })),
+        h('div', { class: 'pr-bank' }, h('b', { class: 'pr-bb', id: 'pr-bank', text: coinTxt(sv.coins) }), h('span', { text: `★ ${_starCount(sv)} / ${Sim.STAGES.length * 3} stars` })));
+
+    // Left column: the cart on the chosen stage, its numbers, the stage picker and its stars.
+    const show = h('div', { class: 'pr-show' },
+        _canvas(null, (ctx, W, H) => {
+            Draw.drawThumb(ctx, _si, W, H, { cart: false });
+            ctx.fillStyle = 'rgba(8,12,24,.22)'; ctx.fillRect(0, 0, W, H);
+            const s = Math.min(W / 7.5, H / 4.9);
+            Draw.drawCart(ctx, { lv: sv.lv, wingOut: sv.lv.wings ? 1 : 0.35, prop: true, boosting: !!sv.lv.rocket }, W * 0.55, H * 0.6, s, 0.06, { t: 0.4 });
+        }),
+        h('div', { class: 't pr-bb', text: `${st.icon} ${st.name}` }));
+    const stats = h('div', { class: 'pr-stats' }, _statDefs.map(([n, fn, unit, lo, hi]) => {
+        const v = fn(sv.lv);
+        return h('div', { class: 'pr-stat' }, h('div', { class: 'l', text: n }), h('div', { class: 'v pr-bb', text: `${v.toFixed(n === 'Speed' ? 1 : 0)}${unit ? ` ${unit}` : ''}` }),
+            h('div', { class: 'pr-meter' }, h('i', { style: `width:${Math.round(Math.max(0.06, Math.min(1, (v - lo) / (hi - lo))) * 100)}%` })));
+    }));
+    const stages = h('div', { class: 'pr-stages' });
+    Sim.STAGES.forEach((s2, i) => {
+        const lock = i >= sv.open, best = Math.round(sv.best[s2.id] || 0), stars = sv.stars[s2.id];
+        const line = lock ? `🔒 Reach the ${Sim.STAGES[i - 1].name} flag` : best >= s2.len ? '🏁 Cleared' : best ? `Best ${best} of ${s2.len} m` : `${s2.len} m`;
+        stages.append(h('button', { class: `pr-stage${i === _si ? ' on' : ''}${lock ? ' lock' : ''}`, type: 'button', 'data-si': i, 'aria-label': `${s2.name}${lock ? ', locked' : `, ${stars.filter(Boolean).length} stars`}`,
+            onclick: () => {
+                if (lock) { sfx('land_bad'); return; }
+                const top = g.scrollTop, left = stages.scrollLeft; _si = i; sfx('seq_lit'); _garage();
+                const ng = _wrap.querySelector('.pr-gar'); ng.scrollTop = top; ng.querySelector('.pr-stages').scrollLeft = left;
+            } },
+            _canvas(null, (ctx, W, H) => Draw.drawThumb(ctx, i, W, H)),
+            h('div', { class: 'n pr-bb', text: `${s2.icon} ${s2.name}` }),
+            h('div', { class: 's' }, stars.map(x => h('span', { class: x ? '' : 'o', text: '★' }))),
+            h('div', { class: 'b', text: line }),
+            h('div', { class: 'p' }, h('i', { style: `width:${Math.min(100, (best / s2.len) * 100)}%` }))));
     });
-    _wrap.appendChild(g);
+    const G = Sim.GOALS[st.id], got = sv.stars[st.id], pay = Sim.starBonus(_si);
+    const goals = h('div', { class: 'pr-goals' }, [
+        [`Reach the flag (${st.len} m)`, got[0]], [`Fly ${G.fly} m in one jump`, got[1]], [`Pick up ${coinTxt(G.coins)} in one run`, got[2]],
+    ].map(([t, ok]) => h('div', { class: `pr-goal${ok ? ' got' : ''}` }, h('span', { class: 'k', text: '★' }), h('span', { text: t }), h('span', { class: 'r', text: ok ? 'Done' : `+${pay}` }))));
+    const left = h('div', null, show, stats,
+        h('div', { class: 'pr-h pr-bb' }, 'STAGES', h('span', { text: `${sv.open} of ${Sim.STAGES.length} open` })), stages,
+        h('div', { class: 'pr-h pr-bb' }, `STARS · ${st.name.toUpperCase()}`, h('span', { text: `${coinTxt(pay)} each, once` })), goals);
+
+    // Right column: the six upgrades.
+    const ups = h('div', { class: 'pr-ups' }, Sim.UPGRADES.map(u => {
+        const l = sv.lv[u.id] | 0, c = Sim.cost(u.id, l), [now, next] = _upLine(u.id, l);
+        const btn = c == null ? h('button', { class: 'pr-buy max', type: 'button', disabled: true, text: 'MAXED' })
+            : h('button', { class: `pr-buy${sv.coins < c ? ' no' : ''}`, type: 'button', 'data-up': u.id, 'aria-label': `Buy ${u.name} level ${l + 1} for ${c} coins`, onclick: () => buy(u.id), text: coinTxt(c) });
+        return h('div', { class: 'pr-up', 'data-card': u.id },
+            h('div', { class: 'top' }, h('div', { class: 'i', text: u.icon }), h('div', null, h('div', { class: 'n pr-bb', text: u.name }),
+                h('div', { class: 'pr-pips' }, Array.from({ length: Sim.MAX_LEVEL }, (_, k) => h('i', { class: k < l ? 'f' : '' }))))),
+            h('div', { class: 'w', text: u.what }),
+            h('div', { class: 'st' }, now, next ? ' → ' : '', next ? h('em', { text: next }) : ''),
+            btn);
+    }));
+    const right = h('div', null, h('div', { class: 'pr-h pr-bb', style: 'margin-top:0' }, 'UPGRADES', h('span', { text: 'coins from every run' })), ups);
+
+    g.append(head, h('div', { class: 'pr-cols' }, left, right));
+    const go = h('div', { class: 'pr-gobar' }, h('button', { class: 'pr-go pr-bb', type: 'button', onclick: () => _start() }, `RACE ${st.icon}`, h('small', { text: st.name })));
+    _wrap.append(g, go);
 }
 
 /** Buy the next level of an upgrade. True when bought. */
 export function buy(id) {
     if (!_save) return false;
     const l = _save.lv[id] | 0, c = Sim.cost(id, l);
-    if (c == null || _save.coins < c) { sfx('land_bad'); return false; }
+    if (c == null || _save.coins < c) { sfx('land_bad'); haptic([10]); return false; }
     _save.coins -= c; _save.lv[id] = l + 1; _store();
     sfx('buy'); haptic([15, 30, 15]);
-    if (_wrap && _wrap.querySelector('.pr-gar')) { const top = _wrap.querySelector('.pr-gar').scrollTop; _garage(); _wrap.querySelector('.pr-gar').scrollTop = top; }
+    const gar = _wrap && _wrap.querySelector('.pr-gar');
+    if (gar) {
+        const top = gar.scrollTop; _garage();
+        const ng = _wrap.querySelector('.pr-gar'); ng.scrollTop = top;
+        if (!calm()) ng.querySelector(`[data-card="${id}"]`)?.classList.add('pop');
+    }
     return true;
 }
 
 // ---- a run ---------------------------------------------------------------------
 function _start() {
-    _wrap.innerHTML = '';
+    _stopRun();
+    if (!_wrap) return;
+    _wrap.textContent = '';
+    _calm = calm();
     _run = Sim.createRun(_si, _save.lv);
-    _cam = { x: _run.body.x, y: _run.body.y + 1, s: 30 };
-    _fx = { pops: [], trail: [] };
-    _cv = document.createElement('canvas');
-    _wrap.appendChild(_cv);
+    _cam = { x: _run.body.x + 2, y: _run.body.y + 1, s: 30 };
+    _fx = Draw.newFx();
+    _fx.best = _save.best[_run.stage.id] || 0;
+    _paused = false; _flyShown = 0;
+    _cv = h('canvas', { class: 'pr-cv', 'aria-label': `${_run.stage.name}: hold the right half of the screen for gas and the left half to brake` });
     _ctx = _cv.getContext('2d');
-    _wrap.insertAdjacentHTML('beforeend', `
-        <div class="pr-hud"><div class="pr-pill pr-fuel"><span>⛽</span><div class="pr-bar"><i></i></div></div><div class="pr-pill" id="pr-c">🪙 0</div><div class="pr-pill" id="pr-m">0 m</div></div>
-        <div class="pr-prog"><i></i><b>🏁</b></div>
-        <button class="pr-quit" type="button">Garage</button>
-        <button class="pr-ped brake" type="button" aria-label="Brake">BRAKE</button>
-        <button class="pr-ped gas" type="button" aria-label="Gas">GAS</button>
-        ${_save.lv.rocket ? '<button class="pr-rkt" type="button" aria-label="Rocket">🚀<span class="m"><i></i></span></button>' : ''}`);
-    _hud = { fuel: _wrap.querySelector('.pr-fuel'), fbar: _wrap.querySelector('.pr-bar i'), c: _wrap.querySelector('#pr-c'), m: _wrap.querySelector('#pr-m'),
-        prog: _wrap.querySelector('.pr-prog i'), rkt: _wrap.querySelector('.pr-rkt'), rbar: _wrap.querySelector('.pr-rkt .m i') };
-    const hold = (sel, key) => {
-        const el = _wrap.querySelector(sel); if (!el) return;
-        const on = e => { e.preventDefault(); _inp[key] = true; el.classList.add('on'); try { el.setPointerCapture(e.pointerId); } catch (_) {} if (key !== 'gas') haptic([8]); };
-        const off = () => { _inp[key] = false; el.classList.remove('on'); };
-        el.addEventListener('pointerdown', on);
-        ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => el.addEventListener(t, off));
-        el.addEventListener('contextmenu', e => e.preventDefault());
-    };
-    hold('.pr-ped.gas', 'gas'); hold('.pr-ped.brake', 'brake'); hold('.pr-rkt', 'rocket');
-    _wrap.querySelector('.pr-quit').addEventListener('click', () => { if (_run && !_run.over) { _run.over = 'quit'; _end(); } });
+    const st = _run.stage;
+    // The progress track: ramps as ticks, your best as a gold line, the cart as a potty.
+    const rail = h('div', { class: 'rail' }, h('div', { class: 'fill' }),
+        Sim.ramps(st).filter(k => k.x < _run.x0 + st.len).map(k => h('div', { class: 'rp', style: `left:${((k.x + k.len - _run.x0) / st.len) * 100}%` })),
+        _fx.best > 5 && _fx.best < st.len ? h('div', { class: 'bm', style: `left:${(_fx.best / st.len) * 100}%` }) : null,
+        h('div', { class: 'me', text: '🚽' }));
+    const hud = h('div', { class: 'pr-hud' },
+        h('div', { class: 'pr-pill pr-fuel' }, h('span', { text: '⛽' }), h('div', { class: 'bar' }, h('i'))),
+        h('div', { class: 'pr-track' }, rail, h('div', { class: 'fl', text: '🏁' })),
+        h('div', { class: 'pr-right' }, h('div', { class: 'pr-pill pr-coins', text: coinTxt(0) }),
+            h('button', { class: 'pr-pause', type: 'button', 'aria-label': 'Pause', onclick: _pause, text: '⏸' })));
+    const touch = h('div', { class: 'pr-touch' });
+    const zl = h('div', { class: 'pr-zone l pr-bb' }, '◀ BRAKE', h('small', { text: 'in the air: nose down' }));
+    const zr = h('div', { class: 'pr-zone r pr-bb' }, 'GAS ▶', h('small', { text: 'in the air: nose up' }));
+    const rkt = _save.lv.rocket ? h('button', { class: 'pr-rkt', type: 'button', 'aria-label': 'Rocket' }, '🚀', h('span', { class: 'm' }, h('i'))) : null;
+    _wrap.append(_cv, touch, hud, h('div', { class: 'pr-dist pr-bb', text: '0 m' }), h('div', { class: 'pr-fly pr-bb' }), zl, zr, rkt);
+    _hud = { fuel: hud.querySelector('.pr-fuel'), fbar: hud.querySelector('.bar i'), c: hud.querySelector('.pr-coins'), m: _wrap.querySelector('.pr-dist'),
+        fill: rail.querySelector('.fill'), me: rail.querySelector('.me'), fly: _wrap.querySelector('.pr-fly'), zl, zr, rkt, rbar: rkt && rkt.querySelector('.m i'), last: {} };
+
+    // Half-screen pedals: every finger is tracked; the side it is on now decides gas or brake.
+    const side = e => { const r = _wrap.getBoundingClientRect(); return e.clientX - r.left < r.width / 2 ? 'brake' : 'gas'; };
+    touch.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        if (_paused || !_run || _run.over) return;
+        _ptrs.set(e.pointerId, side(e));
+        try { touch.setPointerCapture(e.pointerId); } catch (_) {}
+        _sync(true);
+    });
+    touch.addEventListener('pointermove', e => { if (_ptrs.has(e.pointerId)) { _ptrs.set(e.pointerId, side(e)); _sync(false); } });
+    const lift = e => { if (_ptrs.delete(e.pointerId)) _sync(false); };
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => touch.addEventListener(t, lift));
+    touch.addEventListener('contextmenu', e => e.preventDefault());
+    if (rkt) {
+        rkt.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (_paused) return; _inp.rocket = true; rkt.classList.add('on'); try { rkt.setPointerCapture(e.pointerId); } catch (_) {} haptic([8]); });
+        const off = () => { _inp.rocket = false; rkt.classList.remove('on'); };
+        ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => rkt.addEventListener(t, off));
+        rkt.addEventListener('contextmenu', e => e.preventDefault());
+    }
     _resize();
+    // First race ever: show which half does what until the first press.
+    _tutor = !_save.tut && !window.__pottyAutoplay;
+    if (_tutor) _wrap.append(h('div', { class: 'pr-tut' },
+        h('div', { class: 'l pr-bb' }, 'HOLD HERE', h('span', { text: '◀ BRAKE' }), h('small', { text: 'In the air: nose down' })),
+        h('div', { class: 'r pr-bb' }, 'HOLD HERE', h('span', { text: 'GAS ▶' }), h('small', { text: 'In the air: nose up and propeller' })),
+        h('p', { text: 'Hit the ramps and fly. Land on your wheels!' })));
+    else if (!_calm) _wrap.append(h('div', { class: 'pr-banner pr-bb', text: 'GO!' }));
     _last = performance.now(); _acc = 0;
     sfx('go');
     _raf = requestAnimationFrame(_frame);
 }
 
-function _resize() {
-    if (!_cv) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1), r = _wrap.getBoundingClientRect();
-    _cv.width = Math.round(r.width * dpr); _cv.height = Math.round(r.height * dpr);
-    _ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+function _sync(down) {
+    const v = [..._ptrs.values()];
+    _inp.gas = v.includes('gas'); _inp.brake = v.includes('brake');
+    if (_hud) { _hud.zl.classList.toggle('on', _inp.brake); _hud.zr.classList.toggle('on', _inp.gas); }
+    if (down) {
+        haptic([6]);
+        if (_tutor) { _tutor = false; _save.tut = true; _store(); _wrap.querySelector('.pr-tut')?.remove(); }
+    }
 }
 
-function _frame(now) {
+function _resize() {
+    if (!_cv || !_wrap) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1), r = _wrap.getBoundingClientRect();
+    _cv.width = Math.max(1, Math.round(r.width * dpr)); _cv.height = Math.max(1, Math.round(r.height * dpr));
+    _ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (_paused && _run) _paint();
+}
+
+function _input() {
+    if (window.__pottyAutoplay) return Sim.botInput(_run);
+    if (_tutor) return { gas: false, brake: false, rocket: false };
+    return { gas: _inp.gas || !!_keys?.gas, brake: _inp.brake || !!_keys?.brake, rocket: _inp.rocket || !!_keys?.rocket };
+}
+
+function _frame() {
     _raf = 0;
-    if (!_run || !_wrap) return;
-    const dt = Math.min(0.1, (now - _last) / 1000); _last = now; _acc += dt;
-    const inp = window.__pottyAutoplay ? Sim.botInput(_run) : { gas: _inp.gas || !!_keys?.gas, brake: _inp.brake || !!_keys?.brake, rocket: _inp.rocket || !!_keys?.rocket };
+    if (!_run || !_wrap || _paused) return;
+    // performance.now(), not the rAF stamp: the stamp can be older than _last after a resume.
+    const now = performance.now(), dt = Math.max(0, Math.min(0.1, (now - _last) / 1000)); _last = now; _acc += dt;
+    const inp = _input();
     let n = 0;
     while (_acc >= 1 / 60 && n < 4 && !_run.over) { Sim.step(_run, 1 / 60, inp); _acc -= 1 / 60; n++; _events(); }
     if (n === 4) _acc = 0;
-    const b = _run.body, r = _wrap.getBoundingClientRect(), W = r.width, H = r.height;
-    // Camera: lead the cart a little; zoom out a touch with speed.
-    const sp = Math.hypot(b.vx, b.vy), want = Math.max(22, Math.min(46, W / 13)) * (1 - Math.min(0.22, sp * 0.012));
-    _cam.s += (want - _cam.s) * 0.05;
-    _cam.x += (b.x + 1.5 + b.vx * 0.25 - _cam.x) * 0.12;
-    _cam.y += (b.y + 0.8 - _cam.y) * 0.1;
-    // TP trail off the roof while it's moving fast or flying.
-    const air = !_run.wheels[0].ground && !_run.wheels[1].ground;
-    if (sp > 7 || air) {
-        const ca = Math.cos(b.a), sa = Math.sin(b.a);
-        _fx.trail.push([b.x - 0.6 * ca - 1.55 * sa, b.y - 0.6 * sa + 1.55 * ca]);
-        if (_fx.trail.length > 14) _fx.trail.shift();
-    } else if (_fx.trail.length) _fx.trail.shift();
-    _fx.pops = _fx.pops.filter(p => (p.t += dt) < 0.8);
-    Draw.draw(_ctx, _run, W, H, _cam, _fx);
+    Draw.tickFx(_fx, _run, dt, inp, _calm);
+    _camera(dt);
+    _paint();
     _hudPaint();
     if (_run.over) { _end(); return; }
     _raf = requestAnimationFrame(_frame);
 }
 
+function _camera(dt) {
+    const b = _run.body, r = _wrap.getBoundingClientRect(), W = r.width, H = r.height, st = _run.stage;
+    // Pixels per metre: about 15 m across a phone held sideways; pull back with height and
+    // speed so a flight keeps the ground in view.
+    const base = Math.max(20, Math.min(52, Math.min(W / 15, H / 8.5)));
+    const lift = Math.max(0, b.y - Sim.ground(st, b.x) - 1.6), sp = Math.hypot(b.vx, b.vy);
+    const want = base / (1 + lift * 0.055) * (1 - Math.min(0.18, sp * 0.008));
+    _cam.s += (Math.max(base * 0.42, want) - _cam.s) * Math.min(1, dt * 3);
+    _cam.x += (b.x + 1.5 + b.vx * 0.3 - _cam.x) * Math.min(1, dt * 7);
+    _cam.y += (b.y + 0.8 - lift * 0.42 - _cam.y) * Math.min(1, dt * 6);
+}
+
+function _paint() {
+    const r = _wrap.getBoundingClientRect();
+    Draw.draw(_ctx, _run, r.width, r.height, _cam, _fx);
+}
+
 function _events() {
     for (const e of _run.events) {
-        if (e.type === 'coin') { _fx.pops.push({ x: e.x, y: e.y, t: 0, text: `+${e.v}` }); sfx('coin_gain'); }
-        else if (e.type === 'can') { _fx.pops.push({ x: e.x, y: e.y, t: 0, text: 'FUEL!', c: '#ff8a7a' }); sfx('boost'); haptic([20]); }
-        else if (e.type === 'flip') { _fx.pops.push({ x: _run.body.x, y: _run.body.y + 2.4, t: 0, text: `${e.n > 1 ? `${e.n}× ` : ''}FLIP +${e.v}`, c: '#9af0b8' }); sfx('star_fly'); haptic([30, 30, 30]); }
-        else if (e.type === 'air') { _fx.pops.push({ x: _run.body.x, y: _run.body.y + 2.4, t: 0, text: `BIG AIR +${e.v}`, c: '#9fd2ff' }); sfx('land_good'); }
+        Draw.burst(_fx, _run, e, _calm);
+        if (e.type === 'coin') sfx('coin_gain');
+        else if (e.type === 'can') { sfx('boost'); haptic([20]); if (!_calm) _fx.flash = 0.2; }
+        else if (e.type === 'flip') { sfx('star_fly'); haptic([30, 30, 30]); }
+        else if (e.type === 'flight') { sfx('land_good'); haptic([20, 20, 40]); }
+        else if (e.type === 'air') sfx('land_good');
         else if (e.type === 'land' && e.hard > 9) { sfx('dice_land'); haptic([25]); }
     }
     _run.events.length = 0;
 }
 
+// Only touch the DOM when a value changed (a phone notices 60 style writes a second).
+function _set(key, val, fn) { if (_hud.last[key] !== val) { _hud.last[key] = val; fn(val); } }
 function _hudPaint() {
     const r = _run, f = Math.max(0, r.fuel / r.s.tank);
-    _hud.fbar.style.transform = `scaleX(${f})`;
-    _hud.fuel.classList.toggle('low', f < 0.22);
-    _hud.c.textContent = `🪙 ${r.coins}`;
-    _hud.m.textContent = `${Math.round(r.dist)} m`;
-    _hud.prog.style.width = `${Math.min(100, (r.dist / r.stage.len) * 100)}%`;
-    if (_hud.rkt) { _hud.rbar.style.transform = `scaleX(${r.s.boost ? r.boost / r.s.boost : 0})`; _hud.rkt.disabled = r.boost <= 0; }
+    _set('f', Math.round(f * 100), v => { _hud.fbar.style.transform = `scaleX(${v / 100})`; _hud.fuel.classList.toggle('low', v < 22 && !_calm); });
+    _set('c', r.coins, v => { _hud.c.textContent = coinTxt(v); });
+    _set('m', Math.round(r.dist), v => { _hud.m.textContent = `${v} m`; });
+    _set('p', Math.round(Math.min(1, r.dist / r.stage.len) * 400), v => { _hud.fill.style.width = `${v / 4}%`; _hud.me.style.left = `${v / 4}%`; });
+    if (_hud.rkt) _set('r', Math.round((r.s.boost ? r.boost / r.s.boost : 0) * 50), v => { _hud.rbar.style.transform = `scaleX(${v / 50})`; _hud.rkt.disabled = v <= 0; });
+    // Flight readout while the wings are out; it lingers a moment after landing.
+    const fly = Sim.airborne(r) && r.air > 0.35 ? Math.max(0, Math.round(r.body.x - r.airX)) : 0;
+    if (fly) _flyShown = 0.8; else _flyShown = Math.max(0, _flyShown - 1 / 60);
+    if (fly) _set('fly', `✈ ${fly} m`, v => { _hud.fly.textContent = v; });
+    _set('flyOn', !!(fly || _flyShown), v => _hud.fly.classList.toggle('on', v));
+}
+
+// ---- pause ------------------------------------------------------------------------
+function _pause() {
+    if (!_run || _run.over || _paused || !_wrap) return;
+    _paused = true;
+    if (_raf) cancelAnimationFrame(_raf); _raf = 0;
+    _ptrs.clear(); _inp = { gas: false, brake: false, rocket: false };
+    if (_keys) for (const k of Object.keys(_keys)) _keys[k] = false;
+    if (_hud) { _hud.zl.classList.remove('on'); _hud.zr.classList.remove('on'); _hud.rkt?.classList.remove('on'); }
+    const snd = h('button', { type: 'button', 'data-a': 'sound' });
+    const sndText = () => { let m = false; try { m = Audio.isMuted(); } catch (e) {} snd.textContent = m ? '🔇 Sound: off' : '🔊 Sound: on'; };
+    sndText();
+    snd.addEventListener('click', () => { try { const m = !Audio.isMuted(); if (Audio.setMutedAll) Audio.setMutedAll(m); else Audio.setMuted(m); } catch (e) {} sndText(); });
+    const o = h('div', { class: 'pr-over pr-pausebox' }, h('div', { class: 'pr-card' },
+        h('h2', { class: 'pr-bb', text: 'PAUSED' }),
+        h('p', { class: 'sub', text: `${_run.stage.icon} ${_run.stage.name} · ${Math.round(_run.dist)} m · ${coinTxt(_run.coins)}` }),
+        h('div', { class: 'pr-col' },
+            h('button', { class: 'a', type: 'button', 'data-a': 'resume', onclick: _resume, text: '▶ Resume' }),
+            h('button', { type: 'button', 'data-a': 'restart', onclick: () => { _bank(_run, 'quit'); _start(); }, text: '↻ Restart this stage' }),
+            snd,
+            h('button', { type: 'button', 'data-a': 'garage', onclick: () => { _bank(_run, 'quit'); _garage(); }, text: '🔧 Back to the garage' }))));
+    _wrap.append(o);
+}
+function _resume() {
+    if (!_paused || !_wrap) return;
+    _wrap.querySelector('.pr-pausebox')?.remove();
+    _paused = false; _last = performance.now(); _acc = 0;
+    if (!_raf) _raf = requestAnimationFrame(_frame);
+}
+const _onHide = () => { if (document.hidden) _pause(); };
+const _onBlur = () => { if (_keys) for (const k of Object.keys(_keys)) _keys[k] = false; _pause(); };
+
+// ---- the end of a run ---------------------------------------------------------------
+/** Put a run's earnings in the bank. Returns the tally (once per run). */
+function _bank(r, why) {
+    if (!r || r.banked || !_save) return null;
+    r.banked = true;
+    if (!r.over) r.over = why || 'quit';
+    const st = r.stage, dist = Math.round(Math.min(r.dist, st.len));
+    const t = { dist, picked: r.coins - r.bonus, stunts: r.bonus, distPay: Sim.distancePay(r), flag: 0, stars: [], opened: null, newBest: false, prevBest: _save.best[st.id] || 0 };
+    if (dist > t.prevBest) { _save.best[st.id] = dist; t.newBest = true; }
+    if (r.over === 'finish') {
+        t.flag = Sim.flagBonus(r.si);
+        if (r.si + 1 < Sim.STAGES.length && _save.open < r.si + 2) { _save.open = r.si + 2; t.opened = Sim.STAGES[r.si + 1]; }
+    }
+    const met = Sim.goalsMet(r), had = _save.stars[st.id], G = Sim.GOALS[st.id];
+    const names = ['Reached the flag', `Flew ${G.fly} m in one jump`, `Picked up ${G.coins} coins`];
+    met.forEach((ok, i) => { if (ok && !had[i]) { had[i] = true; t.stars.push(names[i]); } });
+    t.starPay = t.stars.length * Sim.starBonus(r.si);
+    t.total = r.coins + t.distPay + t.flag + t.starPay;
+    _save.coins += t.total;
+    _store();
+    try { SoloStats.record('potty', _total(_save)); } catch (e) {}
+    try { SoloStats.won(); } catch (e) {}
+    if (t.opened) _si = r.si + 1;
+    return t;
+}
+
+// The cheapest next upgrade: buyable now, or how far off it is.
+function _nextHint() {
+    let best = null;
+    for (const u of Sim.UPGRADES) { const c = Sim.cost(u.id, _save.lv[u.id] | 0); if (c != null && (!best || c < best.c)) best = { u, c, l: (_save.lv[u.id] | 0) + 1 }; }
+    if (!best) return null;
+    return _save.coins >= best.c ? [`You can buy ${best.u.name} level ${best.l} now (${coinTxt(best.c)}).`, true]
+        : [`${coinTxt(best.c - _save.coins)} more for ${best.u.name} level ${best.l}.`, false];
 }
 
 function _end() {
     const r = _run;
     if (!r || r.banked) return;
-    r.banked = true;
-    cancelAnimationFrame(_raf); _raf = 0;
-    const st = r.stage, dist = Math.round(Math.min(r.dist, st.len));
-    let bonus = 0, opened = null;
-    const prevBest = _save.best[st.id] || 0, newBest = dist > prevBest;
-    if (newBest) _save.best[st.id] = dist;
-    if (r.over === 'finish') {
-        bonus = 250 * (r.si + 1);
-        if (r.si + 1 < Sim.STAGES.length && _save.open < r.si + 2) { _save.open = r.si + 2; opened = Sim.STAGES[r.si + 1]; }
-    }
-    const earned = r.coins + bonus;
-    _save.coins += earned;
-    _store();
-    SoloStats.record('potty', _total(_save));
-    try { SoloStats.won(); } catch (e) {}
-    if (opened) _si = r.si + 1;
-    const head = { finish: 'Made it! 🏁', flip: 'Tipped over!', fuel: 'Out of fuel!', quit: 'Back to the garage' }[r.over] || 'Run over';
-    sfx(r.over === 'finish' ? 'mg_win' : r.over === 'flip' ? 'mg_lose' : 'coin_loss');
-    haptic(r.over === 'flip' ? [60, 40, 60] : [30]);
-    if (!_wrap) return;
-    // Let the crash sit on screen a moment, then the card.
-    setTimeout(() => {
+    if (_raf) cancelAnimationFrame(_raf); _raf = 0;
+    const t = _bank(r);
+    const head = { finish: 'MADE IT!', flip: 'TIPPED OVER!', fuel: 'OUT OF FUEL!', quit: 'BACK TO THE GARAGE' }[r.over] || 'RUN OVER';
+    sfx(r.over === 'finish' ? 'win' : r.over === 'flip' ? 'mg_lose' : 'coin_loss');
+    haptic(r.over === 'flip' ? [60, 40, 60] : r.over === 'finish' ? [30, 40, 30, 40, 60] : [30]);
+    if (!_wrap || !t) return;
+    for (const z of [_hud?.zl, _hud?.zr]) z?.classList.remove('on');
+    // Let the crash or the finish sit on screen a moment, then the card.
+    const keep = performance.now();
+    let prev = keep;
+    const linger = () => {
+        _raf = 0;
         if (!_wrap || _run !== r) return;
-        const o = document.createElement('div');
-        o.className = 'pr-over';
-        o.innerHTML = `<div class="pr-card"><h2>${head}</h2>
-            <p class="big">${dist} m of ${st.len} m</p>
-            ${newBest && dist ? '<p class="new">New best on this stage!</p>' : ''}
-            <p>🪙 ${r.coins} picked up${r.bonus ? ` (stunts ${r.bonus})` : ''}${bonus ? ` + ${bonus} for the flag` : ''}</p>
-            ${opened ? `<p class="new">${opened.icon} ${opened.name} is open!</p>` : ''}
-            <p>Bank: 🪙 ${_save.coins}</p>
-            <div class="pr-row"><button class="b" type="button" data-a="garage">Garage</button><button class="a" type="button" data-a="again">${opened ? 'Next stage' : 'Again'}</button></div></div>`;
-        o.addEventListener('click', e => {
-            const a = e.target.closest('[data-a]')?.dataset.a;
-            if (a === 'garage') _garage(); else if (a === 'again') _start();
-        });
-        _wrap.appendChild(o);
-    }, r.over === 'quit' ? 0 : 700);
+        const now = performance.now();
+        Draw.tickFx(_fx, r, Math.max(0, Math.min(0.1, (now - prev) / 1000)), {}, _calm); prev = now; _paint();
+        if (now - keep < 900) _raf = requestAnimationFrame(linger);
+        else _card(r, t, head);
+    };
+    if (r.over === 'quit') _card(r, t, head); else _raf = requestAnimationFrame(linger);
+}
+
+function _card(r, t, head) {
+    if (!_wrap || _run !== r) return;
+    const st = r.stage;
+    const row = (a, b, cls) => h('div', { class: cls || null }, h('span', { text: a }), h('span', { text: b }));
+    const tally = h('div', { class: 'pr-tally' },
+        row(`Distance (${t.dist} m)`, coinTxt(t.distPay)),
+        row('Coins picked up', coinTxt(t.picked)),
+        t.stunts ? row('Flips and flights', coinTxt(t.stunts)) : null,
+        t.flag ? row('Flag bonus', coinTxt(t.flag)) : null,
+        t.stars.map(s => row(`★ ${s}`, `+${Sim.starBonus(r.si)}`, 'star')),
+        row('Total', coinTxt(t.total), 'tot'));
+    const notes = [];
+    if (t.opened) notes.push([`${t.opened.icon} ${t.opened.name} is open!`, true]);
+    if (t.newBest && t.dist && !t.opened) notes.push(['New best on this stage!', true]);
+    if (r.longest >= 8) notes.push([`Longest flight: ${Math.round(r.longest)} m`, false]);
+    const hint = _nextHint();
+    if (hint) notes.push(hint);
+    const o = h('div', { class: 'pr-over pr-result' }, h('div', { class: 'pr-card' },
+        h('h2', { class: 'pr-bb', text: head }),
+        h('p', { class: 'sub', text: `${st.icon} ${st.name}` }),
+        h('div', { class: 'big pr-bb', text: `${t.dist} m of ${st.len} m` }),
+        h('div', { class: 'pr-run' }, h('i', { style: `width:${Math.min(100, (t.dist / st.len) * 100)}%` }),
+            t.prevBest > 0 && t.prevBest < st.len ? h('b', { style: `left:${(t.prevBest / st.len) * 100}%` }) : null),
+        tally,
+        notes.map(([n, good]) => h('p', { class: `pr-note${good ? ' good' : ''}`, text: n })),
+        h('p', { class: 'pr-note', text: `Bank: ${coinTxt(_save.coins)}` }),
+        h('div', { class: 'pr-row' },
+            h('button', { class: 'b', type: 'button', 'data-a': 'garage', onclick: () => _garage(), text: '🔧 Garage' }),
+            h('button', { class: 'a', type: 'button', 'data-a': 'again', onclick: () => _start(), text: t.opened ? 'Next stage ▶' : '↻ Again' }))));
+    if (t.stars.length) sfx('mg_win');
+    _wrap.append(o);
 }
 
 function _stopRun() {
     if (_raf) cancelAnimationFrame(_raf);
-    _raf = 0; _run = null; _cv = null; _ctx = null; _hud = null;
+    _raf = 0; _run = null; _cv = null; _ctx = null; _hud = null; _paused = false; _tutor = false;
+    _ptrs.clear();
     _inp = { gas: false, brake: false, rocket: false };
 }
 
 // ---- keys (desktop) ----------------------------------------------------------
-const KEYMAP = { ArrowRight: 'gas', KeyD: 'gas', ArrowUp: 'gas', KeyW: 'gas', ArrowLeft: 'brake', KeyA: 'brake', ArrowDown: 'brake', KeyS: 'brake', Space: 'rocket', ShiftLeft: 'rocket' };
+const KEYMAP = { ArrowRight: 'gas', KeyD: 'gas', ArrowUp: 'gas', KeyW: 'gas', ArrowLeft: 'brake', KeyA: 'brake', ArrowDown: 'brake', KeyS: 'brake', Space: 'rocket', ShiftLeft: 'rocket', ShiftRight: 'rocket' };
 function _key(e) {
+    if (!_run || !_keys || _run.over) return;
+    // P or Escape pause. This listener runs in the capture phase, so during a race
+    // Escape pauses instead of reaching the arcade's "Escape goes back" (DeskKeys).
+    if (e.code === 'KeyP' || e.code === 'Escape') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (e.type === 'keydown' && !e.repeat) { if (_paused) _resume(); else _pause(); }
+        return;
+    }
     const k = KEYMAP[e.code];
-    if (!k || !_run) return;
+    if (!k) return;
     e.preventDefault();
+    if (_paused) return;
     _keys[k] = e.type === 'keydown';
+    if (_keys[k] && _tutor && k !== 'rocket') _sync(true);
 }
 
 export function mount(el) {
@@ -302,26 +639,35 @@ export function mount(el) {
         const st = document.createElement('style'); st.id = 'pr-css'; st.textContent = CSS; document.head.appendChild(st);
     }
     _save = _load();
-    _si = Math.min(_save.open, Sim.STAGES.length) - 1;
+    _si = _save.open - 1;
     _wrap = document.createElement('div');
     _wrap.className = 'pr-wrap';
     const bar = document.querySelector('#scr-sologame .bar');
     _wrap.style.top = `${bar ? Math.round(bar.getBoundingClientRect().bottom) : 0}px`;
     el.appendChild(_wrap);
     _keys = {};
-    window.addEventListener('keydown', _key); window.addEventListener('keyup', _key);
+    window.addEventListener('keydown', _key, true); window.addEventListener('keyup', _key, true);
     window.addEventListener('resize', _resize);
-    window.__potty = { run: () => _run, save: () => _save, stop: () => { if (_run && !_run.over) { _run.over = 'quit'; _end(); } }, start: si => { _si = si; _start(); } };
+    window.addEventListener('blur', _onBlur);
+    window.addEventListener('pagehide', _pause);
+    document.addEventListener('visibilitychange', _onHide);
+    window.__potty = {
+        run: () => _run, save: () => _save, paused: () => _paused, input: () => ({ ..._inp }),
+        stop: () => { if (_run && !_run.over) { _run.over = 'quit'; _end(); } }, start: si => { _si = si; _start(); }, pause: _pause, resume: _resume,
+    };
     _garage();
     if (window.__pottyAutoplay) _start();
 }
 
 export function unmount() {
     // Leaving mid-run still banks what was picked up.
-    if (_run && !_run.banked) { _run.over = _run.over || 'quit'; const w = _wrap; _wrap = null; _end(); _wrap = w; }
+    if (_run && !_run.banked && _save) _bank(_run, 'quit');
     _stopRun();
-    window.removeEventListener('keydown', _key); window.removeEventListener('keyup', _key);
+    window.removeEventListener('keydown', _key, true); window.removeEventListener('keyup', _key, true);
     window.removeEventListener('resize', _resize);
+    window.removeEventListener('blur', _onBlur);
+    window.removeEventListener('pagehide', _pause);
+    document.removeEventListener('visibilitychange', _onHide);
     if (_wrap) { _wrap.remove(); _wrap = null; }
     _keys = null; _save = null;
     if (window.__potty) window.__potty = null;
