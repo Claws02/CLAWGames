@@ -7,8 +7,9 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## In flight
 
-- Little Big City (hole game): SOLO card, 2P split screen, Play Together. PR open on `claude/little-big-city`.
-- Next build: a porta potty hill-climb racer (SOLO, upgrades, stages).
+- Little Big City (hole game): SOLO card, 2P split screen, Play Together. PR #105 on `claude/little-big-city`.
+- Porta Potty Racer (SOLO hill climb, upgrades, five stages). PR #106 on `claude/potty-racer`.
+- The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.
 
 ## Next up (ranked)
 
