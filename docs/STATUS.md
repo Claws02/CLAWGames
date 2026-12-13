@@ -7,7 +7,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## In flight
 
-- Porta Potty Racer v2: half-screen gas/brake, the potty flies off ramps, harder economy with three stars per stage, new art and garage. PR #109 on `claude/porta-potty-racer-v2`, waiting on Caleb's phone test and merge. (v1 merged in PR #106.) Keyboard play is built in; Escape during a race pauses.
+- Keyboard polish for Porta Potty Racer and Little Big City (Escape pauses a Little Big City round, key labels on a computer). PR on `claude/desk-potty-city`, waiting on Caleb's merge.
 - The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.
 
 ## Next up (ranked)
@@ -29,7 +29,8 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## Waiting on Caleb
 
-- Phone test and merge of the Porta Potty Racer v2 PR (test list in the PR).
+- Phone test of Porta Potty Racer v2 (merged in PR #109; test list in the PR).
+- Merge the keyboard polish PR for Porta Potty Racer and Little Big City.
 - Switch the GitHub default branch from `claude/main` to `main` (Settings > General > Default branch). `claude/main` is 332 commits behind `main`.
 - TURN relay credentials, if rooms fail on a strict network.
 - Try the computers and iPads changes on a real laptop and iPad (merged in PR #107).
