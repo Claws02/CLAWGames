@@ -265,7 +265,8 @@ function _sub(run, h, inp) {
         // Flying: BRAKE (left) spins it counter-clockwise, nose up; GAS (right) clockwise, nose down. Held, it turns at a steady
         // rate whatever the wings are doing (real control: a flip is yours to make), and the tail's pull back into the glide eases off.
         const spin = (inp.brake ? 1 : 0) - (inp.gas ? 1 : 0);
-        if (spin) tq += IB * (spin * SPIN - b.w) * GRIP;
+        const k = Math.max(0, Math.min(1, (run.air - 0.12) / 0.25));      // (fades in over the first third of a second up: a hop off a bump isn't a flip)
+        if (spin && k) tq += IB * (spin * SPIN * k - b.w) * GRIP * k;
         const V2 = b.vx * b.vx + b.vy * b.vy, V = Math.sqrt(V2);
         if (V > 0.5) {
             const ux = b.vx / V, uy = b.vy / V;
@@ -280,7 +281,7 @@ function _sub(run, h, inp) {
             const lift = q * area * cl, drag = q * (area * (CD0 + KI * cl * cl) + BODYD);
             fx += -uy * lift - ux * drag; fy += ux * lift - uy * drag;
             // The tail turns it into the wind; spin is damped by the air.
-            if (!spin) tq += -STAB * V2 * st.rho * Math.sin(aoa) * (0.4 + wingOn) - 0.06 * V * st.rho * b.w;
+            tq += (-STAB * V2 * st.rho * Math.sin(aoa) * (0.4 + wingOn) - 0.06 * V * st.rho * b.w) * (spin ? 1 - k : 1);
         }
         // The propeller: a gentle push while GAS is held, burning fuel.
         run.prop = !!(inp.gas && fuel);

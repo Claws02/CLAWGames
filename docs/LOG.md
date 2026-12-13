@@ -7,6 +7,7 @@ what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](
 
 - **Did:** Caleb: "Gas and brakes should give you real control while in flight, left to rotate CCW, right to rotate CW." In the air, gas used to lift the nose (counter-clockwise) and brake dip it, and the push (torque 2.6) was too weak to beat the tail's weathervaning. Now BRAKE (left) spins the cart counter-clockwise and GAS (right) clockwise (still with the propeller), driving the spin toward a steady 4.2 rad/s (about half a turn a second, flips are possible) while held; the tail's pull back into the glide is off while a control is held. Labels, blurb, header comments and `botInput` swapped to match.
 - **Verified:** `qa/potty.js` POTTY PASS, with a new check: in a second, brake turns it +179°, gas −181°, hands off −9°. The no-upgrade bot now reaches 246 m on stage 1 (it lands its flights better), so that check's limit went from 40% to 45% of the stage; it still runs dry short of every flag, and maxed still clears all five.
+- **Also:** the control fades in over the first third of a second in the air, so holding gas over a crest (a little hop) doesn't pitch the nose into the ground; found by the economy simulator, where the driver kept landing on its nose after small hops.
 - **Left:** Feel on a phone (is half a turn a second right?). Balance and the garage are the next PRs.
 
 ## 2026-12-13 · Porta Potty Racer v2: half-screen controls, flight, economy, new look
