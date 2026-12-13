@@ -8,6 +8,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 ## In flight
 
 - Porta Potty Racer (SOLO hill climb, upgrades, five stages). PR #106 on `claude/potty-racer`.
+- Little Big City career (coins, upgrades, missions, ranks, hole looks, landmarks, Daily City) on `claude/little-big-city-replay`.
 - The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.
 
 ## Next up (ranked)
@@ -16,7 +17,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 2. TURN relay for rooms on strict networks: paste credentials into `TURN_SERVERS` (see `docs/TURN.md`).
 3. Room UX: a live score rail. Then TV mode where the TV runs the games (`docs/DESIGN.md` §13).
 4. More online games. Easy conversions: High Noon, Grid Recall, Rhythm Forge, Pinball. Medium: Bowling, Block Party, Sack Race, Red Light Green Light, Rooftop Run, Yatzy.
-5. Play Little Big City on a phone and in a two-phone room; tune stick and growth.
+5. Play Little Big City on a phone and in a two-phone room; tune stick and growth, and the career's pace (coins, upgrade prices, mission difficulty).
 6. Play Porta Potty Racer on a phone: pedal size, tip-up feel, stage 1 difficulty and upgrade prices.
 7. Playtest the Jungle rope courses J1 to J12 on a phone (merged in PR #101 and #102).
 
