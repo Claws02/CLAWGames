@@ -28,7 +28,7 @@ import * as Draw from './Draw.js';
 
 export const meta = {
     id: 'potty', icon: '🚽', title: 'Porta Potty Racer',
-    blurb: 'A porta potty with wings, a lot of hills and not much fuel. Hold the right side of the screen for gas and the left side to brake. Hit the ramps and fly: in the air, brake spins you back and gas spins you forward, so you can flip. Grab coins and fuel cans, land on your wheels, and spend your coins on a bigger engine, fuel tank, wings, tyres, suspension and a rocket. Three stars on every stage.',
+    blurb: 'A porta potty with wings, a lot of hills and not much fuel. Hold the right side of the screen for gas and the left side to brake. Hit the ramps and fly over the gaps (fall in and the run is over): let go and the wings glide, brake spins you back, gas spins you forward. The best coins and fuel are up in the sky. Grab coins and fuel cans, land on your wheels, and spend your coins on a bigger engine, fuel tank, wings, tyres, suspension and a rocket. Three stars on every stage.',
 };
 
 const KEY = 'potty', SAVE_V = 2;
@@ -45,7 +45,7 @@ const _blankLv = () => ({ engine: 0, fuel: 0, wings: 0, wheels: 0, susp: 0, rock
 const _load = () => {
     const s = Store.load(KEY, null) || {};
     const lv = _blankLv();
-    for (const k of Object.keys(lv)) lv[k] = Math.max(0, Math.min(Sim.MAX_LEVEL, (s.lv && s.lv[k]) | 0));
+    for (const k of Object.keys(lv)) lv[k] = Math.max(0, Math.min(Sim.maxLevel(k), (s.lv && s.lv[k]) | 0));
     const stars = {};
     for (const st of Sim.STAGES) { const a = (s.stars && s.stars[st.id]) || []; stars[st.id] = [!!a[0], !!a[1], !!a[2]]; }
     // Older saves (v1) had no wings, no stars and no tutorial flag: they keep their coins and levels.
@@ -248,7 +248,7 @@ function _upLine(id, l) {
         engine: s => `${s.vmax.toFixed(1)} m/s`, fuel: s => `${s.tank.toFixed(0)} s`, wings: s => `${Math.round(s.wing * 100)} lift`,
         wheels: s => `${Math.round(s.grip * 100)}% grip`, susp: s => `${Math.round(s.k)} spring`, rocket: s => `${s.boost.toFixed(1)} s boost`,
     }[id];
-    if (l >= Sim.MAX_LEVEL) return [f(a), null];
+    if (l >= Sim.maxLevel(id)) return [f(a), null];
     if (id === 'rocket' && !l) return ['not fitted', f(b)];
     return [f(a), f(b)];
 }
@@ -309,7 +309,7 @@ function _garage() {
             : h('button', { class: `pr-buy${sv.coins < c ? ' no' : ''}`, type: 'button', 'data-up': u.id, 'aria-label': `Buy ${u.name} level ${l + 1} for ${c} coins`, onclick: () => buy(u.id), text: coinTxt(c) });
         return h('div', { class: 'pr-up', 'data-card': u.id },
             h('div', { class: 'top' }, h('div', { class: 'i', text: u.icon }), h('div', null, h('div', { class: 'n pr-bb', text: u.name }),
-                h('div', { class: 'pr-pips' }, Array.from({ length: Sim.MAX_LEVEL }, (_, k) => h('i', { class: k < l ? 'f' : '' }))))),
+                h('div', { class: 'pr-pips' }, Array.from({ length: Sim.maxLevel(u.id) }, (_, k) => h('i', { class: k < l ? 'f' : '' }))))),
             h('div', { class: 'w', text: u.what }),
             h('div', { class: 'st' }, now, next ? ' → ' : '', next ? h('em', { text: next }) : ''),
             btn);
@@ -420,7 +420,7 @@ function _resize() {
 }
 
 function _input() {
-    if (window.__pottyAutoplay) return Sim.botInput(_run);
+    if (window.__pottyAutoplay) return Sim.pilotInput(_run);
     if (_tutor) return { gas: false, brake: false, rocket: false };
     return { gas: _inp.gas || !!_keys?.gas, brake: _inp.brake || !!_keys?.brake, rocket: _inp.rocket || !!_keys?.rocket };
 }
@@ -559,7 +559,8 @@ function _end() {
     if (!r || r.banked) return;
     if (_raf) cancelAnimationFrame(_raf); _raf = 0;
     const t = _bank(r);
-    const head = { finish: 'MADE IT!', flip: 'TIPPED OVER!', fuel: 'OUT OF FUEL!', quit: 'BACK TO THE GARAGE' }[r.over] || 'RUN OVER';
+    const fell = { pond: 'SPLASH!', sand: 'SUNK IN THE SAND!', ice: 'DOWN THE CREVASSE!', crater: 'LOST IN THE CRATER!', lava: 'INTO THE LAVA!' }[r.stage.pit] || 'FELL IN!';
+    const head = { finish: 'MADE IT!', flip: 'TIPPED OVER!', fuel: 'OUT OF FUEL!', gap: fell, quit: 'BACK TO THE GARAGE' }[r.over] || 'RUN OVER';
     sfx(r.over === 'finish' ? 'win' : r.over === 'flip' ? 'mg_lose' : 'coin_loss');
     haptic(r.over === 'flip' ? [60, 40, 60] : r.over === 'finish' ? [30, 40, 30, 40, 60] : [30]);
     if (!_wrap || !t) return;

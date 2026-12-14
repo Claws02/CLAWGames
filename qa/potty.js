@@ -35,13 +35,13 @@ const SHOTS = process.env.QA_SHOTS || '';
 
     // ── 1. Engine ──
     const eng = await page.evaluate(() => import('/src/games/potty/Sim.js').then(S => {
-        const drive = (si, lv) => { const r = S.createRun(si, lv); while (!r.over && r.t < 300) { S.step(r, 1 / 60, S.botInput(r)); r.events.length = 0; if (!isFinite(r.body.x + r.body.y + r.body.a)) return { over: 'NaN', dist: 0 }; } return { over: r.over || 'time', dist: Math.round(r.dist) }; };
+        const drive = (si, lv) => { const r = S.createRun(si, lv); while (!r.over && r.t < 300) { S.step(r, 1 / 60, S.pilotInput(r)); r.events.length = 0; if (!isFinite(r.body.x + r.body.y + r.body.a)) return { over: 'NaN', dist: 0 }; } return { over: r.over || 'time', dist: Math.round(r.dist) }; };
         const same = S.STAGES.every(st => [3, 77.7, 240].every(x => S.ground(st, x) === S.ground(st, x)));
         const max = { engine: 5, wheels: 5, susp: 5, fuel: 5, wings: 5, rocket: 5 };
         const zero = S.STAGES.map((_, i) => drive(i, {})), maxed = S.STAGES.map((_, i) => drive(i, max));
         // Off the first ramp with small and big wings: how far does it fly?
         // Stage 1 with the bot flying: longest flight with no wings vs. maxed wings.
-        const fly = lv => { const r = S.createRun(0, lv); while (!r.over && r.t < 120) { S.step(r, 1 / 60, S.botInput(r)); r.events.length = 0; } return Math.round(r.longest); };
+        const fly = lv => { const r = S.createRun(0, lv); while (!r.over && r.t < 120) { S.step(r, 1 / 60, S.pilotInput(r)); r.events.length = 0; } return Math.round(r.longest); };
         const flights = [fly({ engine: 2, fuel: 2 }), fly({ engine: 2, fuel: 2, wings: 5 })];
         // Upside down, dropped from a metre up: the roof hits and the run ends.
         const f = S.createRun(0, {}); f.body.a = Math.PI; f.body.y += 2.2; f.wheels.forEach(w => { w.y += 4.2; });
@@ -82,10 +82,10 @@ const SHOTS = process.env.QA_SHOTS || '';
     await page.evaluate(() => { const s = window.__potty.save(); s.coins = 500; });
     const bought = await page.evaluate(async () => (await import('/src/games/potty/HubGame.js')).buy('engine'));
     const after = await page.evaluate(() => ({ lv: window.__potty.save().lv.engine, coins: window.__potty.save().coins, pips: document.querySelectorAll('.pr-up')[0].querySelectorAll('.pr-pips i.f').length }));
-    ok(bought && after.lv === 1 && after.coins === 350 && after.pips === 1, `   buying Engine 1 spends 150 coins and fills a pip (level ${after.lv}, ${after.coins} left)`);
+    ok(bought && after.lv === 1 && after.coins === 500 - 190 && after.pips === 1, `   buying Engine 1 spends 190 coins and fills a pip (level ${after.lv}, ${after.coins} left)`);
     await page.reload(); await page.waitForFunction(() => !!window.__claw);
     const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('claw.potty') || '{}'));
-    ok(kept.lv?.engine === 1 && kept.coins === 350, `   it's still there after a reload (${JSON.stringify(kept.lv)}, ${kept.coins})`);
+    ok(kept.lv?.engine === 1 && kept.coins === 500 - 190, `   it's still there after a reload (${JSON.stringify(kept.lv)}, ${kept.coins})`);
 
     // ── 3. Half-screen controls ──
     await openGarage();
