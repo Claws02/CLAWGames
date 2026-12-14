@@ -3,11 +3,21 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-14 · Little Big City: new cities, no size cap, endless upgrades
+
+- **Did:** Caleb: the career runs out after about 30 minutes; he picked all three ways to keep it scaling.
+  - **New cities** (`Career.moveCity`, `City.CITIES`): at Black Hole rank City Hall offers the next city: Downtown, Beach Town, Snowy Peaks, Neon Night, Moon Base, then Downtown 2 and round again. Moving starts coins, upgrades, rank and missions over, keeps every hole (save field `skins`), and pays coins ×(1 + 0.5 per city) for good. Each city has its own palette (ground, roads, trees, buildings, shops, cars, buses), more landmarks, a bigger Rival that grows faster (`tough`, growth ×1.3 a city), and missions that start two tiers higher a city (`tierOf(done, city)`, top tier 22). City Hall shows the city and a Move button; the move screen says what you keep and what starts over.
+  - **No size cap in solo:** `createCity({ maxR })`, `BIG_R` 660 (30×); the camera pulls back to 0.24. Past MAX_R the city builds `MEGA` structures (Mega Mall 9.9×, Castle 11.1×, Airport 12.6× to swallow), more of them further from the start and in later cities. The best size (SoloStats `hole`) is now the peak of a round, so it keeps climbing. Arcade and online rounds don't pass `maxR` or `city`: same cap, same look, no megastructures (`city 0 at the old cap is the same city`). Small props draw as specks when zoomed far out (solo only).
+  - **Endless upgrades:** past level 5 each level costs 1.5× the last (60 000, 90 000, …) and does half as much, until a cap: Head Start 4×, Speed +60%, Overtime 120 s, Reach +50%. The Upgrades screen shows 5 pips, then "Lv N".
+  - Save version 2: `city`, `skins`, `allDone`, `bestSize`; a version-1 save comes in as Downtown.
+- **Verified:** `qa/hole-career.mjs` all OK (75 checks, 26 new: prices past 5, caps, the move, the multiplier, v1 saves, megastructures only in solo, the same city at the old cap, palettes, a bigger Rival later, a level-5 bot past 11×, a deep-career bot to 24.8×). The jsdom screen run (35 checks, 11 new: Lv 6, the move screen, Stay, the move, every hole kept, a Beach Town round). A 150-round career sim (a drifting, human-ish bot): first move at about 23 minutes, then a city every 35 to 45 minutes, best size still rising (9.3× to 13.2×) four hours in. Renders of all five cities and the three megastructures. Audit 0 FAIL. **Not run here:** `qa/hole.js` and smoke (no Playwright browser), and frame time on an iPhone when zoomed out at 20×+.
+- **Left:** Phone feel: the pace of a city, whether the move screen is clear, and frame rate at 20×+ zoomed out.
+
 ## 2026-12-14 · Little Big City: no more spawn camping
 
 - **Did:** After the Rival swallowed you, you came back 320 px from where you died, next to the Rival, with only 0.4 s of shield, and it ate you again every 2.6 s. Now (`City.js` `_swallowed`) you come back clear of the Rival and of any bigger hole (at least 900 px from its edge), with 3 s of shield once you're back, and a Rival that has just eaten someone burps and wanders off, so a new one comes 9 s later. The shield blink slowed from 5 to 2.5 a second (baseline: no more than 3 flashes a second).
 - **Verified:** A sim of a careless player who never runs, 20 cities on Rival Hunt, went from a swallow every 2.6 s (634 times) to at least 11.5 s apart. `qa/hole-career.mjs` gained two checks (never swallowed again within 8 s, never back near a Rival): all OK. The jsdom screen run still passes. **Not run here:** `qa/hole.js` and smoke (no Playwright browser in this session).
-- **Left:** Caleb said the career runs out after about 30 minutes (upgrades max out and size stops at 10.9×, so the best can't be beaten). Options for keeping it scaling are with Caleb.
+- **Left:** Caleb said the career runs out after about 30 minutes (upgrades max out and size stops at 10.9×, so the best can't be beaten). He picked all three fixes: see the entry above.
 
 ## 2026-12-13 · Porta Potty Racer: fly to win, and a long grind per stage
 

@@ -5,14 +5,22 @@
 //
 //   coins       every thing you swallow is worth coins (golden things and
 //               landmarks are worth a lot); missions pay a bonus
-//   upgrades    four of them, five levels each, bought with coins:
-//               Head Start (start bigger), Speed, Overtime (+4 s), Reach
+//   upgrades    four of them, bought with coins: Head Start (start bigger),
+//               Speed, Overtime (+4 s), Reach. Five levels at list price,
+//               then they keep going: each level past 5 costs 1.5× the last
+//               and does half as much, until the upgrade reaches its cap
 //   missions    three at a time, each done in one round; a done one is
 //               replaced by a harder one
 //   ranks       missions done → Pothole … Black Hole; each rank unlocks a
 //               hole skin
 //   daily city  the same city and twist for everyone today, double coins the
 //               first run of the day, and a streak
+//   new cities  at Black Hole rank you can move on: Downtown → Beach Town →
+//               Snowy Peaks → Neon Night → Moon Base → Downtown 2 …. Moving
+//               starts upgrades, coins, rank and missions over, keeps every
+//               hole you own, and pays +50% coins for each city since the first.
+//               Later cities have more landmarks and megastructures, a
+//               tougher Rival, and missions that start harder
 //
 // The save is one object (HubGame keeps it under Store key 'holeCareer').
 // fresh() makes a new one; fix(save) fills in anything an older one lacks.
@@ -20,34 +28,45 @@
 
 import * as City from './City.js';
 
-export const VERSION = 1;
+export const VERSION = 2;
 
 /** Coins for each kind of thing. Golden things are worth GOLD_BONUS more. */
 export const VALUE = {
     hydrant: 2, lamp: 2, bin: 2, bench: 3, planter: 3, tree: 3,
     car: 8, van: 12, kiosk: 15, gazebo: 20, bus: 25, shop: 40, building: 120,
     bigtop: 900, tower: 1300, hall: 1600, stadium: 2200,
+    mall: 3200, arena: 4200, airport: 5600,
 };
 export const GOLD_BONUS = 100;
 export const RIVAL_BONUS = 300;
 
-export function coinsFor(ev) {
-    if (ev.type === 'rivalEaten') return RIVAL_BONUS;
+export function coinsFor(ev, mul = 1) {
+    if (ev.type === 'rivalEaten') return Math.round(RIVAL_BONUS * mul);
     if (ev.type !== 'gulp') return 0;
-    return (VALUE[ev.kind] || 2) + (ev.gold ? GOLD_BONUS : 0);
+    return Math.round(((VALUE[ev.kind] || 2) + (ev.gold ? GOLD_BONUS : 0)) * mul);
 }
 
 // ── Upgrades ─────────────────────────────────────────────────────────────────
-export const PRICES = [1200, 4000, 10000, 20000, 40000];   // a career sim maxes everything in ~20 rounds; coins grow as you do
-export const MAX_LEVEL = PRICES.length;
+export const PRICES = [1200, 4000, 10000, 20000, 40000];   // the first five levels; a career sim maxes these in ~20 rounds
+export const MAX_LEVEL = PRICES.length;                     // the pips on the Upgrades screen; levels go on past it
+export const PRICE_STEP = 1.5;                              // each level past MAX_LEVEL costs this × the last
+/** How strong `l` levels are: full steps up to MAX_LEVEL, half steps after. */
+export const power = l => (l <= MAX_LEVEL ? l : MAX_LEVEL + (l - MAX_LEVEL) * 0.5);
+const pct = v => `${Math.round(v * 100)}%`;
 export const UPGRADES = [
-    { id: 'start', name: 'Head Start', icon: '🌱', line: l => `Start at ${(1 + 0.1 * l).toFixed(1)}×` },
-    { id: 'speed', name: 'Speed', icon: '💨', line: l => `${4 * l}% faster` },
-    { id: 'time', name: 'Overtime', icon: '⏱️', line: l => `${60 + 4 * l} s rounds` },
-    { id: 'reach', name: 'Reach', icon: '🧲', line: l => `Swallow from ${3 * l}% further` },
+    { id: 'start', name: 'Head Start', icon: '🌱', val: l => Math.min(4, 1 + 0.1 * power(l)), line: v => `Start at ${v.toFixed(Math.abs(v * 10 - Math.round(v * 10)) > 1e-6 ? 2 : 1)}×` },
+    { id: 'speed', name: 'Speed', icon: '💨', val: l => Math.min(1.6, 1 + 0.04 * power(l)), line: v => `${pct(v - 1)} faster` },
+    { id: 'time', name: 'Overtime', icon: '⏱️', val: l => Math.min(120, 60 + 4 * power(l)), line: v => `${Math.round(v)} s rounds` },
+    { id: 'reach', name: 'Reach', icon: '🧲', val: l => Math.min(1.5, 1 + 0.03 * power(l)), line: v => `Swallow from ${pct(v - 1)} further` },
 ];
+const _up = id => UPGRADES.find(u => u.id === id);
 export const level = (save, id) => save.up[id] || 0;
-export const price = (save, id) => (level(save, id) >= MAX_LEVEL ? null : PRICES[level(save, id)]);
+/** What an upgrade does at level `l`, in words. */
+export const lineAt = (id, l) => _up(id).line(_up(id).val(l));
+/** True once another level would do nothing more (the upgrade's cap). */
+export const capped = (save, id) => { const u = _up(id), l = level(save, id); return u.val(l + 1) <= u.val(l) + 1e-9; };
+export const priceAt = l => (l < MAX_LEVEL ? PRICES[l] : Math.round(PRICES[MAX_LEVEL - 1] * Math.pow(PRICE_STEP, l - MAX_LEVEL + 1) / 100) * 100);
+export const price = (save, id) => (capped(save, id) ? null : priceAt(level(save, id)));
 
 /** Buy the next level of an upgrade. True when it was bought. */
 export function buy(save, id) {
@@ -60,12 +79,29 @@ export function buy(save, id) {
 
 /** What the upgrades do to a round. */
 export function effects(save) {
-    return {
-        startSize: 1 + 0.1 * level(save, 'start'),
-        speed: 1 + 0.04 * level(save, 'speed'),
-        seconds: 60 + 4 * level(save, 'time'),
-        reach: 1 + 0.03 * level(save, 'reach'),
-    };
+    const v = id => _up(id).val(level(save, id));
+    return { startSize: v('start'), speed: v('speed'), seconds: v('time'), reach: v('reach') };
+}
+
+// ── Cities ───────────────────────────────────────────────────────────────────
+/** Which city a save is in (0 = Downtown), its name, and what it pays. */
+export function cityOf(save) {
+    const n = Math.max(0, save.city | 0), th = City.cityTheme(n), lap = Math.floor(n / City.CITIES.length);
+    return { n, id: th.id, icon: th.icon, name: lap ? `${th.name} ${lap + 1}` : th.name, mul: 1 + 0.5 * n };
+}
+export const nextCity = save => cityOf({ city: (save.city | 0) + 1 });
+/** You can move on once you reach the top rank in this city. */
+export const canMove = save => save.done >= RANKS[RANKS.length - 1].at;
+
+/** Move to the next city: a fresh start with every hole kept. False when you can't yet. */
+export function moveCity(save, rng = Math.random) {
+    if (!canMove(save)) return false;
+    const keepSkins = [...new Set([...(save.skins || []), ...RANKS.filter(r => save.done >= r.at).map(r => r.skin)])];
+    save.city = (save.city | 0) + 1;
+    save.skins = keepSkins;
+    save.coins = 0; save.up = {}; save.done = 0;
+    save.missions = firstMissions(save.city, rng);
+    return true;
 }
 
 // ── Ranks and skins ──────────────────────────────────────────────────────────
@@ -86,7 +122,7 @@ export function rankOf(done) {
     const cur = RANKS[i], next = RANKS[i + 1] || null;
     return { i, name: cur.name, next, into: done - cur.at, need: next ? next.at - cur.at : 0 };
 }
-export const skinUnlocked = (save, skin) => RANKS.some(r => r.skin === skin && save.done >= r.at);
+export const skinUnlocked = (save, skin) => (save.skins || []).includes(skin) || RANKS.some(r => r.skin === skin && save.done >= r.at);
 
 // ── Missions ─────────────────────────────────────────────────────────────────
 const KINDS = {   // what a first mission asks for, and the most it ever asks
@@ -96,8 +132,9 @@ const KINDS = {   // what a first mission asks for, and the most it ever asks
 };
 export const TYPES = ['kind', 'kind', 'size', 'total', 'rival', 'early', 'gold', 'clean', 'landmark', 'haul'];
 
-/** How hard missions are now: one step up every two missions done. */
-export const tierOf = done => Math.min(14, Math.floor(done / 2));
+/** How hard missions are now: one step up every two missions done, and two more for each city since the first. */
+export const TOP_TIER = 22;
+export const tierOf = (done, city = 0) => Math.min(TOP_TIER, Math.floor(done / 2) + 2 * Math.max(0, city | 0));
 
 /** A new mission of `type` (or a random one) at tier `t`. `rng` is () → 0..1. */
 export function makeMission(t, rng = Math.random, avoid = [], type = null) {
@@ -111,14 +148,14 @@ export function makeMission(t, rng = Math.random, avoid = [], type = null) {
             const k = ks[Math.floor(rng() * ks.length)], [base, cap] = KINDS[k];
             return { type, kind: k, n: Math.min(cap, Math.round(base * grow)), reward };
         }
-        case 'size': return { type, n: Math.min(9.5, +(3 + 0.5 * t).toFixed(1)), reward };
-        case 'total': return { type, n: Math.min(420, 90 + 25 * t), reward };
+        case 'size': return { type, n: Math.min(t > 13 ? 16 : 9.5, +(3 + 0.5 * t).toFixed(1)), reward };   // past tier 13 only in later cities, where holes grow past 11×
+        case 'total': return { type, n: Math.min(t > 14 ? 600 : 420, 90 + 25 * t), reward };
         case 'rival': return { type, n: t >= 5 ? 2 : 1, reward: reward + 100 };
         case 'early': return { type, n: Math.max(22, 44 - 2 * t), reward };
         case 'gold': return { type, n: Math.min(5, 1 + Math.floor(t / 3)), reward };
-        case 'clean': return { type, n: Math.min(7, +(2.5 + 0.35 * t).toFixed(1)), reward };
+        case 'clean': return { type, n: Math.min(t > 13 ? 9 : 7, +(2.5 + 0.35 * t).toFixed(1)), reward };
         case 'landmark': return { type, n: t >= 8 ? 2 : 1, reward: reward + 400 };
-        case 'haul': return { type, n: Math.min(9000, 1000 + 500 * t), reward };
+        case 'haul': return { type, n: Math.min(t > 14 ? 24000 : 9000, 1000 + 500 * t + (t > 14 ? 1000 * (t - 14) * (t - 14) : 0)), reward };
         default: return makeMission(t, rng, avoid, 'kind');
     }
 }
@@ -149,8 +186,9 @@ export const icon = m => ({ kind: '🎯', size: '📏', total: '🍽️', rival:
  *   const tr = tracker(save.missions)
  *   tr.event(ev, w) → [mission just done…]     tr.tick(w) → [mission just done…]
  *   tr.rows() → [{ m, text, have, need, done, failed }]   tr.coins   tr.completed
+ * `mul` is the city's coin multiplier: tr.coins already includes it.
  */
-export function tracker(missions, playerId = 0) {
+export function tracker(missions, playerId = 0, mul = 1) {
     const rows = missions.map(m => ({ m, have: 0, done: false, failed: false }));
     const st = { coins: 0, swallowed: false, gold: 0, landmarks: 0, eaten: 0, maxSize: 1, coinsByKind: {} };
     const finish = r => { if (r.done || r.failed) return null; r.done = true; return r.m; };
@@ -175,12 +213,12 @@ export function tracker(missions, playerId = 0) {
         event(ev, w) {
             const out = [];
             if (ev.p !== playerId) return out;
-            st.coins += coinsFor(ev);
+            st.coins += coinsFor(ev, mul);
             if (ev.type === 'gulp') {
                 st.eaten += 1;
                 if (ev.gold) st.gold += 1;
                 if (ev.landmark) st.landmarks += 1;
-                st.coinsByKind[ev.kind] = (st.coinsByKind[ev.kind] || 0) + coinsFor(ev);
+                st.coinsByKind[ev.kind] = (st.coinsByKind[ev.kind] || 0) + coinsFor(ev, mul);
                 rows.forEach(r => {
                     if (r.done) return;
                     if (r.m.type === 'kind' && r.m.kind === ev.kind) r.have += 1;
@@ -210,11 +248,17 @@ export function tracker(missions, playerId = 0) {
 }
 
 // ── The save ─────────────────────────────────────────────────────────────────
+/** The first three missions in a city: a count, a size, and gold (gentle in the first city). */
+export function firstMissions(city = 0, rng = Math.random) {
+    const t = tierOf(0, city);
+    return [makeMission(t, rng, [], 'kind'), makeMission(t, rng, ['kind:car'], 'size'), makeMission(t, rng, [], 'gold')];
+}
+
 export function fresh(rng = Math.random) {
     const s = { v: VERSION, coins: 0, up: {}, done: 0, missions: [], skin: 'classic', rounds: 0,
-        bestCoins: 0, landmarks: {}, golds: 0, daily: { day: '', best: 0, runs: 0 }, dailyLast: '', dailyStreak: 0 };
-    // The first three are gentle on purpose: a car count, a size, and gold.
-    s.missions = [makeMission(0, rng, [], 'kind'), makeMission(0, rng, ['kind:car'], 'size'), makeMission(0, rng, [], 'gold')];
+        bestCoins: 0, landmarks: {}, golds: 0, daily: { day: '', best: 0, runs: 0 }, dailyLast: '', dailyStreak: 0,
+        city: 0, skins: [], allDone: 0, bestSize: 0 };
+    s.missions = firstMissions(0, rng);
     return s;
 }
 
@@ -225,6 +269,9 @@ export function fix(save, rng = Math.random) {
     const s = { ...base, ...save, up: { ...(save.up || {}) }, daily: { ...base.daily, ...(save.daily || {}) }, landmarks: { ...(save.landmarks || {}) } };
     if (!Array.isArray(s.missions) || s.missions.length !== 3 || s.missions.some(m => !m || !TYPES.includes(m.type))) s.missions = base.missions;
     s.coins = Math.max(0, Math.floor(s.coins) || 0);
+    s.city = Math.max(0, Math.floor(s.city) || 0);
+    s.skins = Array.isArray(save.skins) ? save.skins.filter(k => typeof k === 'string') : [];
+    if (typeof save.allDone !== 'number') s.allDone = s.done || 0;   // a version-1 save: every mission so far was in Downtown
     s.v = VERSION;
     return s;
 }
@@ -234,7 +281,7 @@ export function fix(save, rng = Math.random) {
  * day), swap done missions for harder ones, keep the stats. Returns what
  * happened, for the results card.
  */
-export function bank(save, tr, { daily = null, size = 1, rng = Math.random } = {}) {
+export function bank(save, tr, { daily = null, size = 1, peak = size, rng = Math.random } = {}) {
     const before = rankOf(save.done);
     const doneMissions = tr.completed;
     let roundCoins = tr.coins;
@@ -251,7 +298,8 @@ export function bank(save, tr, { daily = null, size = 1, rng = Math.random } = {
             streakUp = true;
         }
     }
-    const missionCoins = doneMissions.reduce((a, m) => a + m.reward, 0);
+    const mul = cityOf(save).mul;
+    const missionCoins = Math.round(doneMissions.reduce((a, m) => a + m.reward, 0) * mul);
     save.coins += roundCoins + missionCoins;
     save.rounds += 1;
     const newBest = roundCoins > save.bestCoins;
@@ -259,15 +307,17 @@ export function bank(save, tr, { daily = null, size = 1, rng = Math.random } = {
     save.golds += tr.state.gold;
     // Replace each done mission with a harder one of another kind.
     doneMissions.forEach(m => {
-        save.done += 1;
+        save.done += 1; save.allDone = (save.allDone || 0) + 1;
         const i = save.missions.indexOf(m);
         const others = save.missions.filter(x => x !== m);
-        const repl = makeMission(tierOf(save.done), rng, [..._avoid(others), m.type === 'kind' ? 'kind:' + m.kind : m.type]);
+        const repl = makeMission(tierOf(save.done, save.city), rng, [..._avoid(others), m.type === 'kind' ? 'kind:' + m.kind : m.type]);
         if (i >= 0) save.missions[i] = repl;
     });
     const after = rankOf(save.done);
-    return { roundCoins, missionCoins, doneMissions, newBest, dailyFirst, streakUp, streak: save.dailyStreak,
-             rankUp: after.i > before.i ? RANKS[after.i] : null, size };
+    const newBestSize = peak > (save.bestSize || 0) + 1e-9;
+    save.bestSize = Math.max(save.bestSize || 0, peak);
+    return { roundCoins, missionCoins, doneMissions, newBest, newBestSize, dailyFirst, streakUp, streak: save.dailyStreak,
+             rankUp: after.i > before.i ? RANKS[after.i] : null, canMove: after.i > before.i && canMove(save), size };
 }
 
 // ── The twist of the day ─────────────────────────────────────────────────────
