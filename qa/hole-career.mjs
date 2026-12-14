@@ -115,6 +115,25 @@ ok(City.LANDMARKS.some(L => City.edible({ kind: L.kind, r: L.r, landmark: true, 
 const two = City.createCity({ seed: 9, players: [{ name: 'A', color: '#f00' }, { name: 'B', color: '#00f' }] });
 ok(two.players.every(p => City.sizeOf(p) === 1 && p.speedMul === 1 && p.reach === 1), 'a two-player hole without career fields is unchanged');
 
+// ── No spawn camping: after the Rival swallows you it leaves, and you come back clear of it ──
+let quick = 0, swallows = 0, nearRival = 0;
+for (let seed = 1; seed <= 8; seed++) {
+    const w = City.createCity({ seed, mods: { hunt: true } });
+    let last = null;
+    for (let t = 0; t < 60 * 30; t++) {
+        City.step(w, 1 / 30, [{ dx: 0.3, dy: 0.1 }]);   // a careless player who never runs
+        for (const ev of w.events.splice(0)) if (ev.type === 'swallowed') {
+            swallows++;
+            if (last !== null && w.t - last < 8) quick++;
+            last = w.t;
+            const p = w.players[0];
+            if (w.rival && Math.hypot(p.x - w.rival.x, p.y - w.rival.y) < 900) nearRival++;
+        }
+    }
+}
+ok(swallows > 0 && quick === 0, `a careless player is never swallowed again within 8 s (${swallows} swallows in 8 minutes)`);
+ok(nearRival === 0 && !City.createCity({ seed: 1 }).rival, 'and never comes back near a Rival');
+
 // ── Progress: does a career actually go somewhere? ──
 const c = Career.fresh(rng(9));
 const sizes = [];

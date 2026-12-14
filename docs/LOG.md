@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-14 · Little Big City: no more spawn camping
+
+- **Did:** After the Rival swallowed you, you came back 320 px from where you died, next to the Rival, with only 0.4 s of shield, and it ate you again every 2.6 s. Now (`City.js` `_swallowed`) you come back clear of the Rival and of any bigger hole (at least 900 px from its edge), with 3 s of shield once you're back, and a Rival that has just eaten someone burps and wanders off, so a new one comes 9 s later. The shield blink slowed from 5 to 2.5 a second (baseline: no more than 3 flashes a second).
+- **Verified:** A sim of a careless player who never runs, 20 cities on Rival Hunt, went from a swallow every 2.6 s (634 times) to at least 11.5 s apart. `qa/hole-career.mjs` gained two checks (never swallowed again within 8 s, never back near a Rival): all OK. The jsdom screen run still passes. **Not run here:** `qa/hole.js` and smoke (no Playwright browser in this session).
+- **Left:** Caleb said the career runs out after about 30 minutes (upgrades max out and size stops at 10.9×, so the best can't be beaten). Options for keeping it scaling are with Caleb.
+
 ## 2026-12-13 · Porta Potty Racer: fly to win, and a long grind per stage
 
 - **Did:** Caleb: "the maps can be finished too quickly, I should need to upgrade more; need to fly more; make the wheels and ground less useful, promote flying upgrades." His answers: a long grind (about 8–10 runs a stage); bigger ramps, gaps to fly over, flying pays, better wings.

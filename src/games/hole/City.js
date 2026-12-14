@@ -216,12 +216,31 @@ function _growth(o, holeR) {
 function _swallowed(w, victim, by) {
     victim.r = Math.max(BASE_R, BASE_R + (victim.r - BASE_R) * 0.72);   // loses a quarter of what it grew
     victim.vx = victim.vy = 0;
-    victim.respawn = 2.2; victim.invuln = 2.6; victim.danger = 0;
+    victim.respawn = 2.2; victim.invuln = 2.2 + 3; victim.danger = 0;   // 3 s of shield once it's back
     const others = w.players.filter(q => q !== victim && q.respawn <= 0);
     const near = others.length ? others[Math.floor(w.rng() * others.length)] : victim;
-    const a = w.rng() * Math.PI * 2;
-    victim.x = near.x + Math.cos(a) * 320; victim.y = near.y + Math.sin(a) * 320;
+    // Come back well away from the Rival (and from whoever just ate you), never next to it.
+    const foes = [w.rival, ...w.players.filter(q => q !== victim && q.r > victim.r * 1.12)].filter(Boolean);
+    let bx = near.x, by2 = near.y, bestScore = -Infinity;
+    for (let k = 0; k < 12; k++) {
+        const a = w.rng() * Math.PI * 2, d = 320 + w.rng() * 260;
+        const x = near.x + Math.cos(a) * d, y = near.y + Math.sin(a) * d;
+        const score = foes.length ? Math.min(...foes.map(f => Math.hypot(x - f.x, y - f.y) - f.r)) : 0;
+        if (score > bestScore) { bestScore = score; bx = x; by2 = y; }
+    }
+    if (foes.length && bestScore < 900) {   // still too close: jump clear, away from the nearest foe
+        const f = foes.reduce((m, q) => (Math.hypot(near.x - q.x, near.y - q.y) < Math.hypot(near.x - m.x, near.y - m.y) ? q : m));
+        const a = Math.atan2(near.y - f.y, near.x - f.x) + (w.rng() - 0.5) * 0.8;
+        bx = f.x + Math.cos(a) * (1100 + f.r); by2 = f.y + Math.sin(a) * (1100 + f.r);
+    }
+    victim.x = bx; victim.y = by2;
     w.events.push({ type: 'swallowed', p: victim.id, by });
+    // A Rival that has just eaten wanders off to digest; a new one comes later.
+    if (by === 'the Rival' && w.rival) {
+        w.popups.push({ x: w.rival.x, y: w.rival.y, vy: -40, life: 1.6, color: '#d62839', text: 'BURP! The Rival wanders off' });
+        w.rival = null; w.rivalTimer = 9;
+        w.events.push({ type: 'rivalGone' });
+    }
 }
 
 function _spawnRival(w) {
@@ -566,7 +585,7 @@ function _hole(ctx, w, p, zoom) {
     if (p.respawn > 0) return;
     const r = p.r * (1 + p.pulse * 0.08);
     ctx.save();
-    if (p.invuln > 0 && Math.floor(w.t * 10) % 2 === 0) ctx.globalAlpha = 0.55;
+    if (p.invuln > 0 && Math.floor(w.t * 5) % 2 === 0) ctx.globalAlpha = 0.55;   // 2.5 blinks/s (baseline: ≤3 flashes/s)
     const sk = p.skin, core = sk ? sk.core : ['#081014', '#132229', '#213842'];
     if (sk && sk.glow) _dot(ctx, p.x, p.y, r * 1.28 + 6, sk.glow);
     _dot(ctx, p.x, p.y, r + Math.max(3, r * 0.11), p.rim);
@@ -581,7 +600,7 @@ function _hole(ctx, w, p, zoom) {
         const a = i * 2.39996 + w.t * 0.25, d = r * (0.2 + 0.68 * ((i * 0.618) % 1));
         ctx.globalAlpha = 0.45 + 0.45 * Math.sin(w.t * 3 + i);
         _dot(ctx, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, Math.max(1, r * (i % 3 ? 0.025 : 0.045)), '#ffffff');
-        ctx.globalAlpha = p.invuln > 0 && Math.floor(w.t * 10) % 2 === 0 ? 0.55 : 1;
+        ctx.globalAlpha = p.invuln > 0 && Math.floor(w.t * 5) % 2 === 0 ? 0.55 : 1;
     }
     if (sk && sk.swirl) {   // black hole: a gold swirl turning round
         ctx.lineWidth = Math.max(1.5, r * 0.05); ctx.lineCap = 'round';
