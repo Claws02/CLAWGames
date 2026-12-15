@@ -263,6 +263,16 @@ button:disabled { cursor: default; }
 .st-btns { margin-top: 4px; }
 .st-pts small.x2 { color: var(--pink); }
 
+/* ---------- crash net (CrashNet.js) ---------- */
+#crash-banner {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 16px); z-index: 9000;
+    display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px);
+    padding: 10px 12px 10px 18px; border: var(--line); border-radius: var(--radius); box-shadow: var(--pop);
+    background: #fff; color: var(--ink); font-weight: 900; font-size: 16px;
+}
+#crash-banner .cb-go { min-height: 44px; padding: 6px 16px; font-size: 20px; border: 3px solid var(--ink); border-radius: 999px; background: var(--yellow); color: var(--ink); }
+#crash-banner .cb-x { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 20px; color: var(--ink); }
+
 /* ---------- toast ---------- */
 #toast-host { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 12px); z-index: 2000; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .claw-toast {

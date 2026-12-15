@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-15: crash safety net (`claude/arcade-crash-net`, release gap 2)
+
+- **Did:** `src/arcade/CrashNet.js`, imported first in `main.js`. An uncaught error or rejected promise from `src/` shows a small banner, "Something went wrong" with RESTART (reload) and ✕, at most once a minute and hidden after 9 s. Vendor code (relays, three.js), extension/cross-origin "Script error." and blocked `play()` are logged, never shown. A WebGL context that iOS takes away and doesn't give back within 2.5 s shows "Your phone reset the 3D view" with RESTART. The last 10 errors are kept on the phone under `claw.crashlog` (type, message, file, screen); nothing is sent.
+- **Verified:** `qa/crashnet.mjs` (jsdom): 18 checks pass (what shows, the minute limit, RESTART, the log cap, lost-then-restored vs lost-for-good). Arcade audit: P1 (context loss) and P3 (error handler) now PASS, 0 FAIL.
+- **Left:** a real iPhone backgrounding test of the 3D games; whether any game throws often enough to make the banner noisy (the log will show it).
+
 ## 2026-12-15: release audit + Settings screen (`claude/arcade-settings`)
 
 - **Did:** audited the arcade against the claw-game-baseline MUSTs and the App Store needs; ranked list in `docs/RELEASE_READINESS.md`. Built gap 1: a Settings screen (⚙️ beside Trophies on home) with Sound on/off, effects and music volume, Vibration, and Calmer motion. `src/arcade/Settings.js` saves under `claw.settings` and only calls claw-core's existing AudioManager setters (no claw-core change). Calmer motion sets `body.reduce-motion`, which app.css and the calm checks in Wheel, GameCards, Little Big City and Porta Potty Racer now read alongside the phone's own Reduce Motion.
