@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-15: privacy policy and credits (`claude/arcade-privacy-credits`, release gap 3)
+
+- **Did:** `privacy.html` (no accounts, ads, analytics or tracking; what stays on the device; what the public relays and STUN servers see in rooms; GitHub Pages logs; children) and `credits.html` (three.js, cannon.js, Planck.js, Trystero, QR Code Generator, Nunito, Bebas Neue, with license links), styled by `css/page.css`. `CREDITS.md` is the developer version (what's made in code, vendored libraries, fonts, run-time services). Settings links both. `scripts/build-web.js` ships both pages in the app build.
+- **Verified:** every external host in `src/` and `vendor/` checked against the policy (only STUN, relays and trackers; no other fetches). `build-web.js` copies both pages and every license file they link to. Link and text contrast on the pages: 6.8:1 and 15.7:1.
+- **Left:** the contact line points at GitHub issues; swap in a CLAW Engineering email before the App Store submission. Not legal advice: Caleb reviews the wording.
+
 ## 2026-12-15: crash safety net (`claude/arcade-crash-net`, release gap 2)
 
 - **Did:** `src/arcade/CrashNet.js`, imported first in `main.js`. An uncaught error or rejected promise from `src/` shows a small banner, "Something went wrong" with RESTART (reload) and ✕, at most once a minute and hidden after 9 s. Vendor code (relays, three.js), extension/cross-origin "Script error." and blocked `play()` are logged, never shown. A WebGL context that iOS takes away and doesn't give back within 2.5 s shows "Your phone reset the 3D view" with RESTART. The last 10 errors are kept on the phone under `claw.crashlog` (type, message, file, screen); nothing is sent.

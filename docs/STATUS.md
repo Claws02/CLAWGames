@@ -7,7 +7,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## In flight
 
-- Release push: [`RELEASE_READINESS.md`](RELEASE_READINESS.md) ranks the gaps between the arcade and the App Store. Gap 1, a Settings screen (sound, music and effects volume, vibration, calmer motion), is PR on `claude/arcade-settings`. Gap 2, a crash safety net, is PR on `claude/arcade-crash-net` (stacked on the Settings PR). Next: privacy policy and credits pages (gap 3).
+- Release push: [`RELEASE_READINESS.md`](RELEASE_READINESS.md) ranks the gaps between the arcade and the App Store. Gap 1, a Settings screen (sound, music and effects volume, vibration, calmer motion), is PR on `claude/arcade-settings`. Gap 2, a crash safety net, is PR on `claude/arcade-crash-net` (stacked on the Settings PR). Gap 3, privacy policy and credits pages, is PR on `claude/arcade-privacy-credits` (stacked on the crash net PR). Next: gap 6 (pause when hidden) and gap 8 (baseline record, lockfile).
 - Little Big City: PR #113 on `claude/little-big-city-scaling`: the spawn-camping fix, and Caleb's pick to keep the career scaling (all three): new cities (Downtown → Beach Town → Snowy Peaks → Neon Night → Moon Base, a fresh start with +50% coins each), no 10.9× size cap in solo (30×, with a mall, a castle and an airport to swallow), and upgrades that go on past level 5.
 - Porta Potty Racer: real air control (PR #111) and a flying-first balance with gaps and a long grind per stage (PR on `claude/potty-flight-balance`; tuned with `qa/potty-econ.mjs`). Next: the garage redesign (one upgrade at a time, a big cart that changes, clear values, a stage map).
 - The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.
@@ -31,7 +31,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## Waiting on Caleb
 
-- Merge the Settings screen PR after a one-minute look (test list in the PR), then the crash net PR.
+- Merge the Settings screen PR after a one-minute look (test list in the PR), then the crash net PR, then the privacy and credits PR (in that order).
 - Drinking mode in the App Store build: keep it or leave it out (`RELEASE_READINESS.md` gap 4; recommendation is leave it out of the store build only).
 - Pick the 10 games that lead the store listing (gap 10).
 - Phone test of Porta Potty Racer v2 (merged in PR #109; test list in the PR).

@@ -457,6 +457,8 @@ button.set-row:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--in
 .set-slider input[type=range] { width: 100%; min-height: 44px; accent-color: var(--pink); }
 .set-slider input[type=range]:disabled { opacity: .4; }
 .set-foot { text-align: center; margin-top: 14px; }
+.set-links { text-align: center; font-weight: 900; font-size: 18px; }
+.set-links a { display: inline-block; min-height: 44px; padding: 10px 8px; color: var(--ink); }
 
 /* ---------- home: the party up front, the crew below ---------- */
 .party-hero {
