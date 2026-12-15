@@ -38,6 +38,6 @@ own release task). The bot turn-skipping and the falling-into-the-map bugs belon
 1. Apple Developer Program membership (paid, in his name or CLAW Engineering's).
 2. On a Mac: `npm run ios` (Capacitor adds `ios/`, opens Xcode), signing with his team, an archive upload.
 3. App Store Connect: the app record, age-rating questions, the App Privacy answers, the privacy
-   policy URL (`https://claws02.github.io/CLAWGames/privacy.html` once gap 3 merges; swap its GitHub-issues contact for a CLAW Engineering email first), screenshots, description, price, and the submission itself.
+   policy URL (`https://claws02.github.io/CLAWGames/privacy.html` once gap 3 merges; its contact is clawengineering@gmail.com), screenshots, description, price, and the submission itself.
 4. Decide on drinking mode in the store build (gap 4) and which 10 games lead the listing (gap 10).
 5. GitHub: switch the default branch from `claude/main` to `main`.
