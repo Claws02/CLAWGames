@@ -73,6 +73,7 @@
             </div>
             <div class="home-row">
                 <button class="trophy-btn bfont" data-go="trophies"><span>🏆 Trophies</span><span class="n" id="home-trophies-n"></span></button>
+                <button class="trophy-btn settings-btn bfont" data-go="settings" aria-label="Settings"><span>⚙️</span></button>
             </div>
             <div class="a2hs" hidden>
                 <img class="a2hs-ico" src="assets/icons/apple-touch-icon.png" alt="" width="44" height="44" loading="lazy">
@@ -86,6 +87,19 @@
             <header class="bar"><button class="back" data-back>‹</button><h2 class="bfont">Trophies</h2></header>
             <p class="trophy-sum" id="trophy-sum"></p>
             <div class="trophy-list" id="trophy-list"></div>
+        </section>
+
+        <section class="screen" id="scr-settings" data-screen="settings" hidden>
+            <header class="bar"><button class="back" data-back>‹</button><h2 class="bfont">Settings</h2></header>
+            <div class="set-list">
+                <button class="set-row" id="set-sound" aria-pressed="true"><span class="st-ico">🔊</span><span class="st-lbl">Sound</span><span class="st-val bfont">ON</span></button>
+                <label class="set-row set-slider"><span class="st-ico">💥</span><span class="st-lbl">Effects volume</span><input type="range" id="set-sfx" min="0" max="100" step="5" value="80"></label>
+                <label class="set-row set-slider"><span class="st-ico">🎵</span><span class="st-lbl">Music volume</span><input type="range" id="set-music" min="0" max="100" step="5" value="50"></label>
+                <button class="set-row" id="set-haptics" aria-pressed="true"><span class="st-ico">📳</span><span class="st-lbl">Vibration</span><span class="st-val bfont">ON</span></button>
+                <button class="set-row" id="set-calm" aria-pressed="false"><span class="st-ico">🌙</span><span class="st-lbl">Calmer motion<small>Fewer bounces, spins and flashes</small></span><span class="st-val bfont">OFF</span></button>
+                <p class="hint" id="set-calm-os" hidden>Your phone asks for less motion, so it's already calmer.</p>
+            </div>
+            <p class="hint set-foot">Saved on this device.</p>
         </section>
 
         <section class="screen" id="scr-players" data-screen="players" hidden>

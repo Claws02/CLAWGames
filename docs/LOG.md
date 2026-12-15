@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-15: release audit + Settings screen (`claude/arcade-settings`)
+
+- **Did:** audited the arcade against the claw-game-baseline MUSTs and the App Store needs; ranked list in `docs/RELEASE_READINESS.md`. Built gap 1: a Settings screen (⚙️ beside Trophies on home) with Sound on/off, effects and music volume, Vibration, and Calmer motion. `src/arcade/Settings.js` saves under `claw.settings` and only calls claw-core's existing AudioManager setters (no claw-core change). Calmer motion sets `body.reduce-motion`, which app.css and the calm checks in Wheel, GameCards, Little Big City and Porta Potty Racer now read alongside the phone's own Reduce Motion.
+- **Verified:** `qa/settings.mjs` (jsdom, real index.html + real AudioManager): 19 checks pass, including corrupt saves and storage that throws. Arcade audit 0 FAIL. The 18 node suites in `qa/*.mjs` pass on main.
+- **Left:** the screen's look on a phone (no browser here); claw-core minigames' own CSS animations follow the calm class, but their canvas effects don't. Next: gap 2 (crash safety net), gap 3 (privacy + credits).
+
 ## 2026-12-14 · Little Big City: new cities, no size cap, endless upgrades
 
 - **Did:** Caleb: the career runs out after about 30 minutes; he picked all three ways to keep it scaling.

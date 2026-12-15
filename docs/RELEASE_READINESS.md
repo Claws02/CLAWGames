@@ -1,0 +1,43 @@
+# Release readiness: what stands between CLAWGames and the App Store
+
+Audit of 2026-12-15 (`main` 65d902f). The bar: `claw-game-baseline` MUSTs, plus what an
+App Store submission needs. Updated as gaps close; each fix is its own PR.
+
+## How it was checked
+
+- `python3 claw-tools/game_audit.py .` on the arcade: **0 FAIL**, 6 WARN (no GAME_BASELINE.md,
+  no WebGL context-loss handler, no global error handler, innerHTML lint, no CSP, no lockfile).
+- 18 node logic suites in `qa/*.mjs` (aim games, coral, critter, daily, drinks, Little Big City
+  career, ice floe, kite, all four lair worlds, lighthouse, party points, Tiny Planet, Porta Potty
+  economy, Rebound): **all pass**.
+- Code read for settings, pause, privacy, credits, store files. Remote names in rooms are escaped
+  before they reach the page (checked `Together.js`, `TvHost.js`).
+- **Not checked:** the 44 Playwright probes and `npm run smoke` (no browser in the cloud
+  session), anything in 3D, and anything on a real phone. "Is it fun" needs Caleb.
+
+## Ranked gaps (top blocks release first)
+
+| # | Gap | Why it blocks | Fix | State |
+|---|---|---|---|---|
+| 1 | **No Settings screen.** No way to turn sound off, set music vs effects volume, turn vibration off or calm the motion. | Baseline MUST (audio, haptics toggle, reduce motion). First thing a player and an App Store reviewer look for. | Settings screen (⚙️ on home) | PR `claude/arcade-settings` |
+| 2 | **No crash safety net.** No global error handler, no WebGL context-loss handler. | A thrown error leaves a frozen screen with no way out; iOS drops the 3D context when backgrounded, leaving Tiny Planet / 3D minigames black. Baseline MUST. | Error screen with Back to home / Reload; context-loss recovery | next |
+| 3 | **No privacy policy or credits.** The room screen has a one-line privacy note; no full policy page, no CREDITS file (three.js, cannon, planck, trystero, QR code, two OFL fonts, generated clips and portraits). | App Store Connect requires a privacy policy URL; baseline legal MUST. | `privacy.html` + `credits.html` on Pages, linked from Settings | next |
+| 4 | **Drinking mode and the age rating.** Drinking mode (🦀 ×5, the 🍺 room switch, the after-round DRINK card) counts as alcohol content in Apple's age-rating questions. | Pushes the store rating up (Apple's 2025 ratings go 4+/9+/13+/16+/18+). | **Recommendation:** keep it on the website, leave it out of the App Store build. Caleb's call. | waiting on Caleb |
+| 5 | **Online play never tried on real phones** (`ONLINE_AUDIT.md`), and no TURN relay for strict networks. | Rooms are a headline feature; a failed join is a 1-star review. | One game night with the test sheet; TURN credentials (`TURN.md`) | waiting on Caleb |
+| 6 | **Pause when the app is hidden** is missing in the arcade's own loops: Playroom Parkour, Orbit Putt / Reef Drop (`AimScreen.js`), Rebound, Chomp Champs, Yatzy, Animal Stack, Stop the Clock, Higher or Lower, Trivia. | Baseline MUST. Browsers stop drawing a hidden tab, so the risk is timers and returning mid-action without a pause menu, not a battery drain. | Shared pause-on-hide helper for the arcade's own games | later |
+| 7 | **App icon and native project.** Icons stop at 512 px; the store needs 1024 × 1024. No `ios/` project yet (`npx cap add ios` needs a Mac with Xcode). | Can't submit without them. | Make a 1024 icon; Caleb runs the Xcode steps | later + Caleb |
+| 8 | **No arcade GAME_BASELINE.md**, no lockfile, no Content-Security-Policy. | Baseline record and supply-chain hygiene. | Add the record; `npm install` to make `package-lock.json`; CSP meta after testing rooms with it | later |
+| 9 | **Two probes were already failing** (`qa/hosttools.js`, `qa/tvlive-12.js`, noted in PR #92). | A red test hides new breaks. | Run on a machine with Playwright and fix | later |
+| 10 | **"10 solid games" isn't measured.** The arcade has 43 minigames plus its own solo, board and party games; nobody has picked the 10 that carry the store listing. | The listing, screenshots and first-run should show the best ones. | Caleb picks the 10 (a 5-minute list) | waiting on Caleb |
+
+Out of scope here: HundredBlockDash and claw-core minigame code (shared with HBD, which has its
+own release task). The bot turn-skipping and the falling-into-the-map bugs belong to HBD.
+
+## Publishing steps only Caleb can do
+
+1. Apple Developer Program membership (paid, in his name or CLAW Engineering's).
+2. On a Mac: `npm run ios` (Capacitor adds `ios/`, opens Xcode), signing with his team, an archive upload.
+3. App Store Connect: the app record, age-rating questions, the App Privacy answers, the privacy
+   policy URL, screenshots, description, price, and the submission itself.
+4. Decide on drinking mode in the store build (gap 4) and which 10 games lead the listing (gap 10).
+5. GitHub: switch the default branch from `claude/main` to `main`.

@@ -1,12 +1,13 @@
 # Status: CLAWGames
 
-**Updated:** 2026-12-13 · **State:** Active
+**Updated:** 2026-12-15 · **State:** Active
 **One line:** Every HundredBlockDash minigame in one arcade app, plus solo games (Playroom Parkour, Sparkwright, Tiny Planet), quick board games and online rooms. Live on GitHub Pages.
 
 This is the hand-off. Read it first; update it in the same PR as the work (see `CLAUDE.md`, Session protocol). History goes in [`LOG.md`](LOG.md).
 
 ## In flight
 
+- Release push: [`RELEASE_READINESS.md`](RELEASE_READINESS.md) ranks the gaps between the arcade and the App Store. Gap 1, a Settings screen (sound, music and effects volume, vibration, calmer motion), is PR on `claude/arcade-settings`. Next: a crash safety net (gap 2), then privacy policy and credits pages (gap 3).
 - Little Big City: PR #113 on `claude/little-big-city-scaling`: the spawn-camping fix, and Caleb's pick to keep the career scaling (all three): new cities (Downtown → Beach Town → Snowy Peaks → Neon Night → Moon Base, a fresh start with +50% coins each), no 10.9× size cap in solo (30×, with a mall, a castle and an airport to swallow), and upgrades that go on past level 5.
 - Porta Potty Racer: real air control (PR #111) and a flying-first balance with gaps and a long grind per stage (PR on `claude/potty-flight-balance`; tuned with `qa/potty-econ.mjs`). Next: the garage redesign (one upgrade at a time, a big cart that changes, clear values, a stage map).
 - The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.
@@ -30,6 +31,9 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## Waiting on Caleb
 
+- Merge the Settings screen PR after a one-minute look (test list in the PR).
+- Drinking mode in the App Store build: keep it or leave it out (`RELEASE_READINESS.md` gap 4; recommendation is leave it out of the store build only).
+- Pick the 10 games that lead the store listing (gap 10).
 - Phone test of Porta Potty Racer v2 (merged in PR #109; test list in the PR).
 - Switch the GitHub default branch from `claude/main` to `main` (Settings > General > Default branch). `claude/main` is 332 commits behind `main`.
 - TURN relay credentials, if rooms fail on a strict network.

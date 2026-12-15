@@ -34,7 +34,7 @@ export const meta = {
 const KEY = 'potty', SAVE_V = 2;
 const sfx = n => { try { Audio.sfx(n); } catch (e) {} };
 const haptic = p => { try { Audio.haptic?.(p); } catch (e) {} };
-const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+const calm = () => { try { return document.body.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 
 let _wrap = null, _save = null, _si = 0, _raf = 0, _run = null, _cv = null, _ctx = null;
 let _inp = { gas: false, brake: false, rocket: false }, _keys = null, _cam = null, _fx = null, _acc = 0, _last = 0, _hud = null;

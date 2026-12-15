@@ -242,7 +242,7 @@ function _hideResult() {
 // A burst of paper from behind the card.
 function _confetti() {
     const host = $('wheel-confetti');
-    if (!host || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!host || document.body.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     host.innerHTML = '';
     for (let i = 0; i < 46; i++) {
         const p = document.createElement('i');

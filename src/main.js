@@ -44,11 +44,13 @@ import * as DrinkCard from './arcade/DrinkCard.js';
 import * as WakeLock from './arcade/WakeLock.js';
 import * as CritterSquare from './arcade/CritterSquare.js';
 import * as SoloHub from './arcade/SoloHub.js';
+import * as Settings from './arcade/Settings.js';
 
 // Quick Play for one: "1" on Quick Play's seats screen (kept between visits).
 let _quickSolo = !!Store.load('quickSolo', false);
 
 MinigameManager.init(null);
+Settings.init();   // sound, music, vibration, calmer motion: before anything plays
 Audio.setMusicGate(() => !state.mgActive);
 
 const $ = id => document.getElementById(id);
@@ -68,6 +70,7 @@ function show(name, push = true) {
     ['grid-who', 'wheel-who', 'party-who', 'golf-who'].forEach(_paintWho);
     if (name === 'home') _paintHome();
     if (name === 'trophies') _paintTrophies();
+    if (name === 'settings') Settings.paint();
     if (name === 'players') PlayersScreen.paintList();
     if (name === 'together') Together.prefill();
     if (name === 'critter') CritterSquare.open(); else CritterSquare.leave();
@@ -261,7 +264,7 @@ document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', 
     const mode = b.dataset.go;
     // One phone, one player: Play Together has no local seat setup.
     if (mode === 'together') return show('together');
-    if (mode === 'trophies' || mode === 'players' || mode === 'critter' || mode === 'solo') return show(mode);
+    if (mode === 'trophies' || mode === 'players' || mode === 'critter' || mode === 'solo' || mode === 'settings') return show(mode);
     show('seats');
     // Mini Golf and Quick Play can be played alone: "1" on the seats screen.
     // Leaving Solo goes back to Take turns; any other mode (Tabletop, Chaos) is kept as it was.
