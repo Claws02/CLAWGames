@@ -5,7 +5,8 @@
 // One hole, one minute: swallow your way up from hydrants to skyscrapers, and
 // don't get eaten by the Crimson Rival. Around the round sits the career
 // (Career.js) that gives you a reason to play the next one:
-//   City Hall (home)  rank, coins, three missions, Play, Daily City, Upgrades, Holes
+//   City Hall (home)  city, rank, coins, three missions, Play, Daily City, Upgrades, Holes
+//   new cities        at Black Hole rank, City Hall offers the next city (Career.moveCity)
 //   the round         missions tick off live, coins count up, a twist some rounds
 //   results           coins banked, missions done, rank ups, what you can buy now
 // Everything is kept on this device: Store key 'holeCareer'; the best size is
@@ -38,8 +39,9 @@ const keep = () => Store.save(KEY, career());
 export function bestText() {
     const b = SoloStats.best('hole'), s = Career.fix(Store.load(KEY, null));
     if (!b && !s.rounds) return '';
-    const rank = Career.rankOf(s.done).name;
-    return b ? `best ${(b / 100).toFixed(1)}× · ${rank}` : rank;
+    const rank = Career.rankOf(s.done).name, c = Career.cityOf(s);
+    const where = c.n ? `${c.name} ${rank}` : rank;
+    return b ? `best ${(b / 100).toFixed(1)}× · ${where}` : where;
 }
 
 const CSS = `
@@ -107,6 +109,14 @@ body.desk .hc-keys{display:block}
 .hc-banner{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:16px;margin-bottom:8px;font-weight:900;font-size:15px;background:#efe9ff;color:#3d2a8a}
 .hc-banner.gold{background:#fff1c9;color:#6b4c00}.hc-banner.green{background:#e6f7ee;color:#11603f}
 .hc-banner .hc-bi{font-size:22px}
+.hc-city{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0 10px;padding:8px 12px;border-radius:14px;background:#eef4fb;font-size:14px;font-weight:900;color:#27466b}
+.hc-city small{font-size:13px;font-weight:800;color:#5e776f}
+.hc-btn.move{background:linear-gradient(135deg,#efe9ff,#dcd2ff);box-shadow:0 4px 0 #b9a8f0;margin-top:9px;margin-bottom:0}
+.hc-list{margin:0 0 10px;padding:0;list-style:none}
+.hc-list li{display:flex;gap:9px;align-items:flex-start;padding:8px 2px;font-size:15px;font-weight:800;line-height:1.35;border-bottom:1px solid #edf2ee}
+.hc-list li:last-child{border-bottom:0}
+.hc-list li span{flex:none;font-size:18px}
+.hc-lv{display:inline-block;margin-left:6px;font-size:12px;font-weight:900;color:#157a57}
 .hc-pause{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;border-radius:14px;background:rgba(255,255,255,.92);color:#18332f;font:900 17px Nunito,system-ui,sans-serif;z-index:2;box-shadow:0 3px 0 rgba(24,51,47,.15);cursor:pointer}
 `;
 
@@ -133,12 +143,18 @@ function _header(sub) {
         <div class="hc-title"><h2>Little Big City</h2><div class="hc-sub">${esc(sub)}</div></div>
         <div class="hc-coins" aria-label="${fmt(s.coins)} coins">🪙 ${fmt(s.coins)}</div></div>`;
 }
+function _cityRow() {
+    const c = Career.cityOf(career());
+    return `<div class="hc-city"><span>${c.icon} ${esc(c.name)}</span><small>${c.n ? `coins ×${c.mul.toFixed(1)}` : 'your first city'}</small></div>`;
+}
 function _rankBox() {
     const s = career(), r = Career.rankOf(s.done);
-    const nextSkin = r.next ? City.SKINS[r.next.skin] : null;
+    const nextSkin = r.next ? City.SKINS[r.next.skin] : null, nc = Career.nextCity(s);
+    const fresh = r.next && !Career.skinUnlocked(s, r.next.skin);
     return `<div class="hc-rank"><div class="hc-rank-row"><span>${esc(r.name)}</span><small>${s.done} mission${s.done === 1 ? '' : 's'} done</small></div>
         <div class="hc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${r.need || 1}" aria-valuenow="${r.next ? r.into : 1}"><i style="width:${r.next ? Math.round((r.into / r.need) * 100) : 100}%"></i></div>
-        <div class="hc-next">${r.next ? `${r.need - r.into} more to ${esc(r.next.name)}, which unlocks the ${esc(nextSkin.name)} hole` : 'Top rank: every hole is yours'}</div></div>`;
+        <div class="hc-next">${r.next ? `${r.need - r.into} more to ${esc(r.next.name)}${fresh ? `, which unlocks the ${esc(nextSkin.name)} hole` : ''}` : `Top rank: ${esc(nc.name)} is open`}</div>
+        ${Career.canMove(s) ? `<button class="hc-btn move" type="button" data-act="move"><span class="hc-bi">${nc.icon}</span><span class="hc-bt">Move to ${esc(nc.name)}<small>coins ×${nc.mul.toFixed(1)} for good · bigger things to swallow</small></span></button>` : ''}</div>`;
 }
 function _missionRows(rows) {
     return rows.map(x => `<div class="hc-mis${x.done ? ' done' : ''}"><span class="hc-ic">${x.done ? '✓' : Career.icon(x.m)}</span>
@@ -152,7 +168,7 @@ function _home() {
     const playedToday = s.daily.day === d.day && s.daily.runs > 0;
     const streak = s.dailyLast === d.day || s.dailyLast === d.yesterday ? s.dailyStreak : 0;
     const can = _affordable().length;
-    _screen(`${_header('City Hall')}${_rankBox()}
+    _screen(`${_header('City Hall')}${_cityRow()}${_rankBox()}
         <div class="hc-h">Missions · do them in any round</div>${_missionRows(s.missions.map(m => ({ m, done: false })))}
         <button class="hc-go" type="button">▶ Play</button>
         <button class="hc-btn daily" type="button" data-act="daily"><span class="hc-bi">📅</span><span class="hc-bt">Daily City<small>${M.icon} ${esc(M.name)} · ${streak ? `🔥 ${streak}-day streak` : 'start a streak'}${playedToday ? ` · best 🪙 ${fmt(s.daily.best)}` : ''}</small></span>${playedToday ? '' : '<span class="hc-tag">×2 coins</span>'}</button>
@@ -165,6 +181,29 @@ function _home() {
         _on(o, '[data-act="daily"]', () => _start({ daily: true }));
         _on(o, '[data-act="up"]', () => _upgrades());
         _on(o, '[data-act="skins"]', () => _skins());
+        _on(o, '[data-act="move"]', () => _moveCity());
+    });
+}
+
+function _moveCity() {
+    const s = career();
+    if (!Career.canMove(s)) { _home(); return; }
+    const here = Career.cityOf(s), nc = Career.nextCity(s);
+    _screen(`${_header('A new city')}
+        <div class="hc-big" style="font-size:40px">${nc.icon}</div>
+        <div class="hc-line" style="margin-bottom:8px"><b>${esc(nc.name)}</b></div>
+        <ul class="hc-list">
+            <li><span>🪙</span>Coins ×${nc.mul.toFixed(1)} for good (×${here.mul.toFixed(1)} now)</li>
+            <li><span>🏰</span>More landmarks, and malls, castles and airports to grow even bigger</li>
+            <li><span>😈</span>A bigger Rival that grows faster, and harder missions</li>
+            <li><span>🎨</span>You keep every hole you've unlocked, your best size and your Daily City streak</li>
+            <li><span>↺</span>You start over at Pothole: coins (🪙 ${fmt(s.coins)} now), upgrades and missions</li>
+        </ul>
+        <button class="hc-go" type="button" data-act="go">${nc.icon} Move to ${esc(nc.name)}</button>
+        <button class="hc-back" type="button" data-act="back">‹ Stay in ${esc(here.name)}</button>`,
+    o => {
+        _on(o, '[data-act="go"]', () => { if (Career.moveCity(career())) { keep(); sfx('mg_win'); haptic([30, 40, 30]); } _home(); });
+        _on(o, '[data-act="back"]', () => _home());
     });
 }
 
@@ -174,11 +213,12 @@ function _upgrades() {
         ${Career.UPGRADES.map(u => {
             const l = Career.level(s, u.id), p = Career.price(s, u.id);
             const pips = Array.from({ length: Career.MAX_LEVEL }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('');
-            const next = p == null ? 'Maxed out' : `Next: ${u.line(l + 1)}`;
-            return `<div class="hc-up"><span class="hc-ui">${u.icon}</span><span class="hc-ut"><b>${esc(u.name)}</b><span>${l ? `${esc(u.line(l))} · ` : ''}${esc(next)}</span><span class="hc-pips" aria-label="level ${l} of ${Career.MAX_LEVEL}">${pips}</span></span>
+            const next = p == null ? 'Maxed out' : `Next: ${Career.lineAt(u.id, l + 1)}`;
+            const lv = l > Career.MAX_LEVEL ? `<span class="hc-lv">Lv ${l}</span>` : '';
+            return `<div class="hc-up"><span class="hc-ui">${u.icon}</span><span class="hc-ut"><b>${esc(u.name)}${lv}</b><span>${l ? `${esc(Career.lineAt(u.id, l))} · ` : ''}${esc(next)}</span><span class="hc-pips" aria-label="level ${l}">${pips}</span></span>
                 ${p == null ? '<button class="hc-buy max" type="button" disabled>MAX</button>' : `<button class="hc-buy" type="button" data-up="${u.id}" ${s.coins < p ? 'disabled' : ''}>🪙 ${fmt(p)}</button>`}</div>`;
         }).join('')}
-        <div class="hc-best" style="margin:4px 0 12px">Upgrades last forever. Every round pays coins; golden things and landmarks pay the most.</div>
+        <div class="hc-best" style="margin:4px 0 12px">Past level 5 each level costs more and does half as much, until it's maxed out. Upgrades last until you move to a new city.</div>
         <button class="hc-back" type="button" data-act="back">‹ City Hall</button>`,
     o => {
         _on(o, '[data-up]', (e, b) => { if (Career.buy(career(), b.dataset.up)) { keep(); sfx('coin_gain'); haptic([15]); } _upgrades(); });
@@ -209,7 +249,9 @@ function _results(res, r) {
     const total = res.roundCoins + res.missionCoins;
     const ups = _affordable();
     const banners = [];
-    if (res.rankUp) banners.push(`<div class="hc-banner"><span class="hc-bi">🏅</span>Rank up: ${esc(res.rankUp.name)}! The ${esc(City.SKINS[res.rankUp.skin].name)} hole is yours.</div>`);
+    if (res.rankUp) banners.push(`<div class="hc-banner"><span class="hc-bi">🏅</span>Rank up: ${esc(res.rankUp.name)}! ${res.newSkin ? `The ${esc(City.SKINS[res.rankUp.skin].name)} hole is yours.` : ''}</div>`);
+    if (res.canMove) { const nc = Career.nextCity(s); banners.push(`<div class="hc-banner"><span class="hc-bi">${nc.icon}</span>${esc(nc.name)} is open. Move there from City Hall.</div>`); }
+    if (res.newBestSize && s.rounds > 1) banners.push(`<div class="hc-banner green"><span class="hc-bi">📏</span>Your biggest hole yet: ${res.peak.toFixed(1)}×</div>`);
     if (res.dailyFirst) banners.push(`<div class="hc-banner gold"><span class="hc-bi">📅</span>First Daily City run today: coins doubled${res.streakUp ? ` · 🔥 ${res.streak}-day streak` : ''}</div>`);
     if (res.landmarks.length) banners.push(`<div class="hc-banner green"><span class="hc-bi">${res.landmarks.map(k => City.landmarkInfo(k)?.icon || '🏟️').join('')}</span>You swallowed ${res.landmarks.length === 1 ? 'a landmark' : `${res.landmarks.length} landmarks`}!</div>`);
     const missionHtml = res.doneMissions.length
@@ -284,17 +326,17 @@ function _start({ daily = false } = {}) {
     _stop();
     cancelAnimationFrame(_countTimer);
     _wrap.querySelectorAll('.hc-over').forEach(o => o.remove());
-    const s = career(), e = Career.effects(s), skin = City.SKINS[s.skin] || City.SKINS.classic;
+    const s = career(), e = Career.effects(s), skin = City.SKINS[s.skin] || City.SKINS.classic, here = Career.cityOf(s);
     const day = daily ? _daily() : null;
     const mod = day ? day.mod : Career.rollMod(s);
     const M = mod ? City.MODS[mod] : null;
-    const tr = Career.tracker(s.missions);
+    const tr = Career.tracker(s.missions, 0, here.mul);
     const landmarks = [];
     _round = { daily, tr };
     const done = m => { sfx('star_fly'); haptic([20, 30, 20]); _play?.toast(`✓ ${Career.label(m)}  +${fmt(m.reward)} 🪙`, 2.2); };
     _play = Play.createPlay(_wrap, {
         seed: day ? day.seed : (Math.random() * 1e9) | 0,
-        mods: mod ? { [mod]: true } : {},
+        mods: mod ? { [mod]: true } : {}, city: s.city, maxR: City.BIG_R,
         players: [{ name: 'YOU', color: skin.rim, glint: skin.glint, skin: s.skin, startSize: e.startSize, speed: e.speed, reach: e.reach,
             bot: !!window.__holeAutoplay, skill: 0.9 }],   // __holeAutoplay: the card clip
         seconds: e.seconds, sfx, haptic,
@@ -307,9 +349,13 @@ function _start({ daily = false } = {}) {
         },
         onTick: w => tr.tick(w).forEach(done),
         onEnd: r => {
-            const size = r.sizes[0];
-            const record = SoloStats.record('hole', Math.round(size * 100));
-            const res = Career.bank(s, tr, { daily: day ? { day: day.day, yesterday: day.yesterday } : null, size });
+            const size = r.sizes[0], peak = Math.max(size, r.best[0]);
+            const record = SoloStats.record('hole', Math.round(peak * 100));
+            const hadSkin = id => Career.skinUnlocked(s, id);
+            const before = Career.RANKS.map(k => hadSkin(k.skin));
+            const res = Career.bank(s, tr, { daily: day ? { day: day.day, yesterday: day.yesterday } : null, size, peak });
+            res.peak = peak;
+            res.newSkin = !!res.rankUp && !before[Career.RANKS.indexOf(res.rankUp)];
             landmarks.forEach(k => { s.landmarks[k] = (s.landmarks[k] || 0) + 1; });
             keep();
             sfx(record || res.newBest || res.rankUp ? 'mg_win' : 'bell');

@@ -6,7 +6,8 @@
 //   opts: seed, players [{ name, color, bot?, skill? }], split (two halves,
 //         the top one turned round for the far end of a flat phone),
 //         seconds (60), sfx(name), haptic(pattern), onEnd({ sizes, scores, best })
-//   solo extras: mods (City MODS), onEvent(ev, world) and onTick(world) for a
+//   solo extras: mods (City MODS), city (which CITIES look), maxR (how big a
+//         hole can grow), onEvent(ev, world) and onTick(world) for a
 //         mission tracker, lines() → [{ text, done, failed }] drawn under the
 //         size, coins() → a number shown top right, intro (a toast at the start).
 //   r.toast(text) shows a line for everyone.
@@ -20,7 +21,7 @@ export function createPlay(root, opts = {}) {
     const seconds = opts.seconds ?? 60;
     const sfx = opts.sfx || (() => {}), haptic = opts.haptic || (() => {});
     const players = opts.players || [{ name: 'YOU', color: '#219a70' }];
-    const w = City.createCity({ seed: opts.seed ?? (Math.random() * 1e9) | 0, players, mods: opts.mods || {} });
+    const w = City.createCity({ seed: opts.seed ?? (Math.random() * 1e9) | 0, players, mods: opts.mods || {}, city: opts.city || 0, maxR: opts.maxR });
     const cv = document.createElement('canvas');
     cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;';
     root.appendChild(cv);

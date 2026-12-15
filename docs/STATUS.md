@@ -7,8 +7,8 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## In flight
 
+- Little Big City: PR #113 on `claude/little-big-city-scaling`: the spawn-camping fix, and Caleb's pick to keep the career scaling (all three): new cities (Downtown → Beach Town → Snowy Peaks → Neon Night → Moon Base, a fresh start with +50% coins each), no 10.9× size cap in solo (30×, with a mall, a castle and an airport to swallow), and upgrades that go on past level 5.
 - Porta Potty Racer: real air control (PR #111) and a flying-first balance with gaps and a long grind per stage (PR on `claude/potty-flight-balance`; tuned with `qa/potty-econ.mjs`). Next: the garage redesign (one upgrade at a time, a big cart that changes, clear values, a stage map).
-- Keyboard polish for Porta Potty Racer and Little Big City (Escape pauses a Little Big City round, key labels on a computer). PR on `claude/desk-potty-city`, waiting on Caleb's merge.
 - The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.
 
 ## Next up (ranked)
@@ -31,11 +31,10 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 ## Waiting on Caleb
 
 - Phone test of Porta Potty Racer v2 (merged in PR #109; test list in the PR).
-- Merge the keyboard polish PR for Porta Potty Racer and Little Big City.
 - Switch the GitHub default branch from `claude/main` to `main` (Settings > General > Default branch). `claude/main` is 332 commits behind `main`.
 - TURN relay credentials, if rooms fail on a strict network.
 - Try the computers and iPads changes on a real laptop and iPad (merged in PR #107).
-- Play Little Big City on a phone (career merged in PR #108).
+- Phone test of Little Big City's new cities, 30× size and endless upgrades (PR #113; test list in the PR).
 - Which unmerged branches to keep (listed in the repo-standard PR).
 
 ## Known issues

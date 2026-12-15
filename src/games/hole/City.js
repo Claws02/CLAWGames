@@ -14,6 +14,11 @@
 // Solo extras (all optional, so the arcade and online rounds are unchanged):
 //   players[i]: startSize (×), speed (×), reach (×), skin (a SKINS id)
 //   mods: { gold, rush, landmarks, hunt }  today's twist (see MODS)
+//   city: which of the CITIES it looks like (0 = Downtown), with a tougher
+//         Rival and more landmarks in later ones
+//   maxR: how big a hole can grow (MAX_R by default). Past MAX_R the city
+//         also builds MEGA structures (a mall, a castle, an airport), more
+//         of them further from the start, so a hole can keep growing to 30×
 // Rare tiles hold a LANDMARK (big-top, skyscraper, city hall, stadium) that
 // only a 6–9× hole can swallow, and a few props are GOLDEN. Gulp events
 // carry the kind, so the solo card can count missions.
@@ -26,12 +31,39 @@
 
 export const TILE = 640;          // a city block with its roads
 export const BASE_R = 22;         // a new hole
-export const MAX_R = 240;
+export const MAX_R = 240;          // the arcade's cap (10.9×)
+export const BIG_R = 660;          // the solo career's cap (30×)
 export const GRACE = 10;          // s at the start when holes can't swallow each other
 
 const BUILDING_COLORS = ['#e8a87c', '#8eb8c9', '#e28b7d', '#ccb880', '#a79bc9', '#83b89d', '#d9c8a6', '#e3b06b'];
 const SHOP_COLORS = ['#f09d82', '#7ec2b4', '#f2cc73', '#96b4e0', '#d898b7'];
 const CAR_COLORS = ['#e07867', '#e8be56', '#67a9c2', '#9b8cc4', '#6bb88a', '#f09459'];
+
+/**
+ * The cities of the solo career, in order (after Moon Base it starts round
+ * again). Each is a palette: the ground, the roads, the trees, and the
+ * colours its buildings, shops and cars are painted from.
+ */
+export const CITIES = [
+    { id: 'downtown', name: 'Downtown', icon: '🏙️', bg: '#dce9dc', road: '#9db0a6', line: 'rgba(255,255,255,.55)', zebra: 'rgba(255,255,255,.45)',
+      block: '#f1efe0', lawn: '#d7e7d7', path: '#e8e7d8', tree: ['#418a60', '#65ad7a'], bus: ['#f0c44d', '#f7d87c'],
+      buildings: BUILDING_COLORS, shops: SHOP_COLORS, cars: CAR_COLORS },
+    { id: 'beach', name: 'Beach Town', icon: '🏖️', bg: '#f4e7c5', road: '#b3ab98', line: 'rgba(255,255,255,.7)', zebra: 'rgba(255,255,255,.55)',
+      block: '#fbf4de', lawn: '#f1dfae', path: '#f7ecd0', tree: ['#2c977a', '#62c7a4'], bus: ['#36b5c9', '#8fe0ea'],
+      buildings: ['#f7b2a8', '#9fd6d0', '#ffd58a', '#a9c7f0', '#f6c6e0', '#b7e4c7', '#ffe3a3'], shops: ['#ff9f87', '#5fc9c0', '#ffd166', '#8ab6ff', '#f49ac2'], cars: ['#ff6f61', '#ffc845', '#3fc1c9', '#b689e0', '#5ccf8f', '#ff9a4d'] },
+    { id: 'snow', name: 'Snowy Peaks', icon: '🏔️', bg: '#e6edf2', road: '#93a1ad', line: 'rgba(255,255,255,.75)', zebra: 'rgba(255,255,255,.6)',
+      block: '#ffffff', lawn: '#edf3f7', path: '#dfe7ee', tree: ['#2c6450', '#e9f3f2'], bus: ['#d9473b', '#f08a80'],
+      buildings: ['#b5674d', '#8a6f5a', '#d9a066', '#6f8fa6', '#c9b8a0', '#a4553f'], shops: ['#d9534f', '#4f8fbf', '#e0a63c', '#7a9e7e', '#b07cc6'], cars: ['#c9403a', '#e2a43a', '#3f7fb5', '#6d6a9e', '#4c9a72', '#3a4652'] },
+    { id: 'neon', name: 'Neon Night', icon: '🌃', bg: '#14122a', road: '#2b2849', line: 'rgba(255,92,220,.65)', zebra: 'rgba(120,230,255,.45)',
+      block: '#221f3d', lawn: '#192c3c', path: '#2c2951', tree: ['#0f6b5c', '#2bd8b4'], bus: ['#ffd23f', '#fff09a'],
+      buildings: ['#ff4fa3', '#3fd0ff', '#b06bff', '#ffd23f', '#2de2a0', '#ff7b3f'], shops: ['#ff5fb8', '#45e0ff', '#c38bff', '#ffe066', '#46f0b2'], cars: ['#ff3c8e', '#3fd0ff', '#ffd23f', '#a66bff', '#2de2a0', '#ff8a3d'] },
+    { id: 'moon', name: 'Moon Base', icon: '🌙', bg: '#2a2c35', road: '#4a4d59', line: 'rgba(255,220,120,.55)', zebra: 'rgba(255,255,255,.35)',
+      block: '#6b6e7a', lawn: '#848796', path: '#777a87', tree: ['#3f78a8', '#a9d8f7'], bus: ['#e8eaf0', '#ffffff'],
+      buildings: ['#c9ccd6', '#9aa3b8', '#e0b55b', '#7f8bb0', '#d8dbe4'], shops: ['#f0f2f7', '#e0b55b', '#9fc6e8', '#c7a1e6', '#e88a6a'], cars: ['#e8eaf0', '#e0b55b', '#9fc6e8', '#ff7a5c', '#b6bccb', '#7fd1a8'] },
+];
+/** The look of city number `n` (it wraps round after the last). */
+export const cityTheme = n => CITIES[(((n | 0) % CITIES.length) + CITIES.length) % CITIES.length];
+let _th = CITIES[0];   // the palette being drawn (drawView sets it; drawing is synchronous)
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -49,10 +81,11 @@ function _hash(w, x, y, n = 0) {
 }
 
 // ── The world ────────────────────────────────────────────────────────────────
-export function createCity({ seed = 20261212, players = [{ name: 'P1', color: '#219a70' }], rival = true, mods = {} } = {}) {
+export function createCity({ seed = 20261212, players = [{ name: 'P1', color: '#219a70' }], rival = true, mods = {}, city = 0, maxR = MAX_R } = {}) {
     const n = players.length;
     const w = {
         seed: seed | 0, tiles: new Map(), t: 0, rng: _rng(seed ^ 0x9e3779b9), mods: { ...mods },
+        city: Math.max(0, city | 0), theme: cityTheme(city), maxR: clamp(maxR, MAX_R, BIG_R), mega: maxR > MAX_R,
         rival: null, rivalOn: rival, rivalTimer: mods.hunt ? 2.5 : 4.5, rivalsEaten: 0,
         popups: [], events: [], views: players.map(() => ({ w: 400, h: 400 })),
         players: players.map((p, i) => {
@@ -78,10 +111,15 @@ function _tile(w, tx, ty) {
     const h = (x, y, k) => _hash(w, x, y, k);
     const ox = tx * TILE, oy = ty * TILE;
     // A landmark fills a whole block now and then (never right next to the start).
-    const lmChance = w.mods.landmarks ? 0.22 : 0.08;
-    const landmark = Math.abs(tx) + Math.abs(ty) >= 2 && h(tx, ty, 40) < lmChance;
+    // In the solo career (w.mega) there are more of them further out and in later
+    // cities, and some are MEGA structures that only a 10×+ hole can swallow.
+    const far = Math.abs(tx) + Math.abs(ty), th = w.theme;
+    const lmChance = (w.mods.landmarks ? 0.22 : 0.08) + (w.mega ? clamp(0.03 * (far - 3), 0, 0.18) + 0.02 * Math.min(w.city, 5) : 0);
+    const landmark = far >= 2 && h(tx, ty, 40) < lmChance;
     if (landmark) {
-        const L = LANDMARKS[Math.floor(h(tx * 3, ty * 5, 41) * LANDMARKS.length)];
+        const megaChance = w.mega ? clamp(0.12 * (far - 2) + 0.08 * w.city, 0, 0.75) : 0;
+        const pool = h(tx * 7, ty * 3, 43) < megaChance ? MEGA : LANDMARKS;
+        const L = pool[Math.floor(h(tx * 3, ty * 5, 41) * pool.length)];
         const cx = ox + TILE / 2, cy = oy + TILE / 2;
         out.push({ kind: L.kind, x: cx, y: cy, r: L.r, rot: 0, tier: 5, landmark: true, color: L.color });
         [[ox + 84, oy + 84], [ox + TILE - 84, oy + 84], [ox + 84, oy + TILE - 84], [ox + TILE - 84, oy + TILE - 84]].forEach(([x, y], idx) => {
@@ -107,10 +145,10 @@ function _tile(w, tx, ty) {
             for (let sy = 0; sy < 2; sy++) for (let sx = 0; sx < 2; sx++) {
                 const cx = qLeft + 62 + sx * 128, cy = qTop + 62 + sy * 128;
                 const hv = h(tx * 13 + qx + sx, ty * 17 + qy + sy, 5);
-                if (hv < 0.35) out.push({ kind: 'kiosk', x: cx, y: cy, w: 44, h: 36, r: 22, color: SHOP_COLORS[Math.floor(hv * 17) % SHOP_COLORS.length], rot: (sx + sy) % 2 === 0 ? 0 : Math.PI / 2, tier: 2 });
+                if (hv < 0.35) out.push({ kind: 'kiosk', x: cx, y: cy, w: 44, h: 36, r: 22, color: th.shops[Math.floor(hv * 17) % th.shops.length], rot: (sx + sy) % 2 === 0 ? 0 : Math.PI / 2, tier: 2 });
                 else {
                     const bw = lerp(66, 86, h(tx + sx, ty + sy, 6)), bh = lerp(60, 82, h(tx - sx, ty + sy, 7));
-                    out.push({ kind: 'shop', x: cx, y: cy, w: bw, h: bh, r: Math.min(bw, bh) * 0.5, color: SHOP_COLORS[Math.floor(h(tx + qx + sx, ty + qy + sy, 8) * SHOP_COLORS.length)], rot: 0, tier: 3 });
+                    out.push({ kind: 'shop', x: cx, y: cy, w: bw, h: bh, r: Math.min(bw, bh) * 0.5, color: th.shops[Math.floor(h(tx + qx + sx, ty + qy + sy, 8) * th.shops.length)], rot: 0, tier: 3 });
                 }
             }
             for (let k = 0; k < 4; k++) {
@@ -118,7 +156,7 @@ function _tile(w, tx, ty) {
             }
         } else {
             const inset = lerp(24, 48, h(tx * 3 + qx, ty * 5 + qy, 11)), bw = qSize - inset * 2;
-            out.push({ kind: 'building', x: qCx, y: qCy, w: bw, h: bw, r: bw * 0.48, color: BUILDING_COLORS[Math.floor(h(tx + qx * 3, ty + qy * 7, 12) * BUILDING_COLORS.length)], rot: 0, tier: 4 });
+            out.push({ kind: 'building', x: qCx, y: qCy, w: bw, h: bw, r: bw * 0.48, color: th.buildings[Math.floor(h(tx + qx * 3, ty + qy * 7, 12) * th.buildings.length)], rot: 0, tier: 4 });
             [[qLeft + 12, qTop + 12], [qLeft + qSize - 12, qTop + 12], [qLeft + 12, qTop + qSize - 12], [qLeft + qSize - 12, qTop + qSize - 12], [qCx, qTop + 10], [qCx, qTop + qSize - 10]].forEach(([x, y], idx) => {
                 const kinds = ['tree', 'lamp', 'hydrant', 'bin', 'bench', 'planter'];
                 const kind = kinds[Math.floor(h(tx + idx * 5 + qx, ty + idx * 3 + qy, 13) * kinds.length)];
@@ -139,7 +177,7 @@ function _tile(w, tx, ty) {
         else if (vRoll > 0.82) { kind = vRoll > 0.91 ? 'hydrant' : 'bin'; r = kind === 'hydrant' ? 6 : 8; tier = 1; }
         const dir = lane < TILE / 2 ? 1 : -1;
         const drives = (kind === 'car' || kind === 'van' || kind === 'bus') && h(tx + k, ty - k, 25) > 0.35;
-        out.push({ kind, x: ox + (horiz ? along : lane), y: oy + (horiz ? lane : along), r, color: CAR_COLORS[Math.floor(h(tx + k, ty + k, 24) * CAR_COLORS.length)],
+        out.push({ kind, x: ox + (horiz ? along : lane), y: oy + (horiz ? lane : along), r, color: th.cars[Math.floor(h(tx + k, ty + k, 24) * th.cars.length)],
             rot: horiz ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2), drive: drives ? (kind === 'bus' ? 28 : 42) * (w.mods.rush ? 1.45 : 1) : 0, tier });
     }
     // Golden things: a few small props and cars shine, and are worth a lot more.
@@ -185,7 +223,13 @@ export const LANDMARKS = [
     { kind: 'hall', name: 'City Hall', icon: '🏛️', r: 160, color: '#e9dcc0' },
     { kind: 'stadium', name: 'Stadium', icon: '🏟️', r: 178, color: '#8ea9b8' },
 ];
-export const landmarkInfo = kind => LANDMARKS.find(L => L.kind === kind) || null;
+/** MEGA structures: only in the solo career (maxR past MAX_R), where holes grow past 11×. */
+export const MEGA = [
+    { kind: 'mall', name: 'Mega Mall', icon: '🛍️', r: 205, color: '#d9dde3' },
+    { kind: 'castle', name: 'Castle', icon: '🏰', r: 232, color: '#a9a39a' },
+    { kind: 'airport', name: 'Airport', icon: '✈️', r: 262, color: '#8f979c' },
+];
+export const landmarkInfo = kind => LANDMARKS.find(L => L.kind === kind) || MEGA.find(L => L.kind === kind) || null;
 
 /** Today's twist: a round can carry one of these (the solo card picks; online rounds never do). */
 export const MODS = {
@@ -207,7 +251,7 @@ export const SKINS = {
 };
 
 const GROWTH = { hydrant: 0.16, lamp: 0.17, bin: 0.2, bench: 0.24, planter: 0.24, tree: 0.34, car: 0.68, van: 1.05, kiosk: 1.2, gazebo: 1.38, bus: 1.85, shop: 2.8, building: 5.4,
-    bigtop: 14, tower: 17, hall: 19, stadium: 22 };
+    bigtop: 14, tower: 17, hall: 19, stadium: 22, mall: 30, castle: 36, airport: 44 };
 function _growth(o, holeR) {
     // Small things barely move a big hole: hunt bigger prey.
     return (GROWTH[o.kind] || 0.18) * clamp((o.r / holeR) * 2, 0.1, 1) / (1 + (holeR - BASE_R) * 0.018);
@@ -216,12 +260,31 @@ function _growth(o, holeR) {
 function _swallowed(w, victim, by) {
     victim.r = Math.max(BASE_R, BASE_R + (victim.r - BASE_R) * 0.72);   // loses a quarter of what it grew
     victim.vx = victim.vy = 0;
-    victim.respawn = 2.2; victim.invuln = 2.6; victim.danger = 0;
+    victim.respawn = 2.2; victim.invuln = 2.2 + 3; victim.danger = 0;   // 3 s of shield once it's back
     const others = w.players.filter(q => q !== victim && q.respawn <= 0);
     const near = others.length ? others[Math.floor(w.rng() * others.length)] : victim;
-    const a = w.rng() * Math.PI * 2;
-    victim.x = near.x + Math.cos(a) * 320; victim.y = near.y + Math.sin(a) * 320;
+    // Come back well away from the Rival (and from whoever just ate you), never next to it.
+    const foes = [w.rival, ...w.players.filter(q => q !== victim && q.r > victim.r * 1.12)].filter(Boolean);
+    let bx = near.x, by2 = near.y, bestScore = -Infinity;
+    for (let k = 0; k < 12; k++) {
+        const a = w.rng() * Math.PI * 2, d = 320 + w.rng() * 260;
+        const x = near.x + Math.cos(a) * d, y = near.y + Math.sin(a) * d;
+        const score = foes.length ? Math.min(...foes.map(f => Math.hypot(x - f.x, y - f.y) - f.r)) : 0;
+        if (score > bestScore) { bestScore = score; bx = x; by2 = y; }
+    }
+    if (foes.length && bestScore < 900) {   // still too close: jump clear, away from the nearest foe
+        const f = foes.reduce((m, q) => (Math.hypot(near.x - q.x, near.y - q.y) < Math.hypot(near.x - m.x, near.y - m.y) ? q : m));
+        const a = Math.atan2(near.y - f.y, near.x - f.x) + (w.rng() - 0.5) * 0.8;
+        bx = f.x + Math.cos(a) * (1100 + f.r); by2 = f.y + Math.sin(a) * (1100 + f.r);
+    }
+    victim.x = bx; victim.y = by2;
     w.events.push({ type: 'swallowed', p: victim.id, by });
+    // A Rival that has just eaten wanders off to digest; a new one comes later.
+    if (by === 'the Rival' && w.rival) {
+        w.popups.push({ x: w.rival.x, y: w.rival.y, vy: -40, life: 1.6, color: '#d62839', text: 'BURP! The Rival wanders off' });
+        w.rival = null; w.rivalTimer = 9;
+        w.events.push({ type: 'rivalGone' });
+    }
 }
 
 function _spawnRival(w) {
@@ -230,8 +293,10 @@ function _spawnRival(w) {
     const mx = list.reduce((a, p) => a + p.x, 0) / list.length, my = list.reduce((a, p) => a + p.y, 0) / list.length;
     const avg = list.reduce((a, p) => a + p.r, 0) / list.length;
     const first = w.rivalsEaten === 0, a = w.rng() * Math.PI * 2, d = first ? 760 : 880;
-    const r = clamp(avg * (first ? 1.24 : 1.18 + Math.min(0.2, w.rivalsEaten * 0.04)), BASE_R * 1.22, MAX_R * 0.92);
-    w.rival = { x: mx + Math.cos(a) * d, y: my + Math.sin(a) * d, vx: 0, vy: 0, r, heading: a + Math.PI, pulse: 0 };
+    const tough = 0.04 * Math.min(w.city, 6);   // later cities: a bigger Rival
+    const r = clamp(avg * ((first ? 1.24 : 1.18 + Math.min(0.2, w.rivalsEaten * 0.04)) + tough), BASE_R * 1.22, w.maxR * 0.92);
+    const far = Math.max(d, avg * 4.5);         // a big hole sees far: start the Rival off screen
+    w.rival = { x: mx + Math.cos(a) * far, y: my + Math.sin(a) * far, vx: 0, vy: 0, r, heading: a + Math.PI, pulse: 0 };
     w.events.push({ type: 'rival', size: r / BASE_R });
 }
 
@@ -252,7 +317,7 @@ export function step(w, dt, inputs = []) {
         if (mag < 0.05) { const drag = Math.exp(-dt * 6); p.vx *= drag; p.vy *= drag; }
         p.x += p.vx * dt; p.y += p.vy * dt;
         if (Math.hypot(p.vx, p.vy) > 10) p.heading = Math.atan2(p.vy, p.vx);
-        const zoom = clamp(0.92 / Math.pow(p.r / BASE_R, 0.36), 0.34, 0.96);
+        const zoom = clamp(0.92 / Math.pow(p.r / BASE_R, 0.36), 0.24, 0.96);   // never below 0.34 under MAX_R
         p.cam.zoom += (zoom - p.cam.zoom) * (1 - Math.exp(-dt * 3.5));
         follow(7);
         for (let i = p.falling.length - 1; i >= 0; i--) {   // what it ate, spinning down
@@ -268,7 +333,7 @@ export function step(w, dt, inputs = []) {
         if (o.eaten) continue;
         if (o.drive) { o.x += Math.cos(o.rot) * o.drive * dt; o.y += Math.sin(o.rot) * o.drive * dt; }
         if (rv && edible(o, rv.r) && Math.hypot(o.x - rv.x, o.y - rv.y) < Math.max(rv.r * 0.85, rv.r - o.r * 0.15)) {
-            o.eaten = true; rv.r = Math.min(MAX_R, rv.r + _growth(o, rv.r) * 0.45); rv.pulse = 0.8; continue;
+            o.eaten = true; rv.r = Math.min(w.maxR, rv.r + _growth(o, rv.r) * 0.45); rv.pulse = 0.8; continue;
         }
         for (const p of P) {
             if (p.respawn > 0 || !edible(o, p.r)) continue;
@@ -276,7 +341,7 @@ export function step(w, dt, inputs = []) {
                 o.eaten = true;
                 p.falling.push({ obj: o, x: o.x, y: o.y, rot: o.rot || 0, spin: (w.rng() > 0.5 ? 1 : -1) * (3 + w.rng() * 3), t: 0 });
                 p.score += 1;
-                p.r = Math.min(MAX_R, p.r + _growth(o, p.r));
+                p.r = Math.min(w.maxR, p.r + _growth(o, p.r));
                 p.best = Math.max(p.best, sizeOf(p));
                 p.pulse = 1;
                 const lm = o.landmark ? landmarkInfo(o.kind) : null;
@@ -292,7 +357,7 @@ export function step(w, dt, inputs = []) {
     if (w.t >= GRACE) for (const a of P) for (const b of P) {
         if (a === b || a.respawn > 0 || b.respawn > 0 || a.invuln > 0 || b.invuln > 0) continue;
         if (a.r > b.r * 1.12 && Math.hypot(a.x - b.x, a.y - b.y) < a.r * 0.8) {
-            a.r = Math.min(MAX_R, a.r + clamp(b.r * 0.12, 2.5, 10)); a.score += 5; a.kos += 1; a.pulse = 1.3;
+            a.r = Math.min(w.maxR, a.r + clamp(b.r * 0.12, 2.5, 10)); a.score += 5; a.kos += 1; a.pulse = 1.3;
             a.best = Math.max(a.best, sizeOf(a));
             w.popups.push({ x: b.x, y: b.y, vy: -45, life: 1.4, color: a.rim, text: `${a.name} KO! 💥` });
             w.events.push({ type: 'ko', p: a.id, victim: b.id });
@@ -307,7 +372,7 @@ export function step(w, dt, inputs = []) {
         if (w.rivalTimer <= 0) _spawnRival(w);
     } else if (w.rival) {
         const r = w.rival;
-        r.r = Math.min(MAX_R, r.r + (0.1 + w.rivalsEaten * 0.025) * (w.mods.hunt ? 2 : 1) * dt);
+        r.r = Math.min(w.maxR, r.r + (0.1 + w.rivalsEaten * 0.025) * (w.mods.hunt ? 2 : 1) * (1 + 0.3 * Math.min(w.city, 6)) * dt);
         if (r.pulse > 0) r.pulse = Math.max(0, r.pulse - dt * 4);
         let target = null, best = Infinity, flee = null;
         for (const p of P) {
@@ -331,7 +396,7 @@ export function step(w, dt, inputs = []) {
             const d = Math.hypot(p.x - r.x, p.y - r.y);
             if (r.r > p.r * 1.03 && p.invuln <= 0 && d < r.r * 0.78) _swallowed(w, p, 'the Rival');
             else if (p.r > r.r * 1.08 && d < p.r * 0.84) {
-                p.r = Math.min(MAX_R, p.r + clamp(r.r * 0.14, 3.5, 13)); p.pulse = 1.4; p.score += 10;
+                p.r = Math.min(w.maxR, p.r + clamp(r.r * 0.14, 3.5, 13)); p.pulse = 1.4; p.score += 10;
                 p.best = Math.max(p.best, sizeOf(p));
                 w.rivalsEaten += 1;
                 w.popups.push({ x: r.x, y: r.y, vy: -44, life: 1.5, color: p.rim, text: `${p.name} ATE THE RIVAL! 🔥` });
@@ -395,16 +460,16 @@ function _ground(ctx, cam, vw, vh) {
     const b = _bounds(cam, vw, vh);
     for (let ty = b.y0; ty <= b.y1; ty++) for (let tx = b.x0; tx <= b.x1; tx++) {
         const x = tx * TILE, y = ty * TILE;
-        ctx.fillStyle = '#9db0a6';
+        ctx.fillStyle = _th.road;
         ctx.fillRect(x, y, TILE, 48); ctx.fillRect(x, y + TILE - 48, TILE, 48); ctx.fillRect(x, y, 48, TILE); ctx.fillRect(x + TILE - 48, y, 48, TILE);
-        ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2.5; ctx.setLineDash([14, 14]);
+        ctx.strokeStyle = _th.line; ctx.lineWidth = 2.5; ctx.setLineDash([14, 14]);
         ctx.beginPath(); ctx.moveTo(x + 48, y); ctx.lineTo(x + TILE - 48, y); ctx.moveTo(x, y + 48); ctx.lineTo(x, y + TILE - 48); ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = 'rgba(255,255,255,.45)';
+        ctx.fillStyle = _th.zebra;
         for (let s = 0; s < 4; s++) { ctx.fillRect(x + 56, y + 6 + s * 10, 14, 5); ctx.fillRect(x + 6 + s * 10, y + 56, 5, 14); }
-        _box(ctx, x + 48, y + 48, TILE - 96, TILE - 96, 14, '#f1efe0');
-        _box(ctx, x + 58, y + 58, TILE - 116, TILE - 116, 10, '#d7e7d7');
-        ctx.fillStyle = '#e8e7d8';
+        _box(ctx, x + 48, y + 48, TILE - 96, TILE - 96, 14, _th.block);
+        _box(ctx, x + 58, y + 58, TILE - 116, TILE - 116, 10, _th.lawn);
+        ctx.fillStyle = _th.path;
         ctx.fillRect(x + 58, y + TILE / 2 - 8, TILE - 116, 16); ctx.fillRect(x + TILE / 2 - 8, y + 58, 16, TILE - 116);
     }
 }
@@ -456,12 +521,12 @@ function _shape(ctx, o, scale = 1, alpha = 1) {
         ctx.fillStyle = '#fff5cc'; ctx.fillRect(19, -8, 3, 4); ctx.fillRect(19, 4, 3, 4);
     } else if (k === 'bus') {
         _box(ctx, -30, -13, 62, 28, 7, 'rgba(24,56,40,.18)');
-        _box(ctx, -31, -13, 62, 26, 7, '#f0c44d');
-        _box(ctx, -26, -10, 44, 20, 4, '#f7d87c');
+        _box(ctx, -31, -13, 62, 26, 7, _th.bus[0]);
+        _box(ctx, -26, -10, 44, 20, 4, _th.bus[1]);
         _box(ctx, 20, -10, 8, 20, 3, '#cde8ea');
         ctx.fillStyle = '#fff5cc'; ctx.fillRect(28, -9, 3, 5); ctx.fillRect(28, 4, 3, 5);
     } else if (k === 'tree') {
-        _dot(ctx, 3, 4, 14, 'rgba(24,56,40,.15)'); _dot(ctx, 0, 0, 14, '#418a60'); _dot(ctx, -4, -4, 8, '#65ad7a');
+        _dot(ctx, 3, 4, 14, 'rgba(24,56,40,.15)'); _dot(ctx, 0, 0, 14, _th.tree[0]); _dot(ctx, -4, -4, 8, _th.tree[1]);
     } else if (k === 'bench') {
         _box(ctx, -11, -5, 22, 10, 3, '#ab784b'); ctx.fillStyle = '#735338'; ctx.fillRect(-10, -1, 20, 2);
     } else if (k === 'lamp') {
@@ -550,6 +615,61 @@ function _landmark(ctx, o) {
         ctx.beginPath(); ctx.moveTo(0, -ry * 0.36); ctx.lineTo(0, ry * 0.36); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 0, ry * 0.13, 0, Math.PI * 2); ctx.stroke();
         [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => _dot(ctx, sx * rx * 0.78, sy * ry * 0.78, 7, '#fff0a6'));
+    } else if (k === 'mall') {   // a mega mall: a long roof with skylights, rooftop units, a car park on two sides
+        const s = r * 0.92;
+        _box(ctx, -s + 18, -s + 22, s * 2, s * 2, 18, 'rgba(24,56,40,.2)');
+        _box(ctx, -s, -s, s * 2, s * 2, 18, '#7d858c');
+        ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 3;
+        for (let x = -s + 22; x < s - 10; x += 26) { ctx.beginPath(); ctx.moveTo(x, s - 70); ctx.lineTo(x, s - 14); ctx.stroke(); }
+        for (let y = -s + 22; y < s - 80; y += 26) { ctx.beginPath(); ctx.moveTo(s - 70, y); ctx.lineTo(s - 14, y); ctx.stroke(); }
+        _box(ctx, -s + 12, -s + 12, s * 2 - 96, s * 2 - 96, 14, '#d9dde3');
+        const iw = s * 2 - 96;
+        _box(ctx, -s + 12 + iw * 0.1, -s + 12 + iw * 0.45, iw * 0.8, iw * 0.1, 6, '#9fd3e6');
+        _box(ctx, -s + 12 + iw * 0.45, -s + 12 + iw * 0.1, iw * 0.1, iw * 0.8, 6, '#9fd3e6');
+        _dot(ctx, -s + 12 + iw * 0.5, -s + 12 + iw * 0.5, iw * 0.1, '#c9ecf5');
+        [[0.2, 0.2], [0.75, 0.2], [0.2, 0.75], [0.75, 0.75]].forEach(([u, v]) => _box(ctx, -s + 12 + iw * u - 12, -s + 12 + iw * v - 9, 24, 18, 4, '#b5bcc4'));
+        _box(ctx, -s + 12 + iw * 0.3, -s + 4, iw * 0.4, 16, 6, '#e4574f');
+        ctx.fillStyle = '#ffffff'; ctx.font = '900 12px Nunito, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('MALL', -s + 12 + iw * 0.5, -s + 16);
+        ['#e07867', '#67a9c2', '#e8be56', '#9b8cc4'].forEach((c, i) => { _box(ctx, -s + 30 + i * 52, s - 52, 14, 24, 4, c); _box(ctx, s - 52, -s + 34 + i * 52, 24, 14, 4, c); });
+    } else if (k === 'castle') {   // a castle: a moat, curtain walls, round towers, a courtyard and a keep with a flag
+        const s = r * 0.8;
+        _dot(ctx, 14, 18, r, 'rgba(24,56,40,.2)');
+        _dot(ctx, 0, 0, r, '#4f9cc9');
+        _dot(ctx, 0, 0, r * 0.93, '#7fbf7a');
+        _box(ctx, -s, -s, s * 2, s * 2, 8, '#8d877e');
+        _box(ctx, -s + 16, -s + 16, s * 2 - 32, s * 2 - 32, 6, '#b9d98f');
+        ctx.fillStyle = '#a9a39a';
+        for (let i = -s; i < s; i += 20) { ctx.fillRect(i, -s - 6, 10, 8); ctx.fillRect(i, s - 2, 10, 8); ctx.fillRect(-s - 6, i, 8, 10); ctx.fillRect(s - 2, i, 8, 10); }
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => { _dot(ctx, sx * s, sy * s, s * 0.22, '#7a746b'); _dot(ctx, sx * s, sy * s, s * 0.15, '#a9a39a'); _dot(ctx, sx * s, sy * s, s * 0.06, '#c0392b'); });
+        _box(ctx, -s * 0.16, s - 14, s * 0.32, 28, 4, '#6b4a2f');
+        const kk = s * 0.42;
+        _box(ctx, -kk + 8, -kk + 10, kk * 2, kk * 2, 6, 'rgba(40,40,30,.25)');
+        _box(ctx, -kk, -kk, kk * 2, kk * 2, 6, '#a9a39a');
+        _box(ctx, -kk + 10, -kk + 10, kk * 2 - 20, kk * 2 - 20, 4, '#c8c2b8');
+        _dot(ctx, 0, 0, kk * 0.3, '#8d877e');
+        ctx.fillStyle = '#e4574f'; ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(kk * 0.55, -kk * 0.18); ctx.lineTo(0, -kk * 0.34); ctx.closePath(); ctx.fill();
+    } else if (k === 'airport') {   // an airport: two runways, a terminal with gates, planes parked
+        const s = r * 0.9;
+        _box(ctx, -s + 18, -s + 22, s * 2, s * 2, 22, 'rgba(24,56,40,.2)');
+        _box(ctx, -s, -s, s * 2, s * 2, 22, '#a9c79a');
+        _box(ctx, -s + 10, -s * 0.62, s * 2 - 20, 46, 6, '#5d656b');
+        ctx.save(); ctx.rotate(Math.PI / 2.6); _box(ctx, -s * 0.78, -s * 0.05 - 23, s * 1.56, 46, 6, '#5d656b');
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.setLineDash([18, 16]);
+        ctx.beginPath(); ctx.moveTo(-s * 0.72, -s * 0.05); ctx.lineTo(s * 0.72, -s * 0.05); ctx.stroke(); ctx.restore();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.setLineDash([18, 16]);
+        ctx.beginPath(); ctx.moveTo(-s + 20, -s * 0.62 + 23); ctx.lineTo(s - 20, -s * 0.62 + 23); ctx.stroke(); ctx.setLineDash([]);
+        _box(ctx, -s * 0.7, s * 0.28, s * 1.4, s * 0.5, 10, '#8f979c');
+        _box(ctx, -s * 0.66, s * 0.32, s * 1.32, s * 0.2, 8, '#e9edf0');
+        ctx.fillStyle = '#9fd3e6'; for (let x = -s * 0.6; x < s * 0.6; x += 24) ctx.fillRect(x, s * 0.37, 14, 8);
+        const plane = (x, y, a, c) => {
+            ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = c;
+            _box(ctx, -26, -5, 52, 10, 5, c);
+            ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(-12, -30); ctx.lineTo(4, -30); ctx.lineTo(10, 0); ctx.lineTo(4, 30); ctx.lineTo(-12, 30); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(-28, -12); ctx.lineTo(-20, -12); ctx.lineTo(-16, 0); ctx.lineTo(-20, 12); ctx.lineTo(-28, 12); ctx.closePath(); ctx.fill();
+            _dot(ctx, 22, 0, 3, '#2f3a40'); ctx.restore();
+        };
+        plane(-s * 0.4, s * 0.12, -Math.PI / 2, '#ffffff'); plane(s * 0.05, s * 0.12, -Math.PI / 2, '#f2c14e'); plane(s * 0.5, s * 0.12, -Math.PI / 2, '#ffffff');
+        plane(-s * 0.3, -s * 0.62 + 23, 0, '#e4574f');
     }
 }
 
@@ -566,7 +686,7 @@ function _hole(ctx, w, p, zoom) {
     if (p.respawn > 0) return;
     const r = p.r * (1 + p.pulse * 0.08);
     ctx.save();
-    if (p.invuln > 0 && Math.floor(w.t * 10) % 2 === 0) ctx.globalAlpha = 0.55;
+    if (p.invuln > 0 && Math.floor(w.t * 5) % 2 === 0) ctx.globalAlpha = 0.55;   // 2.5 blinks/s (baseline: ≤3 flashes/s)
     const sk = p.skin, core = sk ? sk.core : ['#081014', '#132229', '#213842'];
     if (sk && sk.glow) _dot(ctx, p.x, p.y, r * 1.28 + 6, sk.glow);
     _dot(ctx, p.x, p.y, r + Math.max(3, r * 0.11), p.rim);
@@ -581,7 +701,7 @@ function _hole(ctx, w, p, zoom) {
         const a = i * 2.39996 + w.t * 0.25, d = r * (0.2 + 0.68 * ((i * 0.618) % 1));
         ctx.globalAlpha = 0.45 + 0.45 * Math.sin(w.t * 3 + i);
         _dot(ctx, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, Math.max(1, r * (i % 3 ? 0.025 : 0.045)), '#ffffff');
-        ctx.globalAlpha = p.invuln > 0 && Math.floor(w.t * 10) % 2 === 0 ? 0.55 : 1;
+        ctx.globalAlpha = p.invuln > 0 && Math.floor(w.t * 5) % 2 === 0 ? 0.55 : 1;
     }
     if (sk && sk.swirl) {   // black hole: a gold swirl turning round
         ctx.lineWidth = Math.max(1.5, r * 0.05); ctx.lineCap = 'round';
@@ -656,7 +776,8 @@ export function drawView(ctx, w, i, rect) {
     ctx.beginPath(); ctx.rect(rect.x, rect.y, rect.w, rect.h); ctx.clip();
     ctx.translate(rect.x, rect.y);
     if (rect.flip) { ctx.translate(rect.w, rect.h); ctx.rotate(Math.PI); }
-    ctx.fillStyle = '#dce9dc'; ctx.fillRect(0, 0, rect.w, rect.h);
+    _th = w.theme || CITIES[0];
+    ctx.fillStyle = _th.bg; ctx.fillRect(0, 0, rect.w, rect.h);
 
     ctx.save();
     ctx.translate(rect.w / 2, rect.h / 2); ctx.scale(cam.zoom, cam.zoom); ctx.translate(-cam.x, -cam.y);
@@ -675,6 +796,7 @@ export function drawView(ctx, w, i, rect) {
     for (const pass of [0, 1]) for (const o of objs) {   // props and traffic, then the buildings over them
         if (o.eaten || (o.kind === 'building' || !!o.landmark) !== (pass === 1)) continue;
         if (Math.abs(o.x - cam.x) > hw || Math.abs(o.y - cam.y) > hh) continue;
+        if (w.mega && o.tier <= 1 && !o.gold && o.r * cam.zoom < 3) { _dot(ctx, o.x, o.y, o.r * 0.9, o.kind === 'tree' ? _th.tree[0] : '#6f7f78'); continue; }   // a speck when zoomed far out
         ctx.save(); ctx.translate(o.x, o.y);
         if (o.gold) _goldUnder(ctx, o);
         if (pass === 0) ctx.rotate(o.rot || 0);
