@@ -32,7 +32,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 ## Waiting on Caleb
 
 - Merge the Settings screen PR after a one-minute look (test list in the PR), then the crash net PR, then the privacy and credits PR (in that order).
-- Drinking mode: decided Dec 15, keep it for now and take it out of the App Store build at publish. A 21+ edition is an idea; options in `RELEASE_READINESS.md` gap 4 (recommended: keep drinking mode on the web edition only).
+- Drinking mode: decided Dec 15, keep it for now and take it out of the App Store build at publish. The 21+ edition with drinking mode lives on the website only, behind a 21+ screen (Caleb, Dec 15); both pieces get built near publish.
 - Pick the 10 games that lead the store listing (gap 10).
 - Phone test of Porta Potty Racer v2 (merged in PR #109; test list in the PR).
 - Switch the GitHub default branch from `claude/main` to `main` (Settings > General > Default branch). `claude/main` is 332 commits behind `main`.

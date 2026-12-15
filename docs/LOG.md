@@ -7,7 +7,8 @@ what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](
 
 - **Did:** `capacitor.config.json` app ID is now `com.clawengineering.clawgames` (Caleb's OK, matching HundredBlockDash). Recorded his drinking-mode call (keep it until publish, then build the store version without it) and three options for a 21+ edition in `RELEASE_READINESS.md` gap 4.
 - **Verified:** no other file used the old ID (no `android/` or `ios/` project yet, so nothing native to rename). App Review guideline 1.4.3 read on Apple's page.
-- **Left:** a build switch that leaves drinking mode out of the store build, made when publishing is near.
+- **Decided later the same day:** the 21+ edition with drinking mode lives on the website only, behind a 21+ screen (Caleb's pick of option 1).
+- **Left:** near publish, a build switch that leaves drinking mode out of the store build, and the website's 21+ screen.
 
 ## 2026-12-15: pause when the app is hidden (`claude/arcade-pause-on-hide`, release gap 6)
 
