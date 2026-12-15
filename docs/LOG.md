@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-15: app ID and the drinking-mode call (`claude/app-id-clawengineering`)
+
+- **Did:** `capacitor.config.json` app ID is now `com.clawengineering.clawgames` (Caleb's OK, matching HundredBlockDash). Recorded his drinking-mode call (keep it until publish, then build the store version without it) and three options for a 21+ edition in `RELEASE_READINESS.md` gap 4.
+- **Verified:** no other file used the old ID (no `android/` or `ios/` project yet, so nothing native to rename). App Review guideline 1.4.3 read on Apple's page.
+- **Left:** a build switch that leaves drinking mode out of the store build, made when publishing is near.
+
 ## 2026-12-15: pause when the app is hidden (`claude/arcade-pause-on-hide`, release gap 6)
 
 - **Did:** `src/arcade/Pause.js`: `now()` (a clock that stands still while the app is hidden, `pagehide` included), `after()` (timeouts that wait), `onHide()`, and `guard()` (a "⏸ PAUSED · CARRY ON" card for real-time games, the words Kite and Pearl Diver already use). Wired in: Lighthouse and Rock Pool Paths solve clocks; Yatzy, Animal Stack and Chomp Champs timers (bots wait, end cards stay); Chomp Champs holds the round on the card and pushes the minigame backstop on so a paused round isn't called a tie; Prize Shelf and Playroom Parkour let go of held controls (Sparkwright's fix, ported).

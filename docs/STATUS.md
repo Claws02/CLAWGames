@@ -7,7 +7,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## In flight
 
-- Release push: [`RELEASE_READINESS.md`](RELEASE_READINESS.md) ranks the gaps between the arcade and the App Store. Gap 1, a Settings screen (sound, music and effects volume, vibration, calmer motion), is PR on `claude/arcade-settings`. Gap 2, a crash safety net, is PR on `claude/arcade-crash-net` (stacked on the Settings PR). Gap 3, privacy policy and credits pages, is PR on `claude/arcade-privacy-credits` (stacked on the crash net PR). Gap 6, pause when the app is hidden, is PR on `claude/arcade-pause-on-hide` (stacked on the privacy PR). Next: gap 8 (baseline record, lockfile) and the 1024 px icon (gap 7). Store choices to propose for Caleb's OK, matching HundredBlockDash's: app ID `com.clawengineering.clawgames`, support page in the repo with clawengineering@gmail.com (already the privacy page contact).
+- Release push: [`RELEASE_READINESS.md`](RELEASE_READINESS.md) ranks the gaps between the arcade and the App Store. Gap 1, a Settings screen (sound, music and effects volume, vibration, calmer motion), is PR on `claude/arcade-settings`. Gap 2, a crash safety net, is PR on `claude/arcade-crash-net` (stacked on the Settings PR). Gap 3, privacy policy and credits pages, is PR on `claude/arcade-privacy-credits` (stacked on the crash net PR). Gap 6, pause when the app is hidden, is PR on `claude/arcade-pause-on-hide` (stacked on the privacy PR). Next: gap 8 (baseline record, lockfile) and the 1024 px icon (gap 7). App ID changed to `com.clawengineering.clawgames` (Caleb's OK, Dec 15) on `claude/app-id-clawengineering` (stacked on the pause PR). Support contact: clawengineering@gmail.com (on the privacy page).
 - Little Big City: PR #113 on `claude/little-big-city-scaling`: the spawn-camping fix, and Caleb's pick to keep the career scaling (all three): new cities (Downtown → Beach Town → Snowy Peaks → Neon Night → Moon Base, a fresh start with +50% coins each), no 10.9× size cap in solo (30×, with a mall, a castle and an airport to swallow), and upgrades that go on past level 5.
 - Porta Potty Racer: real air control (PR #111) and a flying-first balance with gaps and a long grind per stage (PR on `claude/potty-flight-balance`; tuned with `qa/potty-econ.mjs`). Next: the garage redesign (one upgrade at a time, a big cart that changes, clear values, a stage map).
 - The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.
@@ -32,7 +32,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 ## Waiting on Caleb
 
 - Merge the Settings screen PR after a one-minute look (test list in the PR), then the crash net PR, then the privacy and credits PR (in that order).
-- Drinking mode in the App Store build: keep it or leave it out (`RELEASE_READINESS.md` gap 4; recommendation is leave it out of the store build only).
+- Drinking mode: decided Dec 15, keep it for now and take it out of the App Store build at publish. A 21+ edition is an idea; options in `RELEASE_READINESS.md` gap 4 (recommended: keep drinking mode on the web edition only).
 - Pick the 10 games that lead the store listing (gap 10).
 - Phone test of Porta Potty Racer v2 (merged in PR #109; test list in the PR).
 - Switch the GitHub default branch from `claude/main` to `main` (Settings > General > Default branch). `claude/main` is 332 commits behind `main`.
