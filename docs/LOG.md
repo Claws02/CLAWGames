@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-15: pause when the app is hidden (`claude/arcade-pause-on-hide`, release gap 6)
+
+- **Did:** `src/arcade/Pause.js`: `now()` (a clock that stands still while the app is hidden, `pagehide` included), `after()` (timeouts that wait), `onHide()`, and `guard()` (a "⏸ PAUSED · CARRY ON" card for real-time games, the words Kite and Pearl Diver already use). Wired in: Lighthouse and Rock Pool Paths solve clocks; Yatzy, Animal Stack and Chomp Champs timers (bots wait, end cards stay); Chomp Champs holds the round on the card and pushes the minigame backstop on so a paused round isn't called a tie; Prize Shelf and Playroom Parkour let go of held controls (Sparkwright's fix, ported).
+- **Verified:** `qa/pause.mjs` (jsdom, fake clock): 29 checks pass (10 minutes hidden adds nothing; a timer fires only after its remaining time; the card; a game started while hidden; Lighthouse's clock reads 0:05 before and after 5 locked minutes). `qa/chomp-pause.mjs` runs the real Chomp Champs: the clock holds on the card and runs after CARRY ON. Parkour physics 190 pass. Arcade audit 0 FAIL.
+- **Left:** on an iPhone, lock mid-round in Chomp Champs and Parkour. Not changed by design: the online rounds (Stop the Clock, Higher or Lower, Trivia) keep the real clock so nobody can pause to look an answer up.
+
 ## 2026-12-15: privacy policy and credits (`claude/arcade-privacy-credits`, release gap 3)
 
 - **Did:** `privacy.html` (no accounts, ads, analytics or tracking; what stays on the device; what the public relays and STUN servers see in rooms; GitHub Pages logs; children) and `credits.html` (three.js, cannon.js, Planck.js, Trystero, QR Code Generator, Nunito, Bebas Neue, with license links), styled by `css/page.css`. `CREDITS.md` is the developer version (what's made in code, vendored libraries, fonts, run-time services). Settings links both. `scripts/build-web.js` ships both pages in the app build.

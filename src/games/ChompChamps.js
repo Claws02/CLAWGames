@@ -17,8 +17,9 @@
 // ============================================================
 import { state } from '../AppHost.js';
 import { sfx, haptic } from '../claw-core/engine/AudioManager.js';
-import { registerMinigameCleanup, isBotSlot } from '../claw-core/minigames/MinigameManager.js';
+import { registerMinigameCleanup, isBotSlot, extendWatchdog } from '../claw-core/minigames/MinigameManager.js';
 import * as Pieces from './board/Pieces.js';
+import * as Pause from '../arcade/Pause.js';
 
 // ── Rules ───────────────────────────────────────────────────────────────────
 export const GAME_TIME = 45, STUN = 2;
@@ -39,11 +40,11 @@ export const value = (kinds, p) => kinds.reduce((s, k) => { const w = worth(k, p
 
 // ── Module state ─────────────────────────────────────────────────────────────
 let _done = false, _over = false, _onWin = null, _bots = [false, false], _botSkill = 0.55;
-let _overlay = null, _canvas = null, _ctx = null, _af = null, _last = 0;
+let _overlay = null, _canvas = null, _ctx = null, _af = null, _last = 0, _held = false, _release = null;
 let _w = 0, _h = 0, _cx = 0, _cy = 0, _R = 100, _dpr = 1;
 let _balls = [], _g = [], _clock = GAME_TIME, _spawnT = 0, _floats = [], _faces = [];
 const _timers = [], _cleanups = [];
-const _after = (fn, ms) => { const id = setTimeout(() => { if (!_done) fn(); }, ms); _timers.push(id); return id; };
+const _after = (fn, ms) => { const id = Pause.after(() => { if (!_done) fn(); }, ms); _timers.push(id); return id; };
 
 export function start(isBot, onWin, botSkill = 0.55) {
     if (!state.mgActive) return;
@@ -53,6 +54,14 @@ export function start(isBot, onWin, botSkill = 0.55) {
     _balls = []; _floats = []; _clock = GAME_TIME; _spawnT = 0; _last = 0;
     _g = [0, 1].map(p => ({ p, score: 0, t: -1, ate: false, stun: 0, want: -1, open: 0 }));
     registerMinigameCleanup(_destroy);   // R3
+    // Two players, one phone: if it locks mid-round, hold the round on a PAUSED card
+    // so neither of them comes back to a table already rolling.
+    _held = false;
+    // The manager's 90 s backstop would call a paused round a tie, so it waits too.
+    _release = Pause.guard({
+        onPause: () => { _held = true; extendWatchdog(10 * 60 * 1000); },
+        onResume: () => { _held = false; _last = 0; extendWatchdog((Math.max(0, _clock) + 30) * 1000); },
+    });
     Pieces.prepare(2);
     _faces = [0, 1].map(p => { const url = Pieces.faceUrl(p); if (!url) return null; const im = new Image(); im.src = url; return im; });
     _build();
@@ -210,7 +219,7 @@ function _tick(now) {
     if (_done) return;
     const dt = _last ? Math.min(0.033, (now - _last) / 1000) : 0;
     _last = now;
-    if (!_over) {
+    if (!_over && !_held) {
         _clock -= dt;
         _spawnT -= dt;
         if (_spawnT <= 0) { _spawn(); _spawnT = 0.42 + Math.random() * 0.2; }
@@ -359,7 +368,8 @@ function _drawGobbler(p) {
 // ── Cleanup (R3) ────────────────────────────────────────────────────────────
 function _destroy() {
     _done = true;
-    _timers.forEach(clearTimeout); _timers.length = 0;
+    Pause.cancelAll(_timers); _timers.length = 0;
+    if (_release) { _release(); _release = null; } _held = false;
     _cleanups.forEach(f => { try { f(); } catch (e) {} }); _cleanups.length = 0;
     if (_af) { cancelAnimationFrame(_af); _af = null; }
     _ctx = null; _canvas = null;

@@ -10,6 +10,7 @@ import { LEVELS, SEA, ROCK, BOAT, generate, check } from './LighthouseLogic.js';
 import * as Solo from './SoloStats.js';
 import * as Share from './Share.js';
 import * as Audio from '../claw-core/engine/AudioManager.js';
+import * as Pause from './Pause.js';   // the solve clock doesn't count time with the phone locked
 
 export const meta = { id: 'lighthouse', icon: '🗼', title: 'Lighthouse Beams', blurb: 'Light every boat exactly once. Lighthouses must never shine on each other.', daily: true };
 
@@ -58,8 +59,8 @@ export function start(level, rnd = Math.random, daily = false) {
     _el.querySelector('#btn-lh-hint').addEventListener('click', hint);
     _el.querySelector('#btn-lh-again').addEventListener('click', () => start(level));   // after a daily: an ordinary one
     _el.querySelector('#btn-lh-levels').addEventListener('click', _pick);
-    _t0 = performance.now();
-    _timer = setInterval(() => { const t = _el && _el.querySelector('#lh-time'); if (t) t.textContent = _fmt((performance.now() - _t0) / 1000); }, 250);
+    _t0 = Pause.now();
+    _timer = setInterval(() => { const t = _el && _el.querySelector('#lh-time'); if (t) t.textContent = _fmt((Pause.now() - _t0) / 1000); }, 250);
     _paint();
 }
 
@@ -112,7 +113,7 @@ function _paint() {
 
 function _win() {
     _over = true; _stop();
-    const t = (performance.now() - _t0) / 1000;
+    const t = (Pause.now() - _t0) / 1000;
     _paint();
     Solo.bump('lighthouseSolved');
     if (_p.level === 'hard' && !_hints) Solo.bump('lighthouseHard');

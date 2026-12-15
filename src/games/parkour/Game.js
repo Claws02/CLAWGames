@@ -110,9 +110,11 @@ export function createGame(root, opts) {
     const tape = opts.tape || null;
     const cleanups = [];
     const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); cleanups.push(() => t.removeEventListener(ev, fn, o)); };
+    const releases = [];
     const hold = (btn, key) => {
         const ids = new Set();
         const set = () => { held[key] = ids.size > 0; btn.classList.toggle('on', held[key]); };
+        releases.push(() => { ids.clear(); set(); });
         on(btn, 'pointerdown', e => { e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch (_) {} ids.add(e.pointerId); set(); });
         for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) on(btn, ev, e => { ids.delete(e.pointerId); set(); });
     };
@@ -256,6 +258,16 @@ export function createGame(root, opts) {
         // Landscape: a slimmer strip for the corner buttons; portrait keeps the world above them.
         draw(ctx, w, view, W, H, 50, W > H ? Math.round(H * 0.2) : padH, dt);
     }
+
+    // Backgrounding (app switch, lock screen) drops the pointerup/keyup that would release a held control,
+    // so the hero kept running on return. rAF already stops and dt is clamped, so only the inputs need
+    // clearing (the same fix as Sparkwright's Game.js).
+    on(document, 'visibilitychange', () => {
+        if (!document.hidden) return;
+        releases.forEach(f => f());                       // touch: forget pointers whose pointerup never arrived
+        Object.keys(held).forEach(k => (held[k] = false)); // keyboard
+        last = 0;
+    });
 
     resize();
     if (opts.intro) flash(opts.intro.lines.join(' '), opts.intro.head, 3.5);

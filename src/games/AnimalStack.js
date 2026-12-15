@@ -24,6 +24,7 @@
 import * as planck from '../../vendor/planck-esm.js';
 import { state } from '../AppHost.js';
 import { sfx, haptic } from '../claw-core/engine/AudioManager.js';
+import * as Pause from '../arcade/Pause.js';
 import * as MinigameManager from '../claw-core/minigames/MinigameManager.js';
 import { ART, spriteOf } from './AnimalArt.js';
 
@@ -119,7 +120,8 @@ const _cleanups = [];
 const _timers   = [];
 
 function _after(fn, ms) {
-    const id = setTimeout(() => { _timers.splice(_timers.indexOf(id), 1); if (!_done) fn(); }, ms);
+    // Pause.after: a bot doesn't take its turn, and the end card doesn't close, while the phone is locked.
+    const id = Pause.after(() => { _timers.splice(_timers.indexOf(id), 1); if (!_done) fn(); }, ms);
     _timers.push(id);
     return id;
 }
@@ -569,7 +571,7 @@ function _finishNow() {
 // ── Cleanup (R3) ────────────────────────────────────────────────────────────
 function _destroy() {
     _done = true;
-    _timers.forEach(clearTimeout); _timers.length = 0;
+    Pause.cancelAll(_timers); _timers.length = 0;
     _cleanups.forEach(f => { try { f(); } catch (e) {} }); _cleanups.length = 0;
     if (_af) { cancelAnimationFrame(_af); _af = null; }
     if (_overlay) { _overlay.remove(); _overlay = null; }
