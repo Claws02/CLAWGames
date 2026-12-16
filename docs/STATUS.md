@@ -1,6 +1,6 @@
 # Status: CLAWGames
 
-**Updated:** 2026-12-13 · **State:** Active
+**Updated:** 2026-12-16 · **State:** Active
 **One line:** Every HundredBlockDash minigame in one arcade app, plus solo games (Playroom Parkour, Sparkwright, Tiny Planet), quick board games and online rooms. Live on GitHub Pages.
 
 This is the hand-off. Read it first; update it in the same PR as the work (see `CLAUDE.md`, Session protocol). History goes in [`LOG.md`](LOG.md).
@@ -9,6 +9,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 - Little Big City: PR #113 on `claude/little-big-city-scaling`: the spawn-camping fix, and Caleb's pick to keep the career scaling (all three): new cities (Downtown → Beach Town → Snowy Peaks → Neon Night → Moon Base, a fresh start with +50% coins each), no 10.9× size cap in solo (30×, with a mall, a castle and an airport to swallow), and upgrades that go on past level 5.
 - Porta Potty Racer: real air control (PR #111) and a flying-first balance with gaps and a long grind per stage (PR on `claude/potty-flight-balance`; tuned with `qa/potty-econ.mjs`). Next: the garage redesign (one upgrade at a time, a big cart that changes, clear values, a stage map).
+- Porta Potty Racer: PR on `claude/potty-egg-glide`: glide roll flipped (gas = nose up, brake = nose down), stage cards fit without side scrolling, and the brake-hold thank-you Easter egg (100 000 coins first time, 5 000 after).
 - The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.
 
 ## Next up (ranked)

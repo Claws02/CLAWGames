@@ -3,6 +3,16 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-16 · Porta Potty Racer: glide roll flipped, stages fit, a thank-you Easter egg
+
+- **Did:** Caleb (Dec 16): flip the air roll, no side scrolling in the garage, and an Easter egg.
+  - **Roll flipped** (`Sim.js`): in the air GAS now rolls counter-clockwise (nose up, with the propeller) and BRAKE rolls clockwise (nose down). This reverses the earlier left = CCW, right = CW mapping, on Caleb's word. Labels, tutorial and the bot's air line follow.
+  - **Rebalance after the flip:** the cart now lands slower and ran dry just short of the Fairground's first far can; Dunes and Snowy were too easy. Fairground can at 175 m (was 240), Dunes pay 0.12 (was 0.45), Snowy pay 0.2 (was 0.4).
+  - **Stages fit** (`HubGame.js`): the stage cards wrap in a grid (`auto-fill, minmax(140px, 1fr)`) instead of a sideways strip.
+  - **Easter egg:** hold the brake on the ground with no gas for 10 s, or until the fuel runs out, whichever is first. After 1.2 s a "THANK YOU FOR PLAYING!" note shows (a bobbing toilet, a wave, rising hearts, letters popping in, a progress bar). First time pays 100 000 coins, after that 5 000; the coins bank at once (`save.egg`), and the run's bank skips them so they aren't paid twice. Reduce-motion shows a still version; nothing flashes.
+- **Verified:** `qa/potty-egg.mjs` (jsdom) 9/9 PASS: a tap shows nothing, first time 100 000 banked at once, end card says THANK YOU and doesn't pay twice, second time 5 000, a big tank pays at 10 s and the run goes on, gas resets the count. `node qa/potty-econ.mjs --check` PASS: runs per stage 10, 6, 8, 10, 6. Direct roll check: gas +139°, brake −129°, hands off +5°. Audit 0 FAIL. **Not run here:** `qa/potty.js` and smoke (no Playwright browser).
+- **Left:** Phone feel of the flipped roll, and whether 5 000 coins a run from the egg makes upgrades too easy.
+
 ## 2026-12-14 · Little Big City: new cities, no size cap, endless upgrades
 
 - **Did:** Caleb: the career runs out after about 30 minutes; he picked all three ways to keep it scaling.
