@@ -8,6 +8,7 @@
 // Every game runs through claw-core's MinigameManager.triggerStandalone,
 // exactly as HundredBlockDash's own arcade runs it, with the table from Seats.
 // ============================================================
+import './arcade/CrashNet.js';  // first: catches errors from every module after it
 import './games/index.js';   // the arcade's own games, before anything reads the roster
 import * as MinigameManager from './claw-core/minigames/MinigameManager.js';
 import * as Audio from './claw-core/engine/AudioManager.js';
@@ -29,7 +30,9 @@ import * as Profiles from './arcade/Profiles.js';
 import * as PlayersScreen from './arcade/PlayersScreen.js';
 import * as Golf from './arcade/Golf.js';
 import * as Solo from './arcade/Solo.js';
-import * as Store from './arcade/Store.js';
+import * as Registry from './claw-core/config/MinigameRegistry.js';
+import * as Pause from './arcade/Pause.js';
+import * as HiddenTime from './arcade/HiddenTime.js';
 import * as HomeScreenTip from './arcade/HomeScreenTip.js';
 import { lastRound as golfRound } from './claw-core/minigames/MiniGolf.js';
 import { faceHTML, portraits } from './arcade/Characters.js';
@@ -44,11 +47,11 @@ import * as DrinkCard from './arcade/DrinkCard.js';
 import * as WakeLock from './arcade/WakeLock.js';
 import * as CritterSquare from './arcade/CritterSquare.js';
 import * as SoloHub from './arcade/SoloHub.js';
+import * as Settings from './arcade/Settings.js';
 
-// Quick Play for one: "1" on Quick Play's seats screen (kept between visits).
-let _quickSolo = !!Store.load('quickSolo', false);
 
 MinigameManager.init(null);
+Settings.init();   // sound, music, vibration, calmer motion: before anything plays
 Audio.setMusicGate(() => !state.mgActive);
 
 const $ = id => document.getElementById(id);
@@ -68,6 +71,7 @@ function show(name, push = true) {
     ['grid-who', 'wheel-who', 'party-who', 'golf-who'].forEach(_paintWho);
     if (name === 'home') _paintHome();
     if (name === 'trophies') _paintTrophies();
+    if (name === 'settings') Settings.paint();
     if (name === 'players') PlayersScreen.paintList();
     if (name === 'together') Together.prefill();
     if (name === 'critter') CritterSquare.open(); else CritterSquare.leave();
@@ -102,7 +106,7 @@ document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click'
 function _paintWho(id) {
     const el = $(id);
     if (!el) return;
-    const solo = (id === 'golf-who' && Golf.settings().mode === 'solo') || (id === 'grid-who' && _quickSolo);
+    const solo = id === 'golf-who' && Golf.settings().mode === 'solo';
     const bots = solo ? [false] : Seats.seats.bots, count = solo ? 1 : Seats.seats.count;
     el.innerHTML = SEAT_STYLE.slice(0, count)
         .map((s, i) => `<i style="background:${s.hex}" title="${bots[i] ? 'Bot' : 'Human'}">${bots[i] ? '🤖' : ''}</i>`).join('');
@@ -203,9 +207,12 @@ function play(type, onDone, via = 'quick', opts = {}) {
     });
 }
 
+// A game's time limit (MinigameManager's watchdog) doesn't count while the phone is locked: see HiddenTime.js.
+HiddenTime.init({ state, extend: ms => MinigameManager.extendWatchdog(ms), windowFor: t => Registry.MG_WATCHDOG_MS?.[t], held: Pause.held });
+
 // ---- quick play & wheel ----------------------------------------------------------
 const MODES = {
-    quick: () => { show('grid'); _quickSolo ? openSoloGrid() : openQuickGrid(); },
+    quick: () => { show('grid'); openQuickGrid(); },
     wheel: () => { Vetoes.reset(); show('wheel'); openQuickWheel(); },
     party: () => { show('party'); PartyScreens.paintSetup(); },
     golf: () => { show('golf'); paintGolf(); },
@@ -223,21 +230,8 @@ function openQuickGrid() {
     _paintWho('grid-who');
     Grid.open(t => play(t));
 }
-// Quick Play for one ("1" on the seats screen): no bots, the high-score table.
-function openSoloGrid() {
-    $('btn-grid-spin').hidden = true;
-    _paintWho('grid-who');
-    Grid.open(playSolo, null, { solo: true });
-}
-function playSolo(type) {
-    Seats.applyToState();
-    Solo.play(type, Seats.seatName(0), res => {
-        show('soloresult');
-        Solo.paintResult(res, () => playSolo(type), () => { show('grid', false); openSoloGrid(); });
-        if (res.isBest) Toast.show(`🏆 New high score on ${MG_INFO[type].title}!`, '#2fd67b');
-    });
-}
-// The same high-score games, from the SOLO GAMES hub: the result leads back there.
+// The high-score games, played alone from the SOLO GAMES hub: the result leads back there. (Quick Play is for a table of
+// players only, Caleb, Dec 16: playing alone is what SOLO GAMES is for.)
 function playArcadeSolo(type) {
     Seats.applyToState();
     Solo.play(type, Seats.seatName(0), res => {
@@ -261,12 +255,11 @@ document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', 
     const mode = b.dataset.go;
     // One phone, one player: Play Together has no local seat setup.
     if (mode === 'together') return show('together');
-    if (mode === 'trophies' || mode === 'players' || mode === 'critter' || mode === 'solo') return show(mode);
+    if (mode === 'trophies' || mode === 'players' || mode === 'critter' || mode === 'solo' || mode === 'settings') return show(mode);
     show('seats');
-    // Mini Golf and Quick Play can be played alone: "1" on the seats screen.
+    // Mini Golf can be played alone: "1" on its seats screen. Quick Play can't (the high-score games are in SOLO GAMES).
     // Leaving Solo goes back to Take turns; any other mode (Tabletop, Chaos) is kept as it was.
     const solo = mode === 'golf' ? { on: Golf.settings().mode === 'solo', set: on => { if (on) Golf.setMode('solo'); else if (Golf.settings().mode === 'solo') Golf.setMode('turns'); } }
-        : mode === 'quick' ? { on: _quickSolo, set: on => { _quickSolo = on; Store.save('quickSolo', on); } }
         : null;
     Seats.open(() => MODES[mode](), solo);
 }));

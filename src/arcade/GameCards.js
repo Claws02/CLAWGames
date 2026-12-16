@@ -17,7 +17,7 @@ import * as Clips from './Clips.js';
 
 const MAX_PLAYING = 4;
 const _calm = () => {
-    try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return true; } catch (e) {}
+    try { if (document.body.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches) return true; } catch (e) {}
     return !!(navigator.connection && navigator.connection.saveData);
 };
 const _esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

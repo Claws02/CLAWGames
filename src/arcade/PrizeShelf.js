@@ -15,6 +15,7 @@
 import * as P from './Prizes.js';
 import * as Solo from './SoloStats.js';
 import * as Audio from '../claw-core/engine/AudioManager.js';
+import * as Pause from './Pause.js';
 
 export const meta = { id: 'shelf', icon: '🧸', title: 'Prize Shelf', blurb: 'A capsule claw machine and a cabinet of 60 plush critters in six sets. Daily puzzles earn the tokens; one free drop a day.' };
 
@@ -64,6 +65,9 @@ export function mount(el) {
     _cv.addEventListener('pointerup', () => { _drag = null; });
     _onKey = e => { const k = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key]; if (k) { e.preventDefault(); (e.type === 'keydown' ? _keys.add(k) : _keys.delete(k)); } if (e.type === 'keydown' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); drop(); } };
     window.addEventListener('keydown', _onKey); window.addEventListener('keyup', _onKey);
+    // Locking the phone drops the pointerup/keyup that would let go of an arrow, so the claw kept sliding on return.
+    if (_offHide) _offHide();
+    _offHide = Pause.onHide(() => { _keys.clear(); _drag = null; _el?.querySelectorAll('.ps-arrow.held').forEach(b => b.classList.remove('held')); });
     el.querySelector('#btn-ps-drop').addEventListener('click', () => drop());
     el.querySelector('#btn-ps-shop').addEventListener('click', shop);
     _paint();
@@ -71,8 +75,8 @@ export function mount(el) {
     const tick = now => { if (!_el) return; const dt = Math.min(0.05, (now - _last) / 1000); _last = now; _step(dt); _draw(now / 1000); _raf = requestAnimationFrame(tick); };
     _raf = requestAnimationFrame(tick);
 }
-let _onKey = null;
-export function unmount() { cancelAnimationFrame(_raf); _raf = 0; if (_onKey) { window.removeEventListener('keydown', _onKey); window.removeEventListener('keyup', _onKey); } _el = null; _busy = false; _keys.clear(); }
+let _onKey = null, _offHide = null;
+export function unmount() { cancelAnimationFrame(_raf); _raf = 0; if (_offHide) { _offHide(); _offHide = null; } if (_onKey) { window.removeEventListener('keydown', _onKey); window.removeEventListener('keyup', _onKey); } _el = null; _busy = false; _keys.clear(); }
 
 const _clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function _size() {

@@ -6,8 +6,8 @@
 // The cart is one rigid body with two wheels hung on springs: the engine turns
 // the wheels, the wheels push the ground, and the engine's kick tips the nose up.
 // Off the ground it is a plane: wings fold out, lift and drag act on the body,
-// and the controls spin it (BRAKE, the left side = counter-clockwise, nose up; GAS, the right side = clockwise, nose
-// down, plus a little propeller push). Held, they spin it at a steady rate, enough for flips; hands off, it weathervanes
+// and the controls spin it (GAS, the right side = counter-clockwise, nose up, plus a little propeller push; BRAKE, the
+// left side = clockwise, nose down: Caleb's pick, Dec 16, so gas climbs like a plane's throttle and stick). Held, they spin it at a steady rate, enough for flips; hands off, it weathervanes
 // into its own glide.
 //
 //   STAGES / UPGRADES / cost(id, level)      what the garage sells and unlocks
@@ -27,11 +27,11 @@
 // gap: how wide the gaps are, from the start of the stage to its end (metres); pit: what's down in them (a pond, quicksand, an
 // ice crevasse, a crater, lava). Fall in and the run is over: the gaps are what flying is for.
 export const STAGES = [
-    { id: 'field', name: 'Fairground Field', icon: '🎡', len: 600, g: 12, grip: 1.0, rho: 1, amp: [16, 4.5, 0.4], wave: [64, 22, 8], can: 240, coin: 5, seed: 11, ramp: [3.6, 4.8], gap: [16, 24], pit: 'pond',
+    { id: 'field', name: 'Fairground Field', icon: '🎡', len: 600, g: 12, grip: 1.0, rho: 1, amp: [16, 4.5, 0.4], wave: [64, 22, 8], can: 175, coin: 5, seed: 11, ramp: [3.6, 4.8], gap: [16, 24], pit: 'pond',
         sky: ['#5fb4ef', '#d9f1ff'], hill: '#8fd07a', far: '#b9e3a6', ground: '#7a5233', top: '#55b947', deco: 'field' },
-    { id: 'dunes', name: 'Desert Dunes', icon: '🌵', len: 800, g: 12, grip: 0.8, rho: 1, amp: [21, 5.5, 0.4], wave: [66, 24, 9], can: 250, coin: 7, pay: 0.45, seed: 23, ramp: [4.2, 5.4], gap: [40, 60], pit: 'sand',
+    { id: 'dunes', name: 'Desert Dunes', icon: '🌵', len: 800, g: 12, grip: 0.8, rho: 1, amp: [21, 5.5, 0.4], wave: [66, 24, 9], can: 250, coin: 7, pay: 0.12, seed: 23, ramp: [4.2, 5.4], gap: [40, 60], pit: 'sand',
         sky: ['#f39a4f', '#ffe6bf'], hill: '#e2a862', far: '#efc68f', ground: '#b67a3e', top: '#efc56d', deco: 'dunes' },
-    { id: 'snow', name: 'Snowy Slopes', icon: '⛄', len: 900, g: 12, grip: 0.6, rho: 1, amp: [19, 5, 0.45], wave: [62, 22, 9], can: 260, coin: 9, pay: 0.4, seed: 37, ramp: [4.2, 5.7], gap: [70, 95], pit: 'ice',
+    { id: 'snow', name: 'Snowy Slopes', icon: '⛄', len: 900, g: 12, grip: 0.6, rho: 1, amp: [19, 5, 0.45], wave: [62, 22, 9], can: 260, coin: 9, pay: 0.2, seed: 37, ramp: [4.2, 5.7], gap: [70, 95], pit: 'ice',
         sky: ['#87a9d2', '#eef4fb'], hill: '#c9d9ec', far: '#dfe8f4', ground: '#6f8199', top: '#ffffff', deco: 'snow' },
     { id: 'moon', name: 'Moon Camp', icon: '🌙', len: 1500, g: 6, grip: 0.9, rho: 0.25, amp: [40, 11, 0.8], wave: [80, 26, 10], can: 300, coin: 20, pay: 0.55, seed: 41, ramp: [4.8, 6.6], gap: [70, 100], gapFrom: 0, pit: 'crater',
         sky: ['#070b22', '#26315e'], hill: '#353f68', far: '#252d52', ground: '#555968', top: '#b9bcc8', deco: 'moon' },
@@ -311,9 +311,9 @@ function _sub(run, h, inp) {
     }
     if (grounded) tq += drive * REACT;
     else {
-        // Flying: BRAKE (left) spins it counter-clockwise, nose up; GAS (right) clockwise, nose down. Held, it turns at a steady
+        // Flying: GAS (right) spins it counter-clockwise, nose up; BRAKE (left) clockwise, nose down. Held, it turns at a steady
         // rate whatever the wings are doing (real control: a flip is yours to make), and the tail's pull back into the glide eases off.
-        const spin = (inp.brake ? 1 : 0) - (inp.gas ? 1 : 0);
+        const spin = (inp.gas ? 1 : 0) - (inp.brake ? 1 : 0);
         const k = Math.max(0, Math.min(1, (run.air - 0.12) / 0.25));      // (fades in over the first third of a second up: a hop off a bump isn't a flip)
         if (spin && k) tq += IB * (spin * SPIN * k - b.w) * GRIP * k;
         const V2 = b.vx * b.vx + b.vy * b.vy, V = Math.sqrt(V2);
@@ -420,7 +420,7 @@ export function botInput(run) {
         // Over a gap (or about to be): hands off, the tail trims it to its best glide; the rocket if it's sinking toward the rim.
         const g = gapAt(st, b.x + 3) || gapAt(st, b.x) || gapAt(st, b.x + 12);
         if (g && b.x < g.x1 - 4) return { gas: false, brake: false, rocket: run.boost > 0 && b.y < g.rim + 4 && b.vy < 0 && a > -0.1 };
-        return { gas: a > want + 0.18, brake: a < want - 0.12, rocket: false };      // (brake: nose up; gas: nose down)
+        return { gas: a < want - 0.12, brake: a > want + 0.18, rocket: false };      // (gas: nose up; brake: nose down)
     }
     const sl = slope(st, b.x + 2.5), rel = a - Math.atan(sl);
     const speed = Math.hypot(b.vx, b.vy);

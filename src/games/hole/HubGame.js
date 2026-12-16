@@ -30,7 +30,7 @@ const sfx = n => { try { Audio.sfx(n); } catch (e) {} };
 const haptic = p => { try { Audio.haptic?.(p); } catch (e) {} };
 const fmt = n => Math.floor(n).toLocaleString('en-US');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+const calm = () => { try { return document.body.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 
 let _wrap = null, _play = null, _save = null, _round = null, _pauseBtn = null, _countTimer = 0;
 const career = () => (_save ||= Career.fix(Store.load(KEY, null)));

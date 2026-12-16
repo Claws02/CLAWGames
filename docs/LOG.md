@@ -3,6 +3,64 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-16 · One PR for the release work (`claude/clawgames-release-batch`)
+
+- **Did:** Caleb asked for all open CLAWGames PRs in one. The branch holds #114 to #120 (they were already stacked) and #121 (Porta Potty Racer) merged in; the only clash was this log's top entries, kept both. #114 to #121 closed in favour of the combined PR.
+- **Verified:** see the combined PR: every jsdom check from the eight PRs rerun on this branch, the Porta Potty economy check, and the arcade audit.
+- **Left:** Caleb merges the one PR, then the phone checks listed in it.
+
+## 2026-12-16 · Porta Potty Racer: glide roll flipped, stages fit, a thank-you Easter egg
+
+- **Did:** Caleb (Dec 16): flip the air roll, no side scrolling in the garage, and an Easter egg.
+  - **Roll flipped** (`Sim.js`): in the air GAS now rolls counter-clockwise (nose up, with the propeller) and BRAKE rolls clockwise (nose down). This reverses the earlier left = CCW, right = CW mapping, on Caleb's word. Labels, tutorial and the bot's air line follow.
+  - **Rebalance after the flip:** the cart now lands slower and ran dry just short of the Fairground's first far can; Dunes and Snowy were too easy. Fairground can at 175 m (was 240), Dunes pay 0.12 (was 0.45), Snowy pay 0.2 (was 0.4).
+  - **Stages fit** (`HubGame.js`): the stage cards wrap in a grid (`auto-fill, minmax(140px, 1fr)`) instead of a sideways strip.
+  - **Easter egg:** hold the brake on the ground with no gas for 10 s, or until the fuel runs out, whichever is first. After 1.2 s a "THANK YOU FOR PLAYING!" note shows (a bobbing toilet, a wave, rising hearts, letters popping in, a progress bar). First time pays 100 000 coins, after that 5 000; the coins bank at once (`save.egg`), and the run's bank skips them so they aren't paid twice. Reduce-motion shows a still version; nothing flashes.
+- **Verified:** `qa/potty-egg.mjs` (jsdom) 9/9 PASS: a tap shows nothing, first time 100 000 banked at once, end card says THANK YOU and doesn't pay twice, second time 5 000, a big tank pays at 10 s and the run goes on, gas resets the count. `node qa/potty-econ.mjs --check` PASS: runs per stage 10, 6, 8, 10, 6. Direct roll check: gas +139°, brake −129°, hands off +5°. Audit 0 FAIL. **Not run here:** `qa/potty.js` and smoke (no Playwright browser).
+- **Left:** Phone feel of the flipped roll, and whether 5 000 coins a run from the egg makes upgrades too easy.
+## 2026-12-16: Quick Play is for a table; hidden time doesn't count (`claude/quickplay-no-solo`)
+
+- **Did:** Caleb's call (Dec 16): Quick Play no longer offers "1" on its seats screen; playing alone is what SOLO GAMES is for (its Arcade list has the same high-score games). Removed the Quick Play solo path from `main.js` (an old saved "solo" choice is ignored). Mini Golf keeps its own "1". New `src/arcade/HiddenTime.js`: a game's time limit (MinigameManager's watchdog, "TIME'S UP! TIE!") no longer counts while the phone is locked: out of sight pushes it 30 minutes out, back in sight gives the game its whole window again (at least 2 minutes), and a game on its PAUSED card keeps its own.
+- **Verified:** `qa/hidden-time.mjs` (jsdom): 5 pass. The whole app booted in jsdom: Quick Play's seats screen hides "1", the grid has SPIN and no blocked cards; Mini Golf still shows "1"; SOLO GAMES lists the 17 high-score games. `qa/solo.js` rewritten for the SOLO GAMES path (Playwright: not run here, browsers can't be downloaded in this environment). Arcade audit 0 FAIL.
+- **Left:** Porta Potty Racer runs in SOLO GAMES with no time limit at all; nothing found in it that ends a run on a timer (asked Caleb which screen he was on). `Grid.js` still has its solo mode, now unused.
+
+## 2026-12-15: arcade baseline record (`claude/arcade-baseline-record`, release gap 8)
+
+- **Did:** `GAME_BASELINE.md` at the repo root: profile, budgets, every manual check with what's known (mostly "not checked" until an iPhone pass), the accessibility list for the store page, and one accepted warning (X3: the flagged `innerHTML` in `main.js` builds from built-in tables; names use `textContent` and `cleanName`). Credited the app icon's crab (Noto Color Emoji, OFL 1.1) in `CREDITS.md` and `credits.html`.
+- **Verified:** arcade audit 0 FAIL, 2 WARN (X4 CSP, X7 lockfile), 1 ACCEPTED. Icon crab matched against the Noto Color Emoji font render.
+- **Left:** the lockfile (`npm install`, waits on Caleb's OK); CSP; the 1024 px icon (needs a sharp copy of the crab: the 512 icon is an upscaled font bitmap); the iPhone rows in `GAME_BASELINE.md`.
+
+## 2026-12-15: app ID and the drinking-mode call (`claude/app-id-clawengineering`)
+
+- **Did:** `capacitor.config.json` app ID is now `com.clawengineering.clawgames` (Caleb's OK, matching HundredBlockDash). Recorded his drinking-mode call (keep it until publish, then build the store version without it) and three options for a 21+ edition in `RELEASE_READINESS.md` gap 4.
+- **Verified:** no other file used the old ID (no `android/` or `ios/` project yet, so nothing native to rename). App Review guideline 1.4.3 read on Apple's page.
+- **Decided later the same day:** the 21+ edition with drinking mode lives on the website only, behind a 21+ screen (Caleb's pick of option 1).
+- **Left:** near publish, a build switch that leaves drinking mode out of the store build, and the website's 21+ screen.
+
+## 2026-12-15: pause when the app is hidden (`claude/arcade-pause-on-hide`, release gap 6)
+
+- **Did:** `src/arcade/Pause.js`: `now()` (a clock that stands still while the app is hidden, `pagehide` included), `after()` (timeouts that wait), `onHide()`, and `guard()` (a "⏸ PAUSED · CARRY ON" card for real-time games, the words Kite and Pearl Diver already use). Wired in: Lighthouse and Rock Pool Paths solve clocks; Yatzy, Animal Stack and Chomp Champs timers (bots wait, end cards stay); Chomp Champs holds the round on the card and pushes the minigame backstop on so a paused round isn't called a tie; Prize Shelf and Playroom Parkour let go of held controls (Sparkwright's fix, ported).
+- **Verified:** `qa/pause.mjs` (jsdom, fake clock): 29 checks pass (10 minutes hidden adds nothing; a timer fires only after its remaining time; the card; a game started while hidden; Lighthouse's clock reads 0:05 before and after 5 locked minutes). `qa/chomp-pause.mjs` runs the real Chomp Champs: the clock holds on the card and runs after CARRY ON. Parkour physics 190 pass. Arcade audit 0 FAIL.
+- **Left:** on an iPhone, lock mid-round in Chomp Champs and Parkour. Not changed by design: the online rounds (Stop the Clock, Higher or Lower, Trivia) keep the real clock so nobody can pause to look an answer up.
+
+## 2026-12-15: privacy policy and credits (`claude/arcade-privacy-credits`, release gap 3)
+
+- **Did:** `privacy.html` (no accounts, ads, analytics or tracking; what stays on the device; what the public relays and STUN servers see in rooms; GitHub Pages logs; children) and `credits.html` (three.js, cannon.js, Planck.js, Trystero, QR Code Generator, Nunito, Bebas Neue, with license links), styled by `css/page.css`. `CREDITS.md` is the developer version (what's made in code, vendored libraries, fonts, run-time services). Settings links both. `scripts/build-web.js` ships both pages in the app build.
+- **Verified:** every external host in `src/` and `vendor/` checked against the policy (only STUN, relays and trackers; no other fetches). `build-web.js` copies both pages and every license file they link to. Link and text contrast on the pages: 6.8:1 and 15.7:1.
+- **Left:** not legal advice: Caleb reviews the wording. Contact is clawengineering@gmail.com (Caleb's pick, Dec 15), with GitHub issues as a second way.
+
+## 2026-12-15: crash safety net (`claude/arcade-crash-net`, release gap 2)
+
+- **Did:** `src/arcade/CrashNet.js`, imported first in `main.js`. An uncaught error or rejected promise from `src/` shows a small banner, "Something went wrong" with RESTART (reload) and ✕, at most once a minute and hidden after 9 s. Vendor code (relays, three.js), extension/cross-origin "Script error." and blocked `play()` are logged, never shown. A WebGL context that iOS takes away and doesn't give back within 2.5 s shows "Your phone reset the 3D view" with RESTART. The last 10 errors are kept on the phone under `claw.crashlog` (type, message, file, screen); nothing is sent.
+- **Verified:** `qa/crashnet.mjs` (jsdom): 18 checks pass (what shows, the minute limit, RESTART, the log cap, lost-then-restored vs lost-for-good). Arcade audit: P1 (context loss) and P3 (error handler) now PASS, 0 FAIL.
+- **Left:** a real iPhone backgrounding test of the 3D games; whether any game throws often enough to make the banner noisy (the log will show it).
+
+## 2026-12-15: release audit + Settings screen (`claude/arcade-settings`)
+
+- **Did:** audited the arcade against the claw-game-baseline MUSTs and the App Store needs; ranked list in `docs/RELEASE_READINESS.md`. Built gap 1: a Settings screen (⚙️ beside Trophies on home) with Sound on/off, effects and music volume, Vibration, and Calmer motion. `src/arcade/Settings.js` saves under `claw.settings` and only calls claw-core's existing AudioManager setters (no claw-core change). Calmer motion sets `body.reduce-motion`, which app.css and the calm checks in Wheel, GameCards, Little Big City and Porta Potty Racer now read alongside the phone's own Reduce Motion.
+- **Verified:** `qa/settings.mjs` (jsdom, real index.html + real AudioManager): 19 checks pass, including corrupt saves and storage that throws. Arcade audit 0 FAIL. The 18 node suites in `qa/*.mjs` pass on main.
+- **Left:** the screen's look on a phone (no browser here); claw-core minigames' own CSS animations follow the calm class, but their canvas effects don't. Next: gap 2 (crash safety net), gap 3 (privacy + credits).
+
 ## 2026-12-14 · Little Big City: new cities, no size cap, endless upgrades
 
 - **Did:** Caleb: the career runs out after about 30 minutes; he picked all three ways to keep it scaling.

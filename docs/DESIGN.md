@@ -176,7 +176,7 @@ This is the one feature that changes what the product is: it goes from a static 
 
 ## 11. Packaging
 - `npm run build:web` copies the app into `www/` and fails if any shipped import points outside it. `npm run android` / `npm run ios` then works the same as in HundredBlockDash (Capacitor 8).
-- **To confirm before any store submission:** the app ID is a placeholder, `com.clawgames.arcade`. It can't be changed once an app is published, so pick a reverse-DNS name you control.
+- **App ID:** `com.clawengineering.clawgames` (Caleb, Dec 15, matching HundredBlockDash's `com.clawengineering.<game>`; was the placeholder `com.clawgames.arcade`). It can't be changed once an app is published.
 - Not done yet: icons and splash art (`resources/`), the native `android/` and `ios/` projects (`npx cap add`), and a privacy page. A privacy page is required because Play Together uses public signaling relays (HBD's RELEASE_AUDIT RA-02 covers the same issue).
 
 ## 12. Trophies (as built)

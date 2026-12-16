@@ -263,6 +263,31 @@ button:disabled { cursor: default; }
 .st-btns { margin-top: 4px; }
 .st-pts small.x2 { color: var(--pink); }
 
+/* ---------- crash net (CrashNet.js) ---------- */
+#crash-banner {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 16px); z-index: 9000;
+    display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px);
+    padding: 10px 12px 10px 18px; border: var(--line); border-radius: var(--radius); box-shadow: var(--pop);
+    background: #fff; color: var(--ink); font-weight: 900; font-size: 16px;
+}
+#crash-banner .cb-go { min-height: 44px; padding: 6px 16px; font-size: 20px; border: 3px solid var(--ink); border-radius: 999px; background: var(--yellow); color: var(--ink); }
+#crash-banner .cb-x { min-width: 44px; min-height: 44px; border: 0; background: none; font-size: 20px; color: var(--ink); }
+
+/* ---------- pause card (Pause.js) ---------- */
+#pause-card {
+    position: fixed; inset: 0; z-index: 8500; display: flex; align-items: center; justify-content: center;
+    padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);
+    background: rgba(20, 8, 38, 0.78); touch-action: none; cursor: pointer;
+}
+#pause-card .pause-box {
+    display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(320px, 100%);
+    padding: 22px 18px; border: var(--line); border-radius: var(--radius); box-shadow: var(--pop);
+    background: #fff; color: var(--ink); text-align: center;
+}
+#pause-card #pause-card-h { font-size: 40px; line-height: 1; }
+#pause-card p { margin: 0; font-size: 17px; font-weight: 800; }
+#pause-card .go-btn { min-height: 48px; width: 100%; }
+
 /* ---------- toast ---------- */
 #toast-host { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 12px); z-index: 2000; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .claw-toast {
@@ -274,6 +299,8 @@ button:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+/* Settings > Calmer motion: the same, by choice (Settings.js sets the class). */
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation: none !important; transition: none !important; }
 
 /* ---------- party: setup ---------- */
 .panel { border: var(--line); border-radius: var(--radius); box-shadow: var(--pop); background: var(--paper); padding: 14px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
@@ -425,7 +452,28 @@ body.arcade .mg-sc-coins { color: var(--ink); }
 button:focus-visible { outline: 4px solid var(--blue); outline-offset: 2px; }
 
 /* ---------- players ---------- */
-.home-row { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.home-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; }
+.settings-btn { justify-content: center; min-width: 64px; }
+
+/* ---------- settings ---------- */
+.set-list { display: flex; flex-direction: column; gap: 12px; }
+.set-row {
+    display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+    min-height: 64px; padding: 10px 16px; text-align: left; color: var(--ink);
+    border: var(--line); border-radius: var(--radius); box-shadow: 0 4px 0 var(--ink); background: #fff;
+    font: inherit; font-weight: 900; font-size: 18px;
+}
+button.set-row:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.set-row .st-ico { font-size: 26px; text-align: center; }
+.set-row .st-lbl small { display: block; font-weight: 700; font-size: 14px; opacity: .75; }
+.set-row .st-val { font-size: 22px; min-width: 56px; text-align: center; padding: 2px 10px; border: 3px solid var(--ink); border-radius: 999px; background: var(--paper); }
+.set-row.on .st-val { background: var(--yellow); }
+.set-slider { grid-template-columns: 40px auto minmax(110px, 1fr); }
+.set-slider input[type=range] { width: 100%; min-height: 44px; accent-color: var(--pink); }
+.set-slider input[type=range]:disabled { opacity: .4; }
+.set-foot { text-align: center; margin-top: 14px; }
+.set-links { text-align: center; font-weight: 900; font-size: 18px; }
+.set-links a { display: inline-block; min-height: 44px; padding: 10px 8px; color: var(--ink); }
 
 /* ---------- home: the party up front, the crew below ---------- */
 .party-hero {

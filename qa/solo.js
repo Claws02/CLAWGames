@@ -1,9 +1,10 @@
 // ============================================================
-// SOLO — Quick Play for one: home → seats "1" → the solo grid → a game → the
-// high-score table → again / another game.
-//   1. Quick Play's seats screen offers 1; a party's never does.
-//   2. The solo grid: only the games that play alone are open, each card shows
-//      its best (or "no score yet"); no SPIN.
+// SOLO — the high-score games, played alone from SOLO GAMES: home → SOLO GAMES →
+// an Arcade card → a game → the high-score table → again / another game.
+// (Quick Play is for a table of players only since Dec 16: no "1" there.)
+//   1. Quick Play's seats screen never offers 1; nor does a party's. Mini Golf's does.
+//   2. SOLO GAMES lists every game that plays alone under Arcade, each card
+//      with its best (or "no score yet").
 //   3. A game is played alone on the whole screen and its score goes on the
 //      table: NEW HIGH SCORE the first time, then a rank under it.
 //   4. The table is per game, kept on this phone, and the grid shows the best.
@@ -31,30 +32,30 @@ const ok = (n, c, d = '') => (c ? pass : fail).push(`${n}${d ? ` — ${d}` : ''}
     // End the solo game in progress with a given score (as if the clock ran out).
     const finish = score => page.evaluate(async s => { const A = await import('/src/claw-core/minigames/SoloArena.js'); A.forceEnd(s); }, score);
 
-    // 1. Seats: Quick Play offers 1.
+    // 1. Seats: Quick Play has no 1 (playing alone is SOLO GAMES); Mini Golf still does.
     await page.click('[data-go="quick"]');
-    ok('Quick Play\'s seats screen offers 1 player', await page.isVisible('.seat-count [data-n="1"]'));
-    await page.click('.seat-count [data-n="1"]');
-    const seatsN = await page.evaluate(() => document.querySelectorAll('#seat-list .seat').length);
-    ok('1 is one seat, with no human/bot switch', seatsN === 1 && !(await page.isVisible('#seat-list .kind')), `${seatsN} seats`);
+    ok('Quick Play\'s seats screen never offers 1', !(await page.isVisible('.seat-count [data-n="1"]')));
     await page.click('#btn-seats-go');
+    ok('Quick Play opens the grid for the table, with SPIN', await until('grid') && await page.isVisible('#btn-grid-spin'));
+    await page.evaluate(() => window.__claw.show('home', false));
+    await page.click('[data-go="golf"]');
+    ok('Mini Golf\'s seats screen still offers 1', await page.isVisible('.seat-count [data-n="1"]'));
+    await page.evaluate(() => window.__claw.show('home', false));
 
-    // 2. The solo grid.
-    ok('the grid opens', await until('grid'));
+    // 2. SOLO GAMES: the Arcade cards.
+    await page.click('[data-go="solo"]');
+    ok('SOLO GAMES opens', await until('solo'));
     const g = await page.evaluate(() => ({
-        head: [...document.querySelectorAll('#game-grid .grid-head')].map(h => h.textContent),
-        open: [...document.querySelectorAll('#game-grid .card:not(.blocked)')].map(c => c.dataset.type),
-        best: document.querySelector('#game-grid .card[data-type="lootcatch"] .cs')?.textContent,
-        spin: !document.getElementById('btn-grid-spin').hidden,
-        who: document.querySelectorAll('#grid-who i').length,
+        arcade: [...document.querySelectorAll('#solo-list .card.arcade')].map(c => c.dataset.game),
+        best: document.querySelector('#solo-list .card[data-game="lootcatch"] .cs')?.textContent,
     }));
-    const solo = ['snapstrike', 'oddoneout', 'steadyhand', 'lootcatch', 'treeclimb', 'minigolf', 'balloonpump', 'pancakes', 'shellgame', 'kartgp', 'speedboat', 'riftdive', 'stopclock', 'trivia', 'higherlower', 'sparksprint'];
-    ok('only the solo games are open', g.open.length === solo.length && solo.every(t => g.open.includes(t)), g.open.join(','));
-    ok('a card says there is no score yet; no SPIN; one seat in the strip', g.best === 'no score yet' && !g.spin && g.who === 1, `${g.best} spin=${g.spin} who=${g.who}`);
+    const solo = ['snapstrike', 'oddoneout', 'steadyhand', 'lootcatch', 'treeclimb', 'minigolf', 'balloonpump', 'pancakes', 'shellgame', 'kartgp', 'speedboat', 'riftdive', 'stopclock', 'trivia', 'higherlower', 'holecity', 'sparksprint'];
+    ok('every solo game is under Arcade', g.arcade.length === solo.length && solo.every(t => g.arcade.includes(t)), g.arcade.join(','));
+    ok('a card says there is no score yet', g.best === 'no score yet', g.best);
     await page.screenshot({ path: 'qa/shot-solo-grid.png' });
 
     // 3. Loot Catch, alone: 17 coins, a new high score.
-    await page.click('#game-grid .card[data-type="lootcatch"]'); await page.click('#pv-play');
+    await page.click('#solo-list .card[data-game="lootcatch"]'); await page.click('#pv-play');
     ok('the game is played alone on the screen', await until('GAME'));
     await page.waitForTimeout(2500);
     const solo1 = await page.evaluate(async () => (await import('/src/claw-core/minigames/SoloArena.js')).isSolo());
@@ -75,14 +76,14 @@ const ok = (n, c, d = '') => (c ? pass : fail).push(`${n}${d ? ` — ${d}` : ''}
     r = await page.evaluate(() => ({ note: document.getElementById('so-note').textContent, rows: [...document.querySelectorAll('#so-table .so-row')].map(x => x.textContent), me: document.querySelector('#so-table .so-row.me')?.textContent }));
     ok('a lower score goes under it, and is the one lit', /#2/.test(r.note) && r.rows.length === 2 && /9 coins/.test(r.me || ''), JSON.stringify(r));
 
-    // 4. Another game: the grid shows the best.
+    // 4. Another game: back in SOLO GAMES, the card shows the best.
     await page.click('#btn-so-other');
-    await until('grid');
-    const best = await page.evaluate(() => document.querySelector('#game-grid .card[data-type="lootcatch"] .cs')?.textContent);
-    ok('the grid card shows the best', /17 coins/.test(best || ''), best);
+    await until('solo');
+    const best = await page.evaluate(() => document.querySelector('#solo-list .card[data-game="lootcatch"] .cs')?.textContent);
+    ok('the card shows the best', /17 coins/.test(best || ''), best);
 
     // 5. Mini Golf, solo here too.
-    await page.click('#game-grid .card[data-type="minigolf"]'); await page.click('#pv-play');
+    await page.click('#solo-list .card[data-game="minigolf"]'); await page.click('#pv-play');
     await until('GAME');
     await page.waitForTimeout(3000);
     const gs = await page.evaluate(async () => { const M = await import('/src/claw-core/minigames/MiniGolf.js'); const s = M._debugState(); return { n: s.n, mode: s.mode, holes: s.holes.length, turned: s.turned }; });
