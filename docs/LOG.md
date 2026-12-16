@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-16: Quick Play is for a table; hidden time doesn't count (`claude/quickplay-no-solo`)
+
+- **Did:** Caleb's call (Dec 16): Quick Play no longer offers "1" on its seats screen; playing alone is what SOLO GAMES is for (its Arcade list has the same high-score games). Removed the Quick Play solo path from `main.js` (an old saved "solo" choice is ignored). Mini Golf keeps its own "1". New `src/arcade/HiddenTime.js`: a game's time limit (MinigameManager's watchdog, "TIME'S UP! TIE!") no longer counts while the phone is locked: out of sight pushes it 30 minutes out, back in sight gives the game its whole window again (at least 2 minutes), and a game on its PAUSED card keeps its own.
+- **Verified:** `qa/hidden-time.mjs` (jsdom): 5 pass. The whole app booted in jsdom: Quick Play's seats screen hides "1", the grid has SPIN and no blocked cards; Mini Golf still shows "1"; SOLO GAMES lists the 17 high-score games. `qa/solo.js` rewritten for the SOLO GAMES path (Playwright: not run here, browsers can't be downloaded in this environment). Arcade audit 0 FAIL.
+- **Left:** Porta Potty Racer runs in SOLO GAMES with no time limit at all; nothing found in it that ends a run on a timer (asked Caleb which screen he was on). `Grid.js` still has its solo mode, now unused.
+
 ## 2026-12-15: arcade baseline record (`claude/arcade-baseline-record`, release gap 8)
 
 - **Did:** `GAME_BASELINE.md` at the repo root: profile, budgets, every manual check with what's known (mostly "not checked" until an iPhone pass), the accessibility list for the store page, and one accepted warning (X3: the flagged `innerHTML` in `main.js` builds from built-in tables; names use `textContent` and `cleanName`). Credited the app icon's crab (Noto Color Emoji, OFL 1.1) in `CREDITS.md` and `credits.html`.
