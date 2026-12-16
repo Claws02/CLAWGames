@@ -25,6 +25,14 @@ CLAW Games, by CLAW Engineering. The player-facing version is `credits.html` (li
 | Nunito | SIL OFL 1.1 | `OFL-Nunito.txt` |
 | Bebas Neue | SIL OFL 1.1 | `OFL-BebasNeue.txt` |
 
+## Artwork
+
+| Item | Source | License |
+|---|---|---|
+| App icon crab (`assets/icons/`) | Noto Color Emoji 🦀, Google | SIL OFL 1.1 |
+
+Other emoji in the games are drawn by the player's own phone, not shipped with the app.
+
 ## Services used at run time (online rooms only)
 
 Public Nostr relays and WebTorrent trackers (signaling), STUN from Google, Twilio and Cloudflare. See `privacy.html`.

@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-15: arcade baseline record (`claude/arcade-baseline-record`, release gap 8)
+
+- **Did:** `GAME_BASELINE.md` at the repo root: profile, budgets, every manual check with what's known (mostly "not checked" until an iPhone pass), the accessibility list for the store page, and one accepted warning (X3: the flagged `innerHTML` in `main.js` builds from built-in tables; names use `textContent` and `cleanName`). Credited the app icon's crab (Noto Color Emoji, OFL 1.1) in `CREDITS.md` and `credits.html`.
+- **Verified:** arcade audit 0 FAIL, 2 WARN (X4 CSP, X7 lockfile), 1 ACCEPTED. Icon crab matched against the Noto Color Emoji font render.
+- **Left:** the lockfile (`npm install`, waits on Caleb's OK); CSP; the 1024 px icon (needs a sharp copy of the crab: the 512 icon is an upscaled font bitmap); the iPhone rows in `GAME_BASELINE.md`.
+
 ## 2026-12-15: app ID and the drinking-mode call (`claude/app-id-clawengineering`)
 
 - **Did:** `capacitor.config.json` app ID is now `com.clawengineering.clawgames` (Caleb's OK, matching HundredBlockDash). Recorded his drinking-mode call (keep it until publish, then build the store version without it) and three options for a 21+ edition in `RELEASE_READINESS.md` gap 4.
