@@ -7,8 +7,8 @@
 // next stage; each stage also has two more stars (a long flight, a coin haul).
 //
 // Controls: hold the RIGHT half of the screen for gas, the LEFT half for the brake
-// (any number of fingers; sliding across switches). In the air, brake spins the cart
-// counter-clockwise (nose up) and gas clockwise (nose down, and the propeller). Keys: →/D/W gas, ←/A/S brake,
+// (any number of fingers; sliding across switches). In the air, gas spins the cart
+// counter-clockwise (nose up, and the propeller) and brake clockwise (nose down). Keys: →/D/W gas, ←/A/S brake,
 // Space/Shift rocket, P/Esc pause.
 //
 // Everything is kept on this device under Store key 'potty' (save version SAVE_V):
@@ -28,7 +28,7 @@ import * as Draw from './Draw.js';
 
 export const meta = {
     id: 'potty', icon: '🚽', title: 'Porta Potty Racer',
-    blurb: 'A porta potty with wings, a lot of hills and not much fuel. Hold the right side of the screen for gas and the left side to brake. Hit the ramps and fly over the gaps (fall in and the run is over): let go and the wings glide, brake spins you back, gas spins you forward. The best coins and fuel are up in the sky. Grab coins and fuel cans, land on your wheels, and spend your coins on a bigger engine, fuel tank, wings, tyres, suspension and a rocket. Three stars on every stage.',
+    blurb: 'A porta potty with wings, a lot of hills and not much fuel. Hold the right side of the screen for gas and the left side to brake. Hit the ramps and fly over the gaps (fall in and the run is over): let go and the wings glide, gas lifts the nose, brake tips it down. The best coins and fuel are up in the sky. Grab coins and fuel cans, land on your wheels, and spend your coins on a bigger engine, fuel tank, wings, tyres, suspension and a rocket. Three stars on every stage.',
 };
 
 const KEY = 'potty', SAVE_V = 2;
@@ -38,7 +38,7 @@ const calm = () => { try { return document.body.classList.contains('reduce-motio
 
 let _wrap = null, _save = null, _si = 0, _raf = 0, _run = null, _cv = null, _ctx = null;
 let _inp = { gas: false, brake: false, rocket: false }, _keys = null, _cam = null, _fx = null, _acc = 0, _last = 0, _hud = null;
-let _ptrs = new Map(), _paused = false, _tutor = false, _flyShown = 0, _calm = false;
+let _ptrs = new Map(), _paused = false, _tutor = false, _flyShown = 0, _calm = false, _egg = null;
 
 // ---- save ---------------------------------------------------------------------------
 const _blankLv = () => ({ engine: 0, fuel: 0, wings: 0, wheels: 0, susp: 0, rocket: 0 });
@@ -49,7 +49,7 @@ const _load = () => {
     const stars = {};
     for (const st of Sim.STAGES) { const a = (s.stars && s.stars[st.id]) || []; stars[st.id] = [!!a[0], !!a[1], !!a[2]]; }
     // Older saves (v1) had no wings, no stars and no tutorial flag: they keep their coins and levels.
-    return { v: SAVE_V, coins: Math.max(0, s.coins | 0), lv, open: Math.max(1, Math.min(Sim.STAGES.length, s.open | 0)), best: { ...(s.best || {}) }, stars, tut: !!s.tut };
+    return { v: SAVE_V, coins: Math.max(0, s.coins | 0), lv, open: Math.max(1, Math.min(Sim.STAGES.length, s.open | 0)), best: { ...(s.best || {}) }, stars, tut: !!s.tut, egg: !!s.egg };
 };
 const _store = () => { try { Store.save(KEY, _save); } catch (e) {} };
 const _total = sv => Sim.STAGES.reduce((a, st) => a + Math.round(sv.best[st.id] || 0), 0);
@@ -104,8 +104,8 @@ const CSS = `
 .pr-meter i{display:block;height:100%;background:linear-gradient(90deg,#2fc27a,#ffd23f);border-radius:3px}
 .pr-h{font-size:22px;color:#ffd23f;margin:14px 2px 8px;display:flex;justify-content:space-between;align-items:baseline}
 .pr-h span{font-family:Nunito,system-ui,sans-serif;font-size:14px;font-weight:800;color:#9fb0d0}
-.pr-stages{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;touch-action:pan-x pan-y;scroll-snap-type:x mandatory}
-.pr-stage{flex:0 0 156px;scroll-snap-align:start;border:3px solid transparent;border-radius:18px;background:#1e2c4a;padding:0 0 9px;text-align:left;color:inherit;overflow:hidden;box-shadow:0 4px 0 #0a1020;min-height:44px}
+.pr-stages{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;padding:2px 2px 8px}
+.pr-stage{min-width:0;border:3px solid transparent;border-radius:18px;background:#1e2c4a;padding:0 0 9px;text-align:left;color:inherit;overflow:hidden;box-shadow:0 4px 0 #0a1020;min-height:44px}
 .pr-stage canvas{display:block;width:100%;height:86px}
 .pr-stage .n{font-size:20px;line-height:1;margin:7px 9px 2px}
 .pr-stage .b{font-size:13px;font-weight:800;color:#9fb0d0;margin:0 9px}
@@ -217,7 +217,30 @@ body.desk .pr-rkt .pr-key{position:absolute;left:0;right:0;top:-22px;color:#fff;
 .pr-col{display:grid;gap:10px;margin-top:12px}
 .pr-col button{border:0;border-radius:16px;font-weight:900;font-size:18px;padding:12px;min-height:52px;background:#2d3f66;color:#fff;box-shadow:0 4px 0 #1a2643}
 .pr-col button.a{background:linear-gradient(180deg,#36d487,#22a862);box-shadow:0 4px 0 #127a42}
-@media (prefers-reduced-motion: reduce){.pr-fuel.low,.pr-banner,.pr-card,.pr-up.pop{animation:none}.pr-banner{opacity:0}}
+.pr-egg{position:absolute;z-index:3;left:50%;top:max(84px,16%);transform:translateX(-50%);width:min(340px,82vw);pointer-events:none;text-align:center;background:rgba(14,22,40,.86);border-radius:24px;padding:10px 14px 12px;box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 0 0 2px #ffd23f;animation:prin .3s ease-out}
+.pr-egg .stg{position:relative;height:66px;font-size:46px;line-height:66px}
+.pr-egg .pt{display:inline-block;animation:preggbob 1.1s ease-in-out infinite}
+.pr-egg .wv{display:inline-block;font-size:34px;margin-left:2px;transform-origin:70% 85%;animation:preggwave .9s ease-in-out infinite}
+.pr-egg .hs{position:absolute;inset:0;overflow:hidden}
+.pr-egg .hs i{position:absolute;bottom:-6px;font-style:normal;font-size:20px;line-height:1;opacity:0;animation:preggheart 2.6s ease-out infinite}
+.pr-egg .ty{font-size:25px;line-height:1.05;color:#ffd23f;text-shadow:0 2px 0 #b5820f}
+.pr-egg .ty span{display:inline-block;animation:preggpop .45s ease-out both}
+.pr-egg .bar{height:8px;border-radius:4px;background:#0e1628;margin:10px 4px 6px;overflow:hidden}
+.pr-egg .bar i{display:block;height:100%;background:linear-gradient(90deg,#ff7ab6,#ffd23f);transform-origin:left;transform:scaleX(0)}
+.pr-egg .sub{font-weight:800;font-size:15px;color:#d8e2f5}
+.pr-egg .amt{display:none;font-size:34px;line-height:1.1;color:#fff;margin-top:6px;text-shadow:0 3px 0 #b5820f}
+.pr-egg.won .amt{display:block;animation:preggwin .6s ease-out}
+.pr-egg.won .bar{display:none}
+.pr-egg.won .pt{animation:preggjump .7s ease-in-out infinite}
+@keyframes preggbob{50%{transform:translateY(-6px) rotate(-4deg)}}
+@keyframes preggwave{0%,100%{transform:rotate(0)}25%{transform:rotate(-18deg)}75%{transform:rotate(18deg)}}
+@keyframes preggheart{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(-70px) scale(1.15);opacity:0}}
+@keyframes preggpop{0%{transform:translateY(8px) scale(.3);opacity:0}70%{transform:translateY(-2px) scale(1.15);opacity:1}100%{transform:none;opacity:1}}
+@keyframes preggwin{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:scale(1)}}
+@keyframes preggjump{50%{transform:translateY(-12px)}}
+.pr-egg.calm,.pr-egg.calm *{animation:none!important}
+.pr-egg.calm .hs i{opacity:.85;bottom:6px}
+@media (prefers-reduced-motion: reduce){.pr-fuel.low,.pr-banner,.pr-card,.pr-up.pop,.pr-egg,.pr-egg *{animation:none}.pr-banner{opacity:0}.pr-egg .hs i{opacity:.85;bottom:6px}}
 `;
 
 // ---- the garage ----------------------------------------------------------------
@@ -285,8 +308,8 @@ function _garage() {
         stages.append(h('button', { class: `pr-stage${i === _si ? ' on' : ''}${lock ? ' lock' : ''}`, type: 'button', 'data-si': i, 'aria-label': `${s2.name}${lock ? ', locked' : `, ${stars.filter(Boolean).length} stars`}`,
             onclick: () => {
                 if (lock) { sfx('land_bad'); return; }
-                const top = g.scrollTop, left = stages.scrollLeft; _si = i; sfx('seq_lit'); _garage();
-                const ng = _wrap.querySelector('.pr-gar'); ng.scrollTop = top; ng.querySelector('.pr-stages').scrollLeft = left;
+                const top = g.scrollTop; _si = i; sfx('seq_lit'); _garage();
+                _wrap.querySelector('.pr-gar').scrollTop = top;
             } },
             _canvas(null, (ctx, W, H) => Draw.drawThumb(ctx, i, W, H)),
             h('div', { class: 'n pr-bb', text: `${s2.icon} ${s2.name}` }),
@@ -347,7 +370,7 @@ function _start() {
     _cam = { x: _run.body.x + 2, y: _run.body.y + 1, s: 30 };
     _fx = Draw.newFx();
     _fx.best = _save.best[_run.stage.id] || 0;
-    _paused = false; _flyShown = 0;
+    _paused = false; _flyShown = 0; _egg = { t: 0, f0: 0, el: null, done: false };
     _cv = h('canvas', { class: 'pr-cv', 'aria-label': `${_run.stage.name}: hold the right half of the screen for gas and the left half to brake` });
     _ctx = _cv.getContext('2d');
     const st = _run.stage;
@@ -362,8 +385,8 @@ function _start() {
         h('div', { class: 'pr-right' }, h('div', { class: 'pr-pill pr-coins', text: coinTxt(0) }),
             h('button', { class: 'pr-pause', type: 'button', 'aria-label': 'Pause', onclick: _pause, text: '⏸' })));
     const touch = h('div', { class: 'pr-touch' });
-    const zl = h('div', { class: 'pr-zone l pr-bb' }, '◀ BRAKE', h('small', { text: 'in the air: spin back ↺' }), h('b', { class: 'pr-key', text: 'A or ←' }));
-    const zr = h('div', { class: 'pr-zone r pr-bb' }, 'GAS ▶', h('small', { text: 'in the air: spin forward ↻' }), h('b', { class: 'pr-key', text: 'D or →' }));
+    const zl = h('div', { class: 'pr-zone l pr-bb' }, '◀ BRAKE', h('small', { text: 'in the air: nose down ↻' }), h('b', { class: 'pr-key', text: 'A or ←' }));
+    const zr = h('div', { class: 'pr-zone r pr-bb' }, 'GAS ▶', h('small', { text: 'in the air: nose up ↺' }), h('b', { class: 'pr-key', text: 'D or →' }));
     const rkt = _save.lv.rocket ? h('button', { class: 'pr-rkt', type: 'button', 'aria-label': 'Rocket' }, '🚀', h('span', { class: 'm' }, h('i')), h('b', { class: 'pr-key', text: 'SPACE' })) : null;
     _wrap.append(_cv, touch, hud, h('div', { class: 'pr-dist pr-bb', text: '0 m' }), h('div', { class: 'pr-fly pr-bb' }), zl, zr, ...(rkt ? [rkt] : []));
     _hud = { fuel: hud.querySelector('.pr-fuel'), fbar: hud.querySelector('.bar i'), c: hud.querySelector('.pr-coins'), m: _wrap.querySelector('.pr-dist'),
@@ -392,8 +415,8 @@ function _start() {
     // First race ever: show which half does what until the first press.
     _tutor = !_save.tut && !window.__pottyAutoplay;
     if (_tutor) _wrap.append(h('div', { class: 'pr-tut' },
-        h('div', { class: 'l pr-bb' }, 'HOLD HERE', h('span', { text: '◀ BRAKE' }), h('small', { text: 'In the air: spin back ↺ (nose up)' }), h('b', { class: 'pr-key', text: 'or hold A or ←' })),
-        h('div', { class: 'r pr-bb' }, 'HOLD HERE', h('span', { text: 'GAS ▶' }), h('small', { text: 'In the air: spin forward ↻ (nose down) and propeller' }), h('b', { class: 'pr-key', text: 'or hold D or →' })),
+        h('div', { class: 'l pr-bb' }, 'HOLD HERE', h('span', { text: '◀ BRAKE' }), h('small', { text: 'In the air: nose down ↻' }), h('b', { class: 'pr-key', text: 'or hold A or ←' })),
+        h('div', { class: 'r pr-bb' }, 'HOLD HERE', h('span', { text: 'GAS ▶' }), h('small', { text: 'In the air: nose up ↺ and propeller' }), h('b', { class: 'pr-key', text: 'or hold D or →' })),
         h('p', { text: 'Hit the ramps and fly. Land on your wheels!' })));
     else if (!_calm) _wrap.append(h('div', { class: 'pr-banner pr-bb', text: 'GO!' }));
     _last = performance.now(); _acc = 0;
@@ -438,6 +461,7 @@ function _frame() {
     _camera(dt);
     _paint();
     _hudPaint();
+    _eggTick(dt, inp);
     if (_run.over) { _end(); return; }
     _raf = requestAnimationFrame(_frame);
 }
@@ -488,6 +512,50 @@ function _hudPaint() {
     _set('flyOn', !!(fly || _flyShown), v => _hud.fly.classList.toggle('on', v));
 }
 
+// ---- the thank-you Easter egg ----------------------------------------------------------
+// Hold BRAKE alone (no gas) while the cart is crawling or backing up, for 10 seconds or until the tank runs dry, whichever comes
+// first: a thank-you note pops up while you hold, and the bonus is paid on the spot (Caleb's idea, Dec 16). The first time ever
+// pays 100,000 coins; after that 5,000 a run. Once a run. Let go or touch the gas and it starts over. Not for the autoplay pilot.
+export const EGG_HOLD = 10, EGG_SHOW = 1.2, EGG_FIRST = 100000, EGG_AGAIN = 5000;
+function _eggTick(dt, inp) {
+    const e = _egg, r = _run;
+    if (!e || e.done || !r || window.__pottyAutoplay) return;
+    if (!inp.brake || inp.gas) { if (e.t) { e.t = 0; e.el?.remove(); e.el = null; } return; }
+    if (!e.t) e.f0 = r.fuel;
+    if (!Sim.airborne(r) && Math.abs(r.body.vx) < 4) e.t += dt;      // (braking hard at speed, or in the air, doesn't count yet)
+    if (e.t >= EGG_SHOW && e.f0 > 0) {
+        if (!e.el) _eggShow();
+        const p = Math.max(e.t / EGG_HOLD, 1 - Math.max(0, r.fuel) / e.f0);
+        e.el.querySelector('.bar i').style.transform = `scaleX(${Math.min(1, p).toFixed(3)})`;
+        if (e.t >= EGG_HOLD || r.fuel <= 0) _eggWin();
+    }
+}
+function _eggShow() {
+    const word = w => [...w].map((c, i) => h('span', { style: `animation-delay:${(i * 0.06).toFixed(2)}s`, text: c === ' ' ? '\u00a0' : c }));
+    const hearts = ['💛', '💖', '💜', '💛', '💖', '💙'].map((c, i) => h('i', { style: `left:${8 + i * 16}%;animation-delay:${(i * 0.42).toFixed(2)}s`, text: c }));
+    _egg.el = h('div', { class: `pr-egg${_calm ? ' calm' : ''}`, role: 'status', 'aria-label': 'Thank you for playing! Keep holding the brake.' },
+        h('div', { class: 'stg', 'aria-hidden': 'true' }, h('div', { class: 'hs' }, hearts), h('span', { class: 'pt', text: '🚽' }), h('span', { class: 'wv', text: '👋' })),
+        h('div', { class: 'ty pr-bb', 'aria-hidden': 'true' }, word('THANK YOU'), h('br'), word('FOR PLAYING!')),
+        h('div', { class: 'bar' }, h('i')),
+        h('div', { class: 'amt pr-bb' }),
+        h('div', { class: 'sub', text: 'Keep holding the brake…' }));
+    _wrap.append(_egg.el);
+    sfx('seq_lit');
+}
+function _eggWin() {
+    const e = _egg, r = _run, first = !_save.egg, amt = first ? EGG_FIRST : EGG_AGAIN;
+    e.done = true; r.egg = amt;
+    // Banked now, so quitting straight after still keeps it (_bank adds it to the tally without paying it twice).
+    _save.egg = true; _save.coins += amt; _store();
+    sfx('mg_win'); haptic([30, 40, 30, 40, 80]);
+    const el = e.el; if (!el) return;
+    el.classList.add('won');
+    el.setAttribute('aria-label', `Thank you for playing! Bonus: ${amt.toLocaleString('en-US')} coins.`);
+    el.querySelector('.amt').textContent = `+${coinTxt(amt)}`;
+    el.querySelector('.sub').textContent = first ? 'You found the secret. Thanks for playing! 💛' : 'Thanks for playing again! 💛';
+    setTimeout(() => { if (_egg === e && _run === r && !r.over) { el.remove(); e.el = null; } }, 3200);
+}
+
 // ---- pause ------------------------------------------------------------------------
 function _pause() {
     if (!_run || _run.over || _paused || !_wrap) return;
@@ -536,8 +604,9 @@ function _bank(r, why) {
     const names = ['Reached the flag', `Flew ${G.fly} m in one jump`, `Picked up ${G.coins} coins`];
     met.forEach((ok, i) => { if (ok && !had[i]) { had[i] = true; t.stars.push(names[i]); } });
     t.starPay = t.stars.length * Sim.starBonus(r.si);
-    t.total = r.coins + t.distPay + t.flag + t.starPay;
-    _save.coins += t.total;
+    t.egg = r.egg | 0;      // (the thank-you bonus: already in the bank, see _eggWin; shown in the tally)
+    t.total = r.coins + t.distPay + t.flag + t.starPay + t.egg;
+    _save.coins += t.total - t.egg;
     _store();
     try { SoloStats.record('potty', _total(_save)); } catch (e) {}
     try { SoloStats.won(); } catch (e) {}
@@ -560,7 +629,7 @@ function _end() {
     if (_raf) cancelAnimationFrame(_raf); _raf = 0;
     const t = _bank(r);
     const fell = { pond: 'SPLASH!', sand: 'SUNK IN THE SAND!', ice: 'DOWN THE CREVASSE!', crater: 'LOST IN THE CRATER!', lava: 'INTO THE LAVA!' }[r.stage.pit] || 'FELL IN!';
-    const head = { finish: 'MADE IT!', flip: 'TIPPED OVER!', fuel: 'OUT OF FUEL!', gap: fell, quit: 'BACK TO THE GARAGE' }[r.over] || 'RUN OVER';
+    const head = r.egg && r.over === 'fuel' ? 'THANK YOU!' : { finish: 'MADE IT!', flip: 'TIPPED OVER!', fuel: 'OUT OF FUEL!', gap: fell, quit: 'BACK TO THE GARAGE' }[r.over] || 'RUN OVER';
     sfx(r.over === 'finish' ? 'win' : r.over === 'flip' ? 'mg_lose' : 'coin_loss');
     haptic(r.over === 'flip' ? [60, 40, 60] : r.over === 'finish' ? [30, 40, 30, 40, 60] : [30]);
     if (!_wrap || !t) return;
@@ -573,7 +642,7 @@ function _end() {
         if (!_wrap || _run !== r) return;
         const now = performance.now();
         Draw.tickFx(_fx, r, Math.max(0, Math.min(0.1, (now - prev) / 1000)), {}, _calm); prev = now; _paint();
-        if (now - keep < 900) _raf = requestAnimationFrame(linger);
+        if (now - keep < (r.egg ? 2200 : 900)) _raf = requestAnimationFrame(linger);
         else _card(r, t, head);
     };
     if (r.over === 'quit') _card(r, t, head); else _raf = requestAnimationFrame(linger);
@@ -588,6 +657,7 @@ function _card(r, t, head) {
         row('Coins picked up', coinTxt(t.picked)),
         t.stunts ? row('Flips and flights', coinTxt(t.stunts)) : null,
         t.flag ? row('Flag bonus', coinTxt(t.flag)) : null,
+        t.egg ? row('💛 Thanks for playing', coinTxt(t.egg), 'star') : null,
         t.stars.map(s => row(`★ ${s}`, `+${Sim.starBonus(r.si)}`, 'star')),
         row('Total', coinTxt(t.total), 'tot'));
     const notes = [];
@@ -614,7 +684,7 @@ function _card(r, t, head) {
 
 function _stopRun() {
     if (_raf) cancelAnimationFrame(_raf);
-    _raf = 0; _run = null; _cv = null; _ctx = null; _hud = null; _paused = false; _tutor = false;
+    _raf = 0; _run = null; _cv = null; _ctx = null; _hud = null; _paused = false; _tutor = false; _egg = null;
     _ptrs.clear();
     _inp = { gas: false, brake: false, rocket: false };
 }

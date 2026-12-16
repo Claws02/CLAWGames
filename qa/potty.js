@@ -50,13 +50,13 @@ const SHOTS = process.env.QA_SHOTS || '';
         const c = S.createRun(0, {}); c.fuel = 1; const can = c.cans[0];
         const dx = can.x - c.body.x - 0.5; c.body.x += dx; c.wheels.forEach(w => { w.x += dx; }); const gy = S.ground(c.stage, can.x) - S.ground(c.stage, c.x0); c.body.y += gy; c.wheels.forEach(w => { w.y += gy; });
         for (let i = 0; i < 30 && !can.got; i++) S.step(c, 1 / 60, {});
-        // In the air: brake (left) spins it counter-clockwise, gas (right) clockwise, about half a turn a second.
+        // In the air: gas (right) spins it counter-clockwise, nose up; brake (left) clockwise, nose down (Caleb, Dec 16).
         const spun = inp => { const r = S.createRun(0, {}), b = r.body; b.y += 30; b.vx = 12; b.vy = 4; r.wheels.forEach(w => { w.y += 30; w.vx = 12; w.vy = 4; w.ground = false; }); for (let i = 0; i < 6; i++) S.step(r, 1 / 60, {}); const a0 = b.a; for (let i = 0; i < 60; i++) S.step(r, 1 / 60, inp); return (b.a - a0) * 180 / Math.PI; };
         const air = { brake: spun({ brake: true }), gas: spun({ gas: true }), none: spun({}) };
         return { air, same, zero, maxed, flights, len0: S.STAGES[0].len, flip: f.over, refill: c.fuel > c.s.tank - 0.1 && can.got, costs: S.UPGRADES.map(u => S.cost(u.id, 0)).join(',') };
     }));
     ok(eng.same, '1. the hills are the same every time (seeded per stage)');
-    ok(eng.air.brake > 120 && eng.air.gas < -120 && Math.abs(eng.air.none) < 40, `   in the air, real control: brake (left) spins it counter-clockwise ${eng.air.brake.toFixed(0)}°, gas (right) clockwise ${eng.air.gas.toFixed(0)}° in a second; hands off it just glides (${eng.air.none.toFixed(0)}°)`);
+    ok(eng.air.gas > 120 && eng.air.brake < -120 && Math.abs(eng.air.none) < 40, `   in the air, real control: gas (right) lifts the nose, counter-clockwise ${eng.air.gas.toFixed(0)}°, brake (left) dips it, clockwise ${eng.air.brake.toFixed(0)}° in a second; hands off it just glides (${eng.air.none.toFixed(0)}°)`);
     // (0.45, was 0.4: with real air control the bot lands its first flights better)
     ok(eng.zero.every(z => z.over !== 'finish') && eng.zero[0].dist < eng.len0 * 0.45, `   no upgrades: the bot stops well short of every flag (${eng.zero.map(z => `${z.over} ${z.dist}m`).join(' · ')})`);
     ok(eng.flights[0] >= 14 && eng.flights[1] > eng.flights[0] * 1.5, `   the ramps send it flying, and bigger wings fly further (${eng.flights.join(' m → ')} m)`);
