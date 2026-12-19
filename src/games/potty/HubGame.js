@@ -3,7 +3,8 @@
 //   meta · mount(el) · unmount() · bestText()
 //
 // Garage → race → result → garage. Coins from every run go in the bank and buy
-// upgrades (Sim.UPGRADES, five levels each). Reaching a stage's flag opens the
+// upgrades (Sim.UPGRADES, seven levels each) and vehicles (Sim.VEHICLES: bought once, opened
+// by reaching stages; the upgrades carry over to whichever you drive). Reaching a stage's flag opens the
 // next stage; each stage also has two more stars (a long flight, a coin haul).
 //
 // Controls: hold the RIGHT half of the screen for gas, the LEFT half for the brake
@@ -13,11 +14,12 @@
 //
 // Everything is kept on this device under Store key 'potty' (save version SAVE_V):
 //   { v, coins, lv: {engine, fuel, wings, wheels, susp, rocket}, open: n,
-//     best: {stageId: m}, stars: {stageId: [flag, fly, coins]}, tut: bool }
+//     best: {stageId: m}, stars: {stageId: [flag, fly, coins]}, tut: bool, egg: bool,
+//     veh: vehicle id (the one you drive), own: [vehicle ids bought] }
 // The best distance in metres, all stages added up, is SoloStats 'potty'.
 //
 // QA hooks: window.__pottyAutoplay (the bot drives: the card clip and the probe),
-// window.__potty { run(), save(), stop(), start(si), pause(), resume(), paused(), input() }.
+// window.__potty { run(), save(), stop(), start(si), pause(), resume(), paused(), input() }; buy(id), buyVehicle(id), drive(id) are exported.
 // ============================================================
 // Namespaces, not named imports: a phone with an older cached module still boots.
 import * as SoloStats from '../../arcade/SoloStats.js';
@@ -28,10 +30,10 @@ import * as Draw from './Draw.js';
 
 export const meta = {
     id: 'potty', icon: '🚽', title: 'Porta Potty Racer',
-    blurb: 'A porta potty with wings, a lot of hills and not much fuel. Hold the right side of the screen for gas and the left side to brake. Hit the ramps and fly over the gaps (fall in and the run is over): let go and the wings glide, gas lifts the nose, brake tips it down. The best coins and fuel are up in the sky. Grab coins and fuel cans, land on your wheels, and spend your coins on a bigger engine, fuel tank, wings, tyres, suspension and a rocket. Three stars on every stage.',
+    blurb: 'A porta potty with wings, a lot of hills and not much fuel. Hold the right side of the screen for gas and the left side to brake. Hit the ramps and fly over the gaps (fall in and the run is over): let go and the wings glide, gas lifts the nose, brake tips it down. The best coins and fuel are up in the sky. Grab coins and fuel cans, land on your wheels, and spend your coins on a bigger engine, fuel tank, wings, tyres, suspension and a rocket, or on a new ride: the Turbo Throne is fastest on the ground, the Monster Dunny grips anything and the Sky Loo glides furthest. Nine stages, from the fairground to the Sky Islands, and three stars on every one.',
 };
 
-const KEY = 'potty', SAVE_V = 2;
+const KEY = 'potty', SAVE_V = 3;
 const sfx = n => { try { Audio.sfx(n); } catch (e) {} };
 const haptic = p => { try { Audio.haptic?.(p); } catch (e) {} };
 const calm = () => { try { return document.body.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
@@ -48,8 +50,10 @@ const _load = () => {
     for (const k of Object.keys(lv)) lv[k] = Math.max(0, Math.min(Sim.maxLevel(k), (s.lv && s.lv[k]) | 0));
     const stars = {};
     for (const st of Sim.STAGES) { const a = (s.stars && s.stars[st.id]) || []; stars[st.id] = [!!a[0], !!a[1], !!a[2]]; }
-    // Older saves (v1) had no wings, no stars and no tutorial flag: they keep their coins and levels.
-    return { v: SAVE_V, coins: Math.max(0, s.coins | 0), lv, open: Math.max(1, Math.min(Sim.STAGES.length, s.open | 0)), best: { ...(s.best || {}) }, stars, tut: !!s.tut, egg: !!s.egg };
+    // Older saves (v1) had no wings, no stars and no tutorial flag; v2 had no vehicles: they keep their coins and levels.
+    const own = ['classic', ...(Array.isArray(s.own) ? s.own : []).filter(id => id !== 'classic' && Sim.VEHICLES.some(v => v.id === id))];
+    const veh = own.includes(s.veh) ? s.veh : 'classic';
+    return { v: SAVE_V, coins: Math.max(0, s.coins | 0), lv, open: Math.max(1, Math.min(Sim.STAGES.length, s.open | 0)), best: { ...(s.best || {}) }, stars, tut: !!s.tut, egg: !!s.egg, veh, own: [...new Set(own)] };
 };
 const _store = () => { try { Store.save(KEY, _save); } catch (e) {} };
 const _total = sv => Sim.STAGES.reduce((a, st) => a + Math.round(sv.best[st.id] || 0), 0);
@@ -137,6 +141,12 @@ const CSS = `
 .pr-buy{margin-top:auto;border:0;border-radius:12px;background:#ffd23f;color:#3a2a00;font-weight:900;font-size:16px;padding:9px 10px;min-height:44px;box-shadow:0 3px 0 #b5820f}
 .pr-buy.no{background:#2d3f66;color:#9fb0d0;box-shadow:0 3px 0 #1a2643}
 .pr-buy.max{background:#2fc27a;color:#062a16;box-shadow:0 3px 0 #17703f}
+.pr-buy.drive{background:#6ab8ff;color:#0a2440;box-shadow:0 3px 0 #2f6fae}
+.pr-vehs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pr-veh canvas{width:100%;aspect-ratio:16/9;border-radius:12px;background:linear-gradient(180deg,#2a4272,#14203a)}
+.pr-veh.on{box-shadow:0 4px 0 #0a1020,inset 0 0 0 3px #2fc27a}
+.pr-veh.lock canvas{filter:grayscale(1) brightness(.6)}
+.pr-veh .w b{color:#d8e2f5}
 .pr-buy:active{transform:translateY(2px);box-shadow:0 1px 0 #b5820f}
 .pr-up.pop{animation:prpop .35s ease-out}
 @keyframes prpop{40%{transform:scale(1.05)}}
@@ -258,15 +268,19 @@ function _canvas(cls, draw) {
     return c;
 }
 
-const _statDefs = [
-    ['Speed', lv => Sim.stats(lv).vmax, 'm/s', 6.2, 19.7],
-    ['Fuel', lv => Sim.stats(lv).tank, 's', 7, 39.5],
-    ['Glide', lv => Sim.stats(lv).wing * 100, '', 10, 47.5],
-    ['Grip', lv => Sim.stats(lv).grip * 100, '%', 85, 160],
+// The garage's four meters. Glide counts the wing's lift and its span (longer wings glide further); each meter's
+// range runs from the weakest vehicle with no upgrades to the strongest maxed.
+const _glide = s => s.wing * 100 * (s.span / 0.7);
+const _statFns = [
+    ['Speed', s => s.vmax, 'm/s'], ['Fuel', s => s.tank, 's'], ['Glide', _glide, ''], ['Grip', s => s.grip * 100, '%'],
 ];
+const _statDefs = _statFns.map(([n, f, unit]) => {
+    const all = Sim.VEHICLES.flatMap(v => [f(Sim.stats({}, v.id)), f(Sim.stats(Object.fromEntries(Sim.UPGRADES.map(u => [u.id, Sim.MAX_LEVEL])), v.id))]);
+    return [n, (lv, veh) => f(Sim.stats(lv, veh)), unit, Math.min(...all), Math.max(...all)];
+});
 // What the next level of an upgrade changes, in numbers a player can feel.
 function _upLine(id, l) {
-    const a = Sim.stats({ ...(_save.lv), [id]: l }), b = Sim.stats({ ...(_save.lv), [id]: l + 1 });
+    const a = Sim.stats({ ...(_save.lv), [id]: l }, _save.veh), b = Sim.stats({ ...(_save.lv), [id]: l + 1 }, _save.veh);
     const f = {
         engine: s => `${s.vmax.toFixed(1)} m/s`, fuel: s => `${s.tank.toFixed(0)} s`, wings: s => `${Math.round(s.wing * 100)} lift`,
         wheels: s => `${Math.round(s.grip * 100)}% grip`, susp: s => `${Math.round(s.k)} spring`, rocket: s => `${s.boost.toFixed(1)} s boost`,
@@ -293,11 +307,11 @@ function _garage() {
             Draw.drawThumb(ctx, _si, W, H, { cart: false });
             ctx.fillStyle = 'rgba(8,12,24,.22)'; ctx.fillRect(0, 0, W, H);
             const s = Math.min(W / 7.5, H / 4.9);
-            Draw.drawCart(ctx, { lv: sv.lv, wingOut: sv.lv.wings ? 1 : 0.35, prop: true, boosting: !!sv.lv.rocket }, W * 0.55, H * 0.6, s, 0.06, { t: 0.4 });
+            Draw.drawCart(ctx, { lv: sv.lv, veh: sv.veh, wingOut: sv.lv.wings ? 1 : 0.35, prop: true, boosting: !!sv.lv.rocket }, W * 0.55, H * 0.6, s * (sv.veh === 'glider' ? 0.8 : 1), 0.06, { t: 0.4 });
         }),
         h('div', { class: 't pr-bb', text: `${st.icon} ${st.name}` }));
     const stats = h('div', { class: 'pr-stats' }, _statDefs.map(([n, fn, unit, lo, hi]) => {
-        const v = fn(sv.lv);
+        const v = fn(sv.lv, sv.veh);
         return h('div', { class: 'pr-stat' }, h('div', { class: 'l', text: n }), h('div', { class: 'v pr-bb', text: `${v.toFixed(n === 'Speed' ? 1 : 0)}${unit ? ` ${unit}` : ''}` }),
             h('div', { class: 'pr-meter' }, h('i', { style: `width:${Math.round(Math.max(0.06, Math.min(1, (v - lo) / (hi - lo))) * 100)}%` })));
     }));
@@ -325,6 +339,23 @@ function _garage() {
         h('div', { class: 'pr-h pr-bb' }, 'STAGES', h('span', { text: `${sv.open} of ${Sim.STAGES.length} open` })), stages,
         h('div', { class: 'pr-h pr-bb' }, `STARS · ${st.name.toUpperCase()}`, h('span', { text: `${coinTxt(pay)} each, once` })), goals);
 
+    // Right column: the vehicles, then the six upgrades.
+    const vehs = h('div', { class: 'pr-vehs' }, Sim.VEHICLES.map(v => {
+        const own = sv.own.includes(v.id), on = sv.veh === v.id, lock = !own && sv.open <= v.need;
+        const btn = on ? h('button', { class: 'pr-buy max', type: 'button', disabled: true, text: 'DRIVING' })
+            : own ? h('button', { class: 'pr-buy drive', type: 'button', 'data-veh': v.id, onclick: () => drive(v.id), text: 'DRIVE' })
+            : lock ? h('button', { class: 'pr-buy no', type: 'button', disabled: true, text: `🔒 ${Sim.STAGES[v.need].name}` })
+            : h('button', { class: `pr-buy${sv.coins < v.cost ? ' no' : ''}`, type: 'button', 'data-veh': v.id, 'aria-label': `Buy the ${v.name} for ${v.cost} coins`, onclick: () => buyVehicle(v.id), text: coinTxt(v.cost) });
+        return h('div', { class: `pr-up pr-veh${on ? ' on' : ''}${lock ? ' lock' : ''}`, 'data-vcard': v.id },
+            _canvas(null, (ctx, W, H) => {
+                // (the cart is about 3.5 m from tyres to top wing: fit it in the card, the long-winged glider a little smaller)
+                const s2 = Math.min(W / 6.4, H / 4) * (v.id === 'glider' ? 0.72 : 1);
+                Draw.drawCart(ctx, { lv: { ...sv.lv, wings: Math.max(2, sv.lv.wings | 0) }, veh: v.id, wingOut: 1, prop: true }, W * 0.52, H * 0.6, s2, 0.04, { t: 0.4 });
+            }),
+            h('div', { class: 'n pr-bb', text: `${v.icon} ${v.name}` }),
+            h('div', { class: 'w' }, h('b', { text: v.good }), v.bad ? h('span', { text: ` · ${v.bad}` }) : ''),
+            btn);
+    }));
     // Right column: the six upgrades.
     const ups = h('div', { class: 'pr-ups' }, Sim.UPGRADES.map(u => {
         const l = sv.lv[u.id] | 0, c = Sim.cost(u.id, l), [now, next] = _upLine(u.id, l);
@@ -337,11 +368,38 @@ function _garage() {
             h('div', { class: 'st' }, now, next ? ' → ' : '', next ? h('em', { text: next }) : ''),
             btn);
     }));
-    const right = h('div', null, h('div', { class: 'pr-h pr-bb', style: 'margin-top:0' }, 'UPGRADES', h('span', { text: 'coins from every run' })), ups);
+    const right = h('div', null,
+        h('div', { class: 'pr-h pr-bb', style: 'margin-top:0' }, 'VEHICLES', h('span', { text: `${sv.own.length} of ${Sim.VEHICLES.length} in the garage` })), vehs,
+        h('div', { class: 'pr-h pr-bb' }, 'UPGRADES', h('span', { text: 'fit every vehicle' })), ups);
 
     g.append(head, h('div', { class: 'pr-cols' }, left, right));
     const go = h('div', { class: 'pr-gobar' }, h('button', { class: 'pr-go pr-bb', type: 'button', onclick: () => _start() }, `RACE ${st.icon}`, h('small', { text: st.name })));
     _wrap.append(g, go);
+}
+
+/** Buy a vehicle (once) and drive it. True when bought. */
+export function buyVehicle(id) {
+    const v = Sim.VEHICLES.find(q => q.id === id);
+    if (!_save || !v || _save.own.includes(id) || _save.open <= v.need || _save.coins < v.cost) { sfx('land_bad'); haptic([10]); return false; }
+    _save.coins -= v.cost; _save.own.push(id); _save.veh = id; _store();
+    sfx('buy'); haptic([15, 30, 15]);
+    _regarage(`[data-vcard="${id}"]`);
+    return true;
+}
+/** Drive a vehicle you own. True when it changed. */
+export function drive(id) {
+    if (!_save || !_save.own.includes(id) || _save.veh === id) return false;
+    _save.veh = id; _store(); sfx('seq_lit');
+    _regarage(`[data-vcard="${id}"]`);
+    return true;
+}
+// Redraw the garage where it was scrolled to, popping one card.
+function _regarage(pop) {
+    const gar = _wrap && _wrap.querySelector('.pr-gar');
+    if (!gar) return;
+    const top = gar.scrollTop; _garage();
+    const ng = _wrap.querySelector('.pr-gar'); ng.scrollTop = top;
+    if (!calm() && pop) ng.querySelector(pop)?.classList.add('pop');
 }
 
 /** Buy the next level of an upgrade. True when bought. */
@@ -366,7 +424,7 @@ function _start() {
     if (!_wrap) return;
     _wrap.textContent = '';
     _calm = calm();
-    _run = Sim.createRun(_si, _save.lv);
+    _run = Sim.createRun(_si, _save.lv, _save.veh);
     _cam = { x: _run.body.x + 2, y: _run.body.y + 1, s: 30 };
     _fx = Draw.newFx();
     _fx.best = _save.best[_run.stage.id] || 0;

@@ -14,7 +14,7 @@ const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>
 // A bot round with the career's upgrades and a tracker, like HubGame does.
 function round(save, { seed = 1, mods = {}, skill = 0.9 } = {}) {
     const e = Career.effects(save);
-    const w = City.createCity({ seed, mods, city: save.city, maxR: City.BIG_R, players: [{ name: 'YOU', color: '#219a70', skin: save.skin, startSize: e.startSize, speed: e.speed, reach: e.reach }] });
+    const w = City.createCity({ seed, mods, city: save.city, maxR: City.BIG_R, growth: Career.cityOf(save).growth, players: [{ name: 'YOU', color: '#219a70', skin: save.skin, startSize: e.startSize, speed: e.speed, reach: e.reach }] });
     const tr = Career.tracker(save.missions, 0, Career.cityOf(save).mul);
     const gulps = [];
     for (let t = 0; t < e.seconds * 30; t++) {
@@ -174,6 +174,19 @@ const strong = Career.fresh(); strong.up = { start: 20, speed: 20, time: 20, rea
 const sr = round(strong, { seed: 78, skill: 0.9 });
 ok(sr.w.players[0].best > 20 && sr.w.players[0].r <= City.BIG_R, `deep into the career a hole keeps growing (${sr.w.players[0].best.toFixed(1)}×, cap 30×)`);
 ok(sr.w.players[0].cam.zoom >= 0.24, 'and the camera pulls back to see it');
+
+// Later cities grow you faster (Caleb, Dec 19: an hour in, still no block swallowed).
+ok(Career.cityOf({ city: 0 }).growth === 1 && Career.cityOf({ city: 1 }).growth === 1.4 && Career.cityOf({ city: 4 }).growth === 1.8, 'growth: Downtown ×1, Beach Town ×1.4, Moon Base ×1.8');
+ok([1, 2, 3, 4, 5, 6].every(n => Career.growthFor(n) > Career.growthFor(n - 1) && Career.growthFor(n) - Career.growthFor(n - 1) <= 0.4), 'each city grows you faster, by less each time');
+const gSave = Career.fresh(); gSave.up = { start: 2, speed: 2, time: 2, reach: 2 };
+const slow = round(gSave, { seed: 41, skill: 0.5 }).w.players[0].best;
+gSave.city = 1;
+const fastG = round(gSave, { seed: 41, skill: 0.5 }).w.players[0].best;
+ok(fastG > slow * 1.15, `the same round in Beach Town ends bigger (${slow.toFixed(1)}× → ${fastG.toFixed(1)}×)`);
+const gr0 = City.createCity({ seed: 6 }), gr1 = City.createCity({ seed: 6, growth: 1.8 });
+ok(gr0.growth === 1 && gr1.growth === 1.8, 'a city without the career field grows at the old rate');
+for (let i = 0; i < 30 * 8; i++) { City.step(gr0, 1 / 30, [{ dx: 0, dy: 0 }]); City.step(gr1, 1 / 30, [{ dx: 0, dy: 0 }]); }
+ok(gr0.rival && gr1.rival && Math.abs(gr0.rival.r - gr1.rival.r) < 1e-6, 'and the Rival never gets the bonus');
 
 // Arcade and online holes don't pass the new fields; they still play the old way.
 const two = City.createCity({ seed: 9, players: [{ name: 'A', color: '#f00' }, { name: 'B', color: '#00f' }] });
