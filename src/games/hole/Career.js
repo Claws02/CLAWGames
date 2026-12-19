@@ -18,7 +18,8 @@
 //   new cities  at Black Hole rank you can move on: Downtown → Beach Town →
 //               Snowy Peaks → Neon Night → Moon Base → Downtown 2 …. Moving
 //               starts upgrades, coins, rank and missions over, keeps every
-//               hole you own, and pays +50% coins for each city since the first.
+//               hole you own, pays +50% coins for each city since the first,
+//               and makes your hole grow faster (growthFor: +40%, +57%, +69% …).
 //               Later cities have more landmarks and megastructures, a
 //               tougher Rival, and missions that start harder
 //
@@ -84,10 +85,16 @@ export function effects(save) {
 }
 
 // ── Cities ───────────────────────────────────────────────────────────────────
-/** Which city a save is in (0 = Downtown), its name, and what it pays. */
+/**
+ * How much faster a hole grows in city `n`: +40% in Beach Town, then less
+ * each city after (+57%, +69%, +80% …), so later cities don't hit the 30× cap
+ * in a round. Caleb, Dec 19: after an hour he still couldn't swallow a block.
+ */
+export const growthFor = n => +(1 + 0.4 * Math.sqrt(Math.max(0, n | 0))).toFixed(2);
+/** Which city a save is in (0 = Downtown), its name, what it pays, and how fast you grow there. */
 export function cityOf(save) {
     const n = Math.max(0, save.city | 0), th = City.cityTheme(n), lap = Math.floor(n / City.CITIES.length);
-    return { n, id: th.id, icon: th.icon, name: lap ? `${th.name} ${lap + 1}` : th.name, mul: 1 + 0.5 * n };
+    return { n, id: th.id, icon: th.icon, name: lap ? `${th.name} ${lap + 1}` : th.name, mul: 1 + 0.5 * n, growth: growthFor(n) };
 }
 export const nextCity = save => cityOf({ city: (save.city | 0) + 1 });
 /** You can move on once you reach the top rank in this city. */
