@@ -16,6 +16,8 @@
 //   mods: { gold, rush, landmarks, hunt }  today's twist (see MODS)
 //   city: which of the CITIES it looks like (0 = Downtown), with a tougher
 //         Rival and more landmarks in later ones
+//   growth: ×how fast the players' holes grow (1 by default; the career's
+//         later cities pass more). The Rival never gets it.
 //   maxR: how big a hole can grow (MAX_R by default). Past MAX_R the city
 //         also builds MEGA structures (a mall, a castle, an airport), more
 //         of them further from the start, so a hole can keep growing to 30×
@@ -81,11 +83,11 @@ function _hash(w, x, y, n = 0) {
 }
 
 // ── The world ────────────────────────────────────────────────────────────────
-export function createCity({ seed = 20261212, players = [{ name: 'P1', color: '#219a70' }], rival = true, mods = {}, city = 0, maxR = MAX_R } = {}) {
+export function createCity({ seed = 20261212, players = [{ name: 'P1', color: '#219a70' }], rival = true, mods = {}, city = 0, maxR = MAX_R, growth = 1 } = {}) {
     const n = players.length;
     const w = {
         seed: seed | 0, tiles: new Map(), t: 0, rng: _rng(seed ^ 0x9e3779b9), mods: { ...mods },
-        city: Math.max(0, city | 0), theme: cityTheme(city), maxR: clamp(maxR, MAX_R, BIG_R), mega: maxR > MAX_R,
+        city: Math.max(0, city | 0), theme: cityTheme(city), maxR: clamp(maxR, MAX_R, BIG_R), mega: maxR > MAX_R, growth: clamp(growth, 1, 4),
         rival: null, rivalOn: rival, rivalTimer: mods.hunt ? 2.5 : 4.5, rivalsEaten: 0,
         popups: [], events: [], views: players.map(() => ({ w: 400, h: 400 })),
         players: players.map((p, i) => {
@@ -341,7 +343,7 @@ export function step(w, dt, inputs = []) {
                 o.eaten = true;
                 p.falling.push({ obj: o, x: o.x, y: o.y, rot: o.rot || 0, spin: (w.rng() > 0.5 ? 1 : -1) * (3 + w.rng() * 3), t: 0 });
                 p.score += 1;
-                p.r = Math.min(w.maxR, p.r + _growth(o, p.r));
+                p.r = Math.min(w.maxR, p.r + _growth(o, p.r) * w.growth);   // w.growth: the career's later cities grow you faster (never the Rival)
                 p.best = Math.max(p.best, sizeOf(p));
                 p.pulse = 1;
                 const lm = o.landmark ? landmarkInfo(o.kind) : null;

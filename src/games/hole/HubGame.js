@@ -145,7 +145,7 @@ function _header(sub) {
 }
 function _cityRow() {
     const c = Career.cityOf(career());
-    return `<div class="hc-city"><span>${c.icon} ${esc(c.name)}</span><small>${c.n ? `coins ×${c.mul.toFixed(1)}` : 'your first city'}</small></div>`;
+    return `<div class="hc-city"><span>${c.icon} ${esc(c.name)}</span><small>${c.n ? `coins ×${c.mul.toFixed(1)} · grow +${Math.round((c.growth - 1) * 100)}%` : 'your first city'}</small></div>`;
 }
 function _rankBox() {
     const s = career(), r = Career.rankOf(s.done);
@@ -154,7 +154,7 @@ function _rankBox() {
     return `<div class="hc-rank"><div class="hc-rank-row"><span>${esc(r.name)}</span><small>${s.done} mission${s.done === 1 ? '' : 's'} done</small></div>
         <div class="hc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${r.need || 1}" aria-valuenow="${r.next ? r.into : 1}"><i style="width:${r.next ? Math.round((r.into / r.need) * 100) : 100}%"></i></div>
         <div class="hc-next">${r.next ? `${r.need - r.into} more to ${esc(r.next.name)}${fresh ? `, which unlocks the ${esc(nextSkin.name)} hole` : ''}` : `Top rank: ${esc(nc.name)} is open`}</div>
-        ${Career.canMove(s) ? `<button class="hc-btn move" type="button" data-act="move"><span class="hc-bi">${nc.icon}</span><span class="hc-bt">Move to ${esc(nc.name)}<small>coins ×${nc.mul.toFixed(1)} for good · bigger things to swallow</small></span></button>` : ''}</div>`;
+        ${Career.canMove(s) ? `<button class="hc-btn move" type="button" data-act="move"><span class="hc-bi">${nc.icon}</span><span class="hc-bt">Move to ${esc(nc.name)}<small>coins ×${nc.mul.toFixed(1)} · grow ${Math.round((nc.growth - 1) * 100)}% faster</small></span></button>` : ''}</div>`;
 }
 function _missionRows(rows) {
     return rows.map(x => `<div class="hc-mis${x.done ? ' done' : ''}"><span class="hc-ic">${x.done ? '✓' : Career.icon(x.m)}</span>
@@ -194,6 +194,7 @@ function _moveCity() {
         <div class="hc-line" style="margin-bottom:8px"><b>${esc(nc.name)}</b></div>
         <ul class="hc-list">
             <li><span>🪙</span>Coins ×${nc.mul.toFixed(1)} for good (×${here.mul.toFixed(1)} now)</li>
+            <li><span>📏</span>Your hole grows ${Math.round((nc.growth - 1) * 100)}% faster${here.n ? ` (${Math.round((here.growth - 1) * 100)}% now)` : ''}</li>
             <li><span>🏰</span>More landmarks, and malls, castles and airports to grow even bigger</li>
             <li><span>😈</span>A bigger Rival that grows faster, and harder missions</li>
             <li><span>🎨</span>You keep every hole you've unlocked, your best size and your Daily City streak</li>
@@ -336,7 +337,7 @@ function _start({ daily = false } = {}) {
     const done = m => { sfx('star_fly'); haptic([20, 30, 20]); _play?.toast(`✓ ${Career.label(m)}  +${fmt(m.reward)} 🪙`, 2.2); };
     _play = Play.createPlay(_wrap, {
         seed: day ? day.seed : (Math.random() * 1e9) | 0,
-        mods: mod ? { [mod]: true } : {}, city: s.city, maxR: City.BIG_R,
+        mods: mod ? { [mod]: true } : {}, city: s.city, maxR: City.BIG_R, growth: here.growth,
         players: [{ name: 'YOU', color: skin.rim, glint: skin.glint, skin: s.skin, startSize: e.startSize, speed: e.speed, reach: e.reach,
             bot: !!window.__holeAutoplay, skill: 0.9 }],   // __holeAutoplay: the card clip
         seconds: e.seconds, sfx, haptic,

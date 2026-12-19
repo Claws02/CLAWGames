@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!--
+  qa/potty-preview.html: Porta Potty Racer on its own, for screenshots of a branch in a browser (not shipped:
+  build-web.js leaves qa/ out). It keeps its own save under this page's address only.
+    ?demo=1            start from a demo save: every stage open, every vehicle bought, upgrades at level 5, 60 000 coins
+    &veh=glider        drive that vehicle (classic, turbo, monster, glider)
+    &race=7            go straight to a race on that stage (0 to 8), driven by the game's pilot
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Porta Potty Racer preview</title>
+<style>
+@font-face { font-family: 'Nunito'; font-weight: 200 1000; font-display: swap; src: url('../assets/fonts/Nunito-Variable.woff2') format('woff2'); }
+@font-face { font-family: 'Bebas Neue'; font-display: swap; src: url('../assets/fonts/BebasNeue-Regular.woff2') format('woff2'); }
+html, body { margin: 0; height: 100%; background: #0e1628; color: #fff; font-family: Nunito, system-ui, sans-serif; overflow: hidden; }
+#host { position: fixed; inset: 0; }
+</style>
+</head>
+<body>
+<div id="host"></div>
+<!-- The sound engine lives in the claw-core submodule, which a raw view of this repo can't serve: a silent stand-in. -->
+<script type="importmap">{ "imports": { "../src/claw-core/engine/AudioManager.js": "./potty-preview-audio.js" } }</script>
+<script type="module">
+const q = new URLSearchParams(location.search);
+if (q.has('demo')) {
+    const L = 5, lv = { engine: L, fuel: L, wings: L, wheels: L, susp: L, rocket: L };
+    localStorage.setItem('claw.potty', JSON.stringify({ v: 3, coins: 60000, tut: true, lv, open: 9, veh: q.get('veh') || 'classic', own: ['classic', 'turbo', 'monster', 'glider'] }));
+}
+if (q.has('race')) window.__pottyAutoplay = true;
+const P = await import('../src/games/potty/HubGame.js');
+P.mount(document.getElementById('host'));
+if (q.has('race')) window.__potty.start(+q.get('race'));
+</script>
+</body>
+</html>
