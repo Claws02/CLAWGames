@@ -9,6 +9,12 @@ what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](
 - **Verified:** The same weaker player (`/tmp` sim, 150 rounds): first megastructure at 79 minutes (13 minutes into Beach Town; never before), best size 13.8× by 92 minutes and 25× by about three hours, without hitting the 30× cap every round. A flat +30% or +50% a city hit the cap within three hours, so the bonus tapers. `qa/hole-career.mjs` 80 checks all OK (5 new: the growth per city, tapering, a Beach Town round ends bigger on the same seed, no bonus without the career field, the Rival never gets it). jsdom screen run 37 checks all OK. Audit 0 FAIL. **Not run here:** `qa/hole.js` and smoke (no Playwright browser).
 - **Left:** Feel on a phone: is Beach Town fast enough, and does Downtown itself need a little more? (Not changed: Caleb asked for after the move.)
 
+## 2026-12-19 · Lockfile (`claude/arcade-lockfile`, release gap 8)
+
+- **Did:** Caleb's OK (Dec 19): ran `npm install` and added `package-lock.json`. 95 packages, all from registry.npmjs.org, each with an integrity hash. The `^` ranges resolved to Capacitor 8.7.1 (core, cli, ios, android), splash-screen 8.0.2, status-bar 8.0.4. No change to `package.json`.
+- **Verified:** game audit 0 FAIL, 1 WARN (X4, no CSP); the lockfile warning (X7) is gone. `node scripts/build-web.js` still builds.
+- **Left:** gap 7, the 1024 px icon (needs a sharp copy of the crab); the CSP after testing rooms with it.
+
 ## 2026-12-16 · One PR for the release work (`claude/clawgames-release-batch`)
 
 - **Did:** Caleb asked for all open CLAWGames PRs in one. The branch holds #114 to #120 (they were already stacked) and #121 (Porta Potty Racer) merged in; the only clash was this log's top entries, kept both. #114 to #121 closed in favour of the combined PR.

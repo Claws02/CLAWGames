@@ -1,14 +1,14 @@
 # Status: CLAWGames
 
-**Updated:** 2026-12-16 · **State:** Active
+**Updated:** 2026-12-19 · **State:** Active
 **One line:** Every HundredBlockDash minigame in one arcade app, plus solo games (Playroom Parkour, Sparkwright, Tiny Planet), quick board games and online rooms. Live on GitHub Pages.
 
 This is the hand-off. Read it first; update it in the same PR as the work (see `CLAUDE.md`, Session protocol). History goes in [`LOG.md`](LOG.md).
 
 ## In flight
 
-- Release push: [`RELEASE_READINESS.md`](RELEASE_READINESS.md) ranks the gaps between the arcade and the App Store. Gap 1, a Settings screen (sound, music and effects volume, vibration, calmer motion), is PR on `claude/arcade-settings`. Gap 2, a crash safety net, is PR on `claude/arcade-crash-net` (stacked on the Settings PR). Gap 3, privacy policy and credits pages, is PR on `claude/arcade-privacy-credits` (stacked on the crash net PR). Gap 6, pause when the app is hidden, is PR on `claude/arcade-pause-on-hide` (stacked on the privacy PR). Gap 8's baseline record (`GAME_BASELINE.md`, icon credit) is PR on `claude/arcade-baseline-record` (stacked on the app ID PR); the lockfile waits on Caleb's OK to run `npm install`. Next: the 1024 px icon (gap 7), which needs a sharp copy of the crab. App ID changed to `com.clawengineering.clawgames` (Caleb's OK, Dec 15) on `claude/app-id-clawengineering` (stacked on the pause PR). Support contact: clawengineering@gmail.com (on the privacy page). Quick Play without a solo option, and game time limits that don't count while the phone is locked: PR on `claude/quickplay-no-solo` (stacked on the baseline PR). **Caleb (Dec 16): all of these, plus the Porta Potty work below, are combined into one PR on `claude/clawgames-release-batch`; the separate PRs #114 to #121 are closed.**
-- Little Big City: faster growth in later cities on `claude/little-big-city-growth` (Caleb, Dec 19: an hour in he still couldn't swallow a block). PR #113 (merged Dec 15) added the cities, the 30× cap and endless upgrades.
+- Release push: [`RELEASE_READINESS.md`](RELEASE_READINESS.md) ranks the gaps between the arcade and the App Store. Merged Dec 16 in PR #122 (Caleb asked for one PR): Settings (gap 1), crash safety net (gap 2), privacy and credits pages (gap 3, contact clawengineering@gmail.com), pause when hidden (gap 6), App ID `com.clawengineering.clawgames`, the baseline record (gap 8), Quick Play without solo, and time limits that don't count while the phone is locked. Lockfile (gap 8): PR on `claude/arcade-lockfile`. Next: the 1024 px icon (gap 7), which needs a sharp copy of the crab; the CSP after testing rooms with it.
+- Little Big City: faster growth in later cities, PR #124 on `claude/little-big-city-growth` (Caleb, Dec 19: an hour in he still couldn't swallow a block). PR #113 (merged Dec 15) added the cities, the 30× cap and endless upgrades.
 - Porta Potty Racer: real air control (PR #111) and a flying-first balance with gaps and a long grind per stage (PR on `claude/potty-flight-balance`; tuned with `qa/potty-econ.mjs`). Next: the garage redesign (one upgrade at a time, a big cart that changes, clear values, a stage map).
 - Porta Potty Racer: PR on `claude/potty-egg-glide`: glide roll flipped (gas = nose up, brake = nose down), stage cards fit without side scrolling, and the brake-hold thank-you Easter egg (100 000 coins first time, 5 000 after).
 - The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.
