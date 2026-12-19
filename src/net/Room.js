@@ -127,6 +127,8 @@ export const mode = () => _mode;
 export const status = () => (_role === 'host' ? 'seated' : _status);
 /** A client lost its host and is trying to get it back. */
 export const reconnecting = () => !!_reconnect;
+/** Signaling health from claw-core: { strategy, open, total }. open 0 = no matchmaking relay reachable. */
+export const signal = () => (typeof T.signal === 'function' ? T.signal() : { strategy: null, open: null, total: null });
 /** Host: drinking mode on or off for the room, from the next result on. */
 export function setDrinking(on) {
     if (!isHost()) return;

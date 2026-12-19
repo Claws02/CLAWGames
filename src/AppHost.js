@@ -58,4 +58,25 @@ export const MINIGAME_PLACE_COINS = { 2: [0, 0], 3: [0, 0, 0], 4: [0, 0, 0, 0] }
 //   ],
 export const NET_APP_ID = 'claw-games';
 export const TURN_SERVERS = [];   // ← paste here (see above)
-export const RELEASE = { version: '0.1.0', turnServers: TURN_SERVERS };
+// Matchmaking (signaling) relays. Phones find each other through public Nostr
+// relays; once linked, game data goes phone to phone and never touches them.
+// Without this list Trystero picks 5 small hobby relays from the app name. This
+// list keeps those 5 (so a phone still on a cached older build can meet a new
+// one) and adds larger, busier relays from Trystero's own list, so a room still
+// forms when a few are down. Two phones meet if they share one relay.
+// qa/relays.mjs checks each one answers; the online CI job runs it daily.
+export const NOSTR_RELAYS = [
+    // larger relays (all from Trystero's built-in list)
+    'wss://relay.damus.io',
+    'wss://nos.lol',
+    'wss://purplerelay.com',
+    'wss://relay.nostr.place',
+    'wss://nostr.data.haus',
+    // the 5 Trystero picked for 'claw-games' before this list existed
+    'wss://hol.is',
+    'wss://relay.mostro.network',
+    'wss://koru.bitcointxoko.org',
+    'wss://hornetstorage.net/relay',
+    'wss://x.kojira.io',
+];
+export const RELEASE = { version: '0.1.0', turnServers: TURN_SERVERS, nostrRelays: NOSTR_RELAYS };

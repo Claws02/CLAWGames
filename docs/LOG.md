@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-19 · Steadier matchmaking (`claude/online-matchmaking`)
+
+- **Did:** Caleb wants rooms to connect any time and across networks (Dec 19). Rooms used to find each other only through the 5 small Nostr relays Trystero picked from the name `claw-games`; if they were down nobody could join, and the BitTorrent fallback never ran. Now: `NOSTR_RELAYS` in `src/AppHost.js` (5 larger relays from Trystero's own list, plus the old 5 so cached builds still meet new ones); claw-core #49 waits up to 6 s for a relay and falls back to torrent for real; a banner on the room screen when this phone can't reach any matchmaking relay (`Room.signal()`); `qa/relays.mjs` checks the list answers. Pins claw-core to #49's commit, which also brings claw-core main's 8 merged commits (TV screen mode, FINAL SCORE screen, repo standard).
+- **Verified:** claw-core `node net/transport.test.mjs` 13/13; `node --check` on every changed file. `qa/relays.mjs` can't reach the relays from the cloud session (its proxy blocks them), so it runs in the online CI job.
+- **Left:** Re-pin claw-core to its `main` once #49 merges. Cloudflare relay (TURN) with the monthly cap and the online CI job are their own PRs.
+
 ## 2026-12-19 · Lockfile (`claude/arcade-lockfile`, release gap 8)
 
 - **Did:** Caleb's OK (Dec 19): ran `npm install` and added `package-lock.json`. 95 packages, all from registry.npmjs.org, each with an integrity hash. The `^` ranges resolved to Capacitor 8.7.1 (core, cli, ios, android), splash-screen 8.0.2, status-bar 8.0.4. No change to `package.json`.

@@ -70,7 +70,32 @@ function _banner(text) {
     el.textContent = text;
 }
 
+// Matchmaking health. With every signaling relay unreachable, phones already
+// linked keep playing, but no new phone can find this room (and a joining phone
+// can't find its host). Say so once it has lasted a few seconds, and why.
+const SIGNAL_LOST_MS = 8000;
+let _sigDownSince = 0;
+function _watchSignal() {
+    // Only on the room screen: mid-game the banner would sit over the controls.
+    const onRoom = !!document.getElementById('scr-room') && !document.getElementById('scr-room').hidden;
+    const sig = Room.role() && onRoom ? Room.signal() : null;
+    const down = !!sig && sig.open === 0;
+    if (!down) { _sigDownSince = 0; return _signalBanner(null); }
+    _sigDownSince ||= Date.now();
+    if (Date.now() - _sigDownSince < SIGNAL_LOST_MS) return;
+    _signalBanner(Room.isHost()
+        ? "📡 This network can't reach the matchmaking servers. Players already in stay in; new phones can't join until it's back. Switching between Wi-Fi and cellular can help."
+        : "📡 This phone can't reach the matchmaking servers. Try switching between Wi-Fi and cellular, then join again.");
+}
+function _signalBanner(text) {
+    let el = $('net-signal');
+    if (!text) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'net-signal'; el.className = 'net-banner bfont'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.textContent = text;
+}
+
 export function init(show, goHome) {
+    setInterval(_watchSignal, 2000);
     _show = show; _home = goHome;
     Room.setScorer(pointsFor);
     prefill();
