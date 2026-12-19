@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-19 · Little Big City: grow faster in later cities
+
+- **Did:** Caleb: "once you've moved onto the next city, you get to get larger a bit faster. I have been unable to eat an entire block after an hour of playing and growing." A sim of a weaker, drifting player matched that: best size stuck under 10× after two hours, never a mall, castle or airport. Now each city after Downtown grows your hole faster (`Career.growthFor`: ×1.4 in Beach Town, then ×1.57, ×1.69, ×1.8 …, smaller steps each time), passed to the round as `createCity({ growth })` and applied only to players' holes, never the Rival. City Hall's city row says "grow +40%", and the Move button and move screen say how much faster the next city grows you. Arcade and online rounds don't pass `growth`, so they grow as before.
+- **Verified:** The same weaker player (`/tmp` sim, 150 rounds): first megastructure at 79 minutes (13 minutes into Beach Town; never before), best size 13.8× by 92 minutes and 25× by about three hours, without hitting the 30× cap every round. A flat +30% or +50% a city hit the cap within three hours, so the bonus tapers. `qa/hole-career.mjs` 80 checks all OK (5 new: the growth per city, tapering, a Beach Town round ends bigger on the same seed, no bonus without the career field, the Rival never gets it). jsdom screen run 37 checks all OK. Audit 0 FAIL. **Not run here:** `qa/hole.js` and smoke (no Playwright browser).
+- **Left:** Feel on a phone: is Beach Town fast enough, and does Downtown itself need a little more? (Not changed: Caleb asked for after the move.)
+
 ## 2026-12-16 · One PR for the release work (`claude/clawgames-release-batch`)
 
 - **Did:** Caleb asked for all open CLAWGames PRs in one. The branch holds #114 to #120 (they were already stacked) and #121 (Porta Potty Racer) merged in; the only clash was this log's top entries, kept both. #114 to #121 closed in favour of the combined PR.
