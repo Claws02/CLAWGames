@@ -726,6 +726,7 @@ body.tv #tv-seats { display: grid; grid-template-columns: repeat(auto-fill, minm
 .a2hs-x { border: none; background: none; font-size: 18px; font-weight: 900; padding: 6px; color: var(--ink); }
 
 /* ---------- Play Together: a phone that lost its host; seats whose phone dropped off ---------- */
+#net-signal { top: auto; bottom: 0; padding: 8px 12px calc(env(safe-area-inset-bottom) + 8px); font-size: 16px; }
 .net-banner { position: fixed; left: 0; right: 0; top: 0; z-index: 1900; padding: calc(env(safe-area-inset-top) + 8px) 12px 8px; background: #ff9f1c; color: #1a0d24; text-align: center; font-size: 18px; letter-spacing: .5px; box-shadow: 0 4px 16px rgba(0,0,0,.35); }
 .st-row.away { opacity: .55; }
 .st-row.away small { margin-left: 4px; opacity: .8; }
