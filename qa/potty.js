@@ -2,7 +2,7 @@
 // PORTA POTTY RACER (src/games/potty/): the SOLO hill-climb with upgrades.
 //   1. The engine: the same stage is the same hill; with no upgrades the bot
 //      runs dry well short of the first flag (upgrades matter); with every
-//      upgrade maxed it clears all five (every stage can be beaten); a ramp
+//      upgrade maxed it clears all nine (every stage can be beaten); a ramp
 //      sends it flying and bigger wings fly further; landing on the roof
 //      ends the run; a fuel can refills the tank.
 //   2. The garage: listed in SOLO, stage 1 open and the rest locked, a buy
@@ -37,7 +37,7 @@ const SHOTS = process.env.QA_SHOTS || '';
     const eng = await page.evaluate(() => import('/src/games/potty/Sim.js').then(S => {
         const drive = (si, lv) => { const r = S.createRun(si, lv); while (!r.over && r.t < 300) { S.step(r, 1 / 60, S.pilotInput(r)); r.events.length = 0; if (!isFinite(r.body.x + r.body.y + r.body.a)) return { over: 'NaN', dist: 0 }; } return { over: r.over || 'time', dist: Math.round(r.dist) }; };
         const same = S.STAGES.every(st => [3, 77.7, 240].every(x => S.ground(st, x) === S.ground(st, x)));
-        const max = { engine: 5, wheels: 5, susp: 5, fuel: 5, wings: 5, rocket: 5 };
+        const max = Object.fromEntries(S.UPGRADES.map(u => [u.id, S.MAX_LEVEL]));
         const zero = S.STAGES.map((_, i) => drive(i, {})), maxed = S.STAGES.map((_, i) => drive(i, max));
         // Off the first ramp with small and big wings: how far does it fly?
         // Stage 1 with the bot flying: longest flight with no wings vs. maxed wings.
@@ -60,7 +60,7 @@ const SHOTS = process.env.QA_SHOTS || '';
     // (0.45, was 0.4: with real air control the bot lands its first flights better)
     ok(eng.zero.every(z => z.over !== 'finish') && eng.zero[0].dist < eng.len0 * 0.45, `   no upgrades: the bot stops well short of every flag (${eng.zero.map(z => `${z.over} ${z.dist}m`).join(' · ')})`);
     ok(eng.flights[0] >= 14 && eng.flights[1] > eng.flights[0] * 1.5, `   the ramps send it flying, and bigger wings fly further (${eng.flights.join(' m → ')} m)`);
-    ok(eng.maxed.every(z => z.over === 'finish'), `   every upgrade maxed: the bot clears all five stages (${eng.maxed.map(z => `${z.over} ${z.dist}m`).join(' · ')})`);
+    ok(eng.maxed.every(z => z.over === 'finish'), `   every upgrade maxed: the bot clears all nine stages (${eng.maxed.map(z => `${z.over} ${z.dist}m`).join(' · ')})`);
     ok(eng.flip === 'flip', `   landing on the roof ends the run (${eng.flip})`);
     ok(eng.refill, `   a fuel can fills the tank; first-level costs ${eng.costs}`);
 
@@ -73,7 +73,7 @@ const SHOTS = process.env.QA_SHOTS || '';
     ok(await page.evaluate(() => !!document.querySelector('[data-go="solo"]')), '2. the SOLO screen is there');
     await openGarage();
     const g1 = await page.evaluate(() => ({ stages: document.querySelectorAll('.pr-stage').length, locked: document.querySelectorAll('.pr-stage.lock').length, bank: document.getElementById('pr-bank').textContent, buyOff: document.querySelector('[data-up=engine]').classList.contains('no') }));
-    ok(g1.stages === 5 && g1.locked === 4, `   5 stages, 4 locked (${g1.stages}, ${g1.locked})`);
+    ok(g1.stages === 9 && g1.locked === 8, `   9 stages, 8 locked (${g1.stages}, ${g1.locked})`);
     ok(/0/.test(g1.bank) && g1.buyOff, `   no coins: the buttons are off (${g1.bank})`);
     await page.click('.pr-stage[data-si="2"]', { force: true });
     ok(await page.evaluate(() => document.querySelector('.pr-stage.on').dataset.si === '0'), '   a locked stage can\'t be picked');

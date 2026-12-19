@@ -37,7 +37,30 @@ export const STAGES = [
         sky: ['#070b22', '#26315e'], hill: '#353f68', far: '#252d52', ground: '#555968', top: '#b9bcc8', deco: 'moon' },
     { id: 'volcano', name: 'Volcano Run', icon: '🌋', len: 1450, g: 12, grip: 1.05, rho: 1, amp: [31, 9, 0.6], wave: [60, 21, 8], can: 250, coin: 30, pay: 0.35, seed: 53, ramp: [4.8, 6.6], gap: [38, 62], pit: 'lava',
         sky: ['#2a1220', '#d8582e'], hill: '#4e2729', far: '#6e3328', ground: '#2d2424', top: '#e2552c', deco: 'volcano' },
+    // Stages 6 to 9 (Dec 19): the upper upgrade levels (5 to 7) are what these ask for.
+    { id: 'beach', name: 'Boardwalk Beach', icon: '🏖️', len: 1700, g: 12, grip: 0.75, rho: 1, amp: [24, 7, 0.5], wave: [70, 24, 9], can: 440, coin: 34, pay: 1.4, seed: 61, ramp: [5, 6.8], gap: [80, 110], scan: 150, pit: 'sea',
+        sky: ['#3fb6e8', '#e6f8ff'], hill: '#f0d49a', far: '#7fd0e0', ground: '#d9b27a', top: '#f6e2b0', deco: 'beach' },
+    { id: 'jungle', name: 'Jungle Canopy', icon: '🌴', len: 1600, g: 12, grip: 0.95, rho: 1.05, amp: [36, 10, 0.7], wave: [58, 20, 8], can: 300, coin: 38, pay: 2.0, seed: 71, ramp: [5.2, 7], gap: [55, 85], scan: 150, pit: 'river',
+        sky: ['#6cc29a', '#e4f7d8'], hill: '#2f7a46', far: '#4f9d63', ground: '#5a3d26', top: '#3fae4a', deco: 'jungle' },
+    { id: 'city', name: 'Neon Rooftops', icon: '🌃', len: 1700, roofs: true, g: 12, grip: 1.0, rho: 1, amp: [30, 8, 0], wave: [90, 30, 10], can: 240, coin: 42, pay: 2.2, seed: 83, ramp: [5, 7], gap: [80, 110], scan: 150, pit: 'street',
+        sky: ['#140b33', '#5b2a7a'], hill: '#2a1f4d', far: '#3b2c66', ground: '#3a3d4a', top: '#8a8fa3', deco: 'city' },
+    { id: 'sky', name: 'Sky Islands', icon: '☁️', len: 1900, g: 10, grip: 0.9, rho: 1.15, amp: [34, 10, 0.6], wave: [70, 24, 9], can: 280, coin: 50, pay: 1.6, seed: 97, ramp: [5.5, 7.5], gap: [80, 100], gapFrom: 0, scan: 150, pit: 'cloud',
+        sky: ['#4f8fe6', '#ffe1f0'], hill: '#b9d8ff', far: '#d6e8ff', ground: '#8a7a9e', top: '#7fd36a', deco: 'sky' },
 ];
+
+// Vehicles: bought once, kept for good; the upgrades are shared (they're bolted onto whichever you drive).
+// mul scales stats(): torque/vmax (the ground), wing (lift), span (glide: induced drag falls with span², and the drawn wings),
+// prop (push in the air), drag (the body's own drag), grip, k/c (suspension), tank. need: the stage (index) that has to be open first.
+export const VEHICLES = [
+    { id: 'classic', name: 'Classic Potty', icon: '🚽', cost: 0, need: 0, good: 'A bit of everything', bad: '', mul: {} },
+    { id: 'turbo', name: 'Turbo Throne', icon: '🏎️', cost: 4000, need: 1, good: 'Fastest on the ground', bad: 'Stubby wings: short glides',
+        mul: { torque: 1.3, vmax: 1.32, wing: 0.7, span: 0.65, prop: 1.1, tank: 0.9, drag: 1.1 } },
+    { id: 'monster', name: 'Monster Dunny', icon: '🛻', cost: 7000, need: 2, good: 'Grips anything, soft landings, big tank', bad: 'Slow top speed, heavy wings',
+        mul: { grip: 1.5, k: 1.15, c: 1.35, torque: 1.3, vmax: 0.88, tank: 1.35, wing: 0.85, span: 0.9 } },
+    { id: 'glider', name: 'Sky Loo', icon: '🛩️', cost: 12000, need: 3, good: 'Glides furthest by far', bad: 'Slow on the ground',
+        mul: { wing: 1.35, span: 1.6, prop: 1.15, drag: 0.75, vmax: 0.85, torque: 0.85, grip: 0.95 } },
+];
+export const vehicle = id => VEHICLES.find(v => v.id === id) || VEHICLES[0];
 
 export const UPGRADES = [
     { id: 'engine', name: 'Engine', icon: '⚙️', what: 'more push and a higher top speed' },
@@ -61,6 +84,7 @@ export const flagBonus = si => 150 * (si + 1);
 export const GOALS = {
     field: { fly: 50, coins: 400 }, dunes: { fly: 60, coins: 750 }, snow: { fly: 55, coins: 1100 },
     moon: { fly: 120, coins: 1300 }, volcano: { fly: 80, coins: 1900 },
+    beach: { fly: 100, coins: 4000 }, jungle: { fly: 95, coins: 5000 }, city: { fly: 120, coins: 7500 }, sky: { fly: 140, coins: 5000 },
 };
 export const starBonus = si => 100 * (si + 1);
 /** Which of a stage's three goals this run met: [flag, flight, coins]. */
@@ -71,10 +95,10 @@ export const goalsMet = run => {
 const COSTS = [190, 560, 1600, 4000, 8800, 15000, 24000];
 export const cost = (id, level) => (level >= maxLevel(id) ? null : Math.round(COSTS[level] * (id === 'rocket' ? 1.3 : 1)));
 
-/** What a set of upgrade levels ({engine: 2, ...}) adds up to. */
-export function stats(lv = {}) {
+/** What a set of upgrade levels ({engine: 2, ...}) adds up to, on a vehicle (VEHICLES id; the Classic Potty if none). */
+export function stats(lv = {}, veh) {
     const L = k => Math.max(0, Math.min(maxLevel(k), lv[k] | 0));
-    return {
+    const m = vehicle(veh).mul, s = {
         torque: 0.85 + 0.45 * L('engine'),       // per wheel
         vmax: 6.2 + 2.7 * L('engine'),           // m/s at the wheel rim
         grip: 0.85 + 0.15 * L('wheels'),
@@ -84,7 +108,10 @@ export function stats(lv = {}) {
         span: 0.7 + 0.3 * L('wings'),            // drawn half-span, metres
         prop: 1.8 + 0.95 * L('engine'),          // propeller push in the air
         boost: L('rocket') ? 1.2 + 0.9 * L('rocket') : 0,   // seconds of rocket
+        drag: 1,                                  // the body's own drag (x BODYD)
     };
+    for (const k in m) s[k] *= m[k];
+    return s;
 }
 
 // ---- the hills and the ramps --------------------------------------------------
@@ -105,6 +132,10 @@ function _lat(st) {
 const _smooth = t => t * t * (3 - 2 * t);
 /** Height of the hills alone at x (metres), before the gaps are cut. Flat for the start line, harder further along. */
 function _hills(st, x) {
+    if (st.roofs) return _roofs(st, x);
+    return _noise(st, x);
+}
+function _noise(st, x) {
     const lat = _lat(st);
     const start = _smooth(Math.max(0, Math.min(1, (x - 14) / 34)));
     const ramp = 0.3 + 0.7 * Math.min(1, Math.max(0, x) / st.len);
@@ -115,6 +146,28 @@ function _hills(st, x) {
         h += (a + (b - a) * (1 - Math.cos(f * Math.PI)) / 2) * st.amp[o] * ramp;
     }
     return h * start;
+}
+// Neon Rooftops: the hills cut into flat roofs, one per building (12 to 40 m wide). A roof higher than the last one is
+// reached up a slanted roof (at least 8 m long); a lower one is a short drop. Gaps between buildings (the street) come from gaps() as usual.
+const _blocks = new Map();
+function _roofList(st) {
+    let l = _blocks.get(st.id);
+    if (l) return l;
+    l = []; const r = _rng(st.seed * 17 + 3);
+    for (let x = -60; x < st.len + 400;) { const w = 12 + r() * 28; l.push({ x0: x, x1: x + w, h: Math.round(_noise(st, x + w / 2) * 2) / 2 }); x += w; }
+    _blocks.set(st.id, l);
+    return l;
+}
+function _roofs(st, x) {
+    return _roofAt(st, x) * _smooth(Math.max(0, Math.min(1, (x - 14) / 34)));   // (flat for the start line, like the hills)
+}
+function _roofAt(st, x) {
+    const l = _roofList(st);
+    let i = 0; while (i < l.length - 1 && l[i].x1 <= x) i++;
+    const b = l[i], p = l[i - 1];
+    if (!p || p.h === b.h) return b.h;
+    const w = p.h < b.h ? Math.max(8, (b.h - p.h) * 2.6) : 1, u = (x - b.x0) / w;      // (up: a slope of 1 in 2.6 at most)
+    return u >= 1 ? b.h : p.h + (b.h - p.h) * _smooth(Math.max(0, u));
 }
 // Gaps: after most ramps (not the first), the ground drops away into a pit for `w` metres, past the ramp's landing zone
 // starting 3 m beyond its lip. Steep walls, PIT_D deep.
@@ -137,7 +190,7 @@ export function gaps(st) {
     return list;
 }
 /** Forget the stages' cached layouts (for tuning tools that change a stage's numbers). */
-export function resetLayouts() { _lattice.clear(); _ramps.clear(); _gaps.clear(); }
+export function resetLayouts() { _lattice.clear(); _ramps.clear(); _gaps.clear(); _blocks.clear(); }
 /** The gap at x, if any. */
 export const gapAt = (st, x) => gaps(st).find(g => x > g.x0 && x < g.x1) || null;
 /** Height of the ground at x without the ramps: the hills, with each gap cut down into a pit. */
@@ -162,7 +215,7 @@ export function ramps(st) {
         // Only where the hill is level or falling away, so the lip launches into open air
         // (a ramp on a climb leaves a notch the cart gets stuck in).
         let at = list.length || st.id !== 'field' ? null : 24;   // stage 1's first ramp is early, on the flat start
-        for (let q = x; at == null && q < x + 45; q += 3) {
+        for (let q = x; at == null && q < x + (st.scan || 45); q += 3) {      // (scan: how far to look for level ground; the later stages look further)
             const w = q + 6, t0 = _hills(st, w), tl = _hills(st, w + len), tf = _hills(st, w + len + 14);
             if (tl - t0 < 0.6 && tf - tl < 0.4 && Math.abs(_hills(st, w + len * 0.5) - (t0 + tl) / 2) < 1.2) at = w;
         }
@@ -206,12 +259,12 @@ const KI_SPAN = 0.7;
 // Hands off, the tail trims the nose TRIM radians above the flight path (with the wings out): the angle that glides furthest.
 const TRIM = 0.24;
 
-export function createRun(si, lv = {}) {
-    const st = STAGES[si], s = stats(lv), x0 = 6;
+export function createRun(si, lv = {}, veh = 'classic') {
+    const st = STAGES[si], s = stats(lv, veh), x0 = 6;
     const gy = ground(st, x0);
     const by = gy + R + REST + 0.5 - 0.06;
     const run = {
-        si, stage: st, lv: { ...lv }, s, t: 0, x0,
+        si, stage: st, lv: { ...lv }, veh: vehicle(veh).id, s, t: 0, x0,
         body: { x: x0, y: by, a: 0, vx: 0, vy: 0, w: 0 },
         wheels: ANCH.map(([lx]) => ({ x: x0 + lx, y: gy + R, vx: 0, vy: 0, spin: 0, ang: 0, ground: true })),
         fuel: s.tank, boost: s.boost, coins: 0, bonus: 0, dist: 0, over: null,
@@ -327,7 +380,7 @@ function _sub(run, h, inp) {
             let cl = aa < STALL ? CLA * aa : CLA * STALL * Math.max(0.25, 1 - (aa - STALL) * 1.6);
             if (aa > Math.PI / 2) cl = 0;                     // flying backwards: no lift
             cl *= Math.sign(aoa);
-            const ki = KI * (KI_SPAN / s.span) ** 2, lift = q * area * cl, drag = q * (area * (CD0 + ki * cl * cl) + BODYD);
+            const ki = KI * (KI_SPAN / s.span) ** 2, lift = q * area * cl, drag = q * (area * (CD0 + ki * cl * cl) + BODYD * s.drag);
             fx += -uy * lift - ux * drag; fy += ux * lift - uy * drag;
             // The tail turns it into the wind; spin is damped by the air.
             tq += (-STAB * V2 * st.rho * Math.sin(aoa - TRIM * wingOn) * (0.4 + wingOn) - 0.25 * V * st.rho * b.w) * (spin ? 1 - k : 1);      // (the tail trims it to its best glide, a little nose up)
