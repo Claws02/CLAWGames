@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-19 · Online CI job (`claude/online-ci`)
+
+- **Did:** `.github/workflows/online.yml` (this repo had no CI on `main`): unit (`qa/relay.mjs`, claw-core `net/transport.test.mjs`), relays (`qa/relays.mjs`, every `NOSTR_RELAYS` entry answers), and netreal. `qa/netreal.js`: two browsers meet through the real public Nostr relays, play over a local coturn with direct links forbidden (`?ice=relay`), check with `getStats` that every link is relayed, then kill the relay for 15 s and check the guest rejoins by itself with the same seat and points and a second round plays. The loopback probes `together.js` and `rejoin.js` run after it. Runs on online-code PRs, on `main`, daily, and by hand. Phone test list for two networks in `docs/TURN.md`.
+- **Verified:** `node --check`; the workflow parses. Not run here: the cloud session has no browser and its proxy blocks the relays, so the first run is on this PR.
+- **Left:** Caleb's phone test on Wi-Fi and cellular once the relay is on.
+
 ## 2026-12-19 · Cloudflare relay with a monthly cap (`claude/cloudflare-relay`)
 
 - **Did:** Caleb picked Cloudflare (Dec 19) and asked for a cap at the free 1,000 GB, after which rooms fall back to direct links with a message. `cloudflare/turn-worker/`: a Worker that keeps the TURN key secret, hands out 6-hour credentials, reads the month's relay egress from Cloudflare's analytics API (cached 10 min) and stops at `CAP_GB` (900), failing closed if usage can't be read; only the website and app origins may ask. `src/net/Relay.js`: fetches credentials per join (4 s at most), caches them until 10 min before expiry, and falls back to direct links on cap or error; `Room.js` routes every link through it. Join-stall hint says when the relay is used up. `docs/TURN.md` rewritten; setup steps in the Worker's README. QA-only `?turn=…&ice=relay` on localhost for the CI relay-only match.

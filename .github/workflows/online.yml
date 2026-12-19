@@ -1,0 +1,97 @@
+# Online play: does a room still connect, over real networks?
+#
+# - unit:    the relay Worker and page code against fake Cloudflare APIs, and
+#            claw-core's NetTransport fallback (no network)
+# - relays:  every matchmaking relay in NOSTR_RELAYS answers (real network)
+# - netreal: two browsers meet over real public relays and play over a local
+#            TURN server with direct links forbidden, then the relay dies and
+#            comes back (qa/netreal.js); plus the loopback room probes
+#
+# Runs on PRs that touch online code, on main, daily (relays come and go), and
+# by hand from the Actions tab.
+name: Online play
+
+on:
+  pull_request:
+    paths:
+      - 'src/net/**'
+      - 'src/arcade/Together.js'
+      - 'src/AppHost.js'
+      - 'src/claw-core'
+      - 'cloudflare/**'
+      - 'qa/net*.js'
+      - 'qa/relay*.mjs'
+      - 'qa/together.js'
+      - 'qa/rejoin.js'
+      - '.github/workflows/online.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/net/**'
+      - 'src/AppHost.js'
+      - 'src/claw-core'
+      - 'cloudflare/**'
+  schedule:
+    - cron: '0 13 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Relay Worker and page side (fake Cloudflare)
+        run: node qa/relay.mjs
+      - name: claw-core NetTransport fallback
+        run: node src/claw-core/net/transport.test.mjs
+
+  relays:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Matchmaking relays answer
+        run: node qa/relays.mjs
+
+  netreal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: coturn (local TURN server)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q coturn
+          sudo systemctl stop coturn || true
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Static server
+        run: |
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+      - name: Real room over the relay alone, relay drop and rejoin
+        run: node qa/netreal.js
+      - name: Loopback room probes (together, rejoin)
+        if: always()
+        run: |
+          node qa/together.js
+          node qa/rejoin.js

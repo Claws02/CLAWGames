@@ -36,8 +36,22 @@ Before two phones can link (directly or through the relay), they find each other
 through public Nostr relays (`NOSTR_RELAYS` in `src/AppHost.js`). `qa/relays.mjs`
 checks they answer; the room screen shows a banner when this phone can't reach any.
 
-## Checking it on phones
+## Checking it on phones (about 10 minutes, two phones)
 
-Test-sheet line 12 in `ONLINE_AUDIT.md`: one phone on mobile data joins a room on Wi-Fi.
-The online CI job proves a whole match over a relay alone (a local TURN server with
-direct links forbidden), which no phone test can force.
+The online CI job (`.github/workflows/online.yml`, `qa/netreal.js`) proves a whole match
+over a relay alone, real matchmaking included, and a relay drop and rejoin. Only phones
+prove carrier networks. Use the website link, after the relay is turned on:
+
+1. **Wi-Fi + cellular:** phone A on home Wi-Fi hosts; phone B with Wi-Fi **off** (cellular)
+   joins by code. B is seated within about 20 s. Play one round; both see the same result.
+2. **Two cellular phones:** both with Wi-Fi off. Same as 1.
+3. **Lock and come back:** in the room, lock phone B for 30 s, unlock. B shows
+   "Reconnecting…" then "Back in the room!" with its points.
+4. **Switch networks mid-room:** on phone B turn Wi-Fi on (or off) between rounds. B comes
+   back by itself within a minute, same seat.
+5. **Host drops:** lock phone A (the host) for 30 s. B stays in the room and finds the host
+   again when A unlocks; the next round plays.
+6. **Guest Wi-Fi** (if you can): a guest or school network on one phone, home Wi-Fi on the
+   other. Same as 1.
+
+If 1 or 2 fails with "Still looking for that room", check the Worker answers (README step 6).
