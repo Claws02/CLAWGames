@@ -20,6 +20,8 @@ html, body { margin: 0; height: 100%; background: #0e1628; color: #fff; font-fam
 </head>
 <body>
 <div id="host"></div>
+<!-- The sound engine lives in the claw-core submodule, which a raw view of this repo can't serve: a silent stand-in. -->
+<script type="importmap">{ "imports": { "../src/claw-core/engine/AudioManager.js": "./potty-preview-audio.js" } }</script>
 <script type="module">
 const q = new URLSearchParams(location.search);
 if (q.has('demo')) {
