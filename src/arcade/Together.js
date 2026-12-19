@@ -272,7 +272,12 @@ async function _join() {
         _show('room'); _paintRoom();
         // Nobody answering is the common failure: wrong code, or the host's
         // network can't be reached peer-to-peer.
-        setTimeout(() => { if (Room.role() === 'client' && Room.status() === 'seeking') $('room-hint').textContent = "Still looking for that room. Is the host's screen on? Check the code, or refresh this page and join again."; }, 12000);
+        setTimeout(() => {
+            if (Room.role() !== 'client' || Room.status() !== 'seeking') return;
+            $('room-hint').textContent = Room.relayState() === 'cap'
+                ? "Still looking for that room. The relay that links phones on different networks is used up for this month, so join the host's Wi-Fi if you can."
+                : "Still looking for that room. Is the host's screen on? Check the code, or refresh this page and join again.";
+        }, 12000);
     } catch (e) { _hint("Couldn't join. Check the code and your connection."); }
 }
 

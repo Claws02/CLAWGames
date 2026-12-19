@@ -61,6 +61,7 @@
 // The host can switch drinking mode on and off at any time (setDrinking).
 // ============================================================
 import * as T from '../claw-core/net/NetTransport.js';
+import * as Relay from './Relay.js';
 import { soloRoundMs, MG_PARALLEL, MG_SOLO_MS } from '../claw-core/config/MinigameRegistry.js';
 import * as Drinks from '../arcade/Drinks.js';
 
@@ -212,7 +213,7 @@ export async function host(names, opts = {}) {
         _totals = _seats.map(() => 0);
     }
     _wire();
-    await T.connect(snap ? snap.code : T.makeRoomCode());
+    await _connect(snap ? snap.code : T.makeRoomCode());
     _tick = setInterval(_hostTick, TICK_MS);
     _save();
     _emit('roster', seats());
@@ -226,10 +227,18 @@ export async function join(roomCode, names, opts = {}) {
     _chars = _charList(opts.chars, _name.length);
     _status = 'seeking';
     _wire();
-    await T.connect(T.normaliseCode(roomCode));
+    await _connect(T.normaliseCode(roomCode));
     _hello();   // the host may already be here
     _tick = setInterval(_clientTick, TICK_MS);
 }
+
+// Every link goes through here: STUN, plus the Cloudflare relay when it's set up
+// and has credit this month (Relay.js). The loopback transport needs neither.
+async function _connect(code) {
+    await T.connect(code, T.forcedStrategy() === 'local' ? {} : await Relay.connectOpts());
+}
+/** The relay's state for the room screen: 'on' | 'cap' | 'off' | 'error' | 'unknown'. */
+export const relayState = () => Relay.state();
 
 function _hello(target) { _send(MSG.HELLO, { names: _name, chars: _chars, caps: CAPS, pid: _pid(), proto: PROTO }, target); }
 
@@ -637,7 +646,7 @@ async function _rejoin() {
     try {
         await T.disconnect();
         if (gone()) return;
-        await T.connect(c);
+        await _connect(c);
         if (gone()) { await T.disconnect(); return; }
         if (_role === 'client') _hello();
     } catch (e) { /* again on the next tick */ }

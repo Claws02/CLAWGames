@@ -1,47 +1,43 @@
-# Turning on a TURN relay
+# The relay for phones on different networks (TURN)
 
 Phones in a room talk to each other directly over WebRTC. Public STUN servers help
-them find a direct path, and that works on most home WiFi. It fails when there is no
+them find a direct path, and that works on most home Wi-Fi. It fails when there is no
 direct path:
 
 - a phone on mobile data (carrier NAT);
-- a guest WiFi or mesh router that keeps devices apart ("AP/client isolation");
+- a guest Wi-Fi or mesh router that keeps devices apart ("AP/client isolation");
 - some office and school networks.
 
 A **TURN relay** is the fallback: when a direct path can't be found, that phone's
-traffic goes through the relay instead. A room's traffic is tiny (a ghost-heavy time
-trial is about 9 KB/s per phone), so a free tier covers game nights.
+traffic goes through the relay instead.
 
-## Steps
+## How CLAW Games does it (Caleb's pick, Dec 19, 2026: Cloudflare)
 
-1. Sign up with a TURN provider that has a free tier, for example
-   [Metered](https://www.metered.ca/stun-turn) ("Open Relay" / free plan) or Cloudflare
-   Realtime TURN. Create a credential.
-2. Copy its server list: `urls`, `username` and `credential`, usually two or three
-   entries (UDP, TCP and TLS on 443).
-3. Paste them into `TURN_SERVERS` in `src/AppHost.js`:
+- **Cloudflare Realtime TURN**, through CLAW's own Worker in `cloudflare/turn-worker/`.
+  The relay key stays in Cloudflare; the game only knows the Worker's address
+  (`TURN_CREDENTIALS_URL` in `src/AppHost.js`).
+- Each phone gets credentials that last 6 hours (`src/net/Relay.js` asks once per join and
+  reuses them).
+- **Monthly cap:** the Worker reads the month's relay egress from Cloudflare's analytics
+  API and stops handing out credentials at `CAP_GB` (900 GB; the free allowance is
+  1,000 GB a month). After that, rooms still form directly; a phone that needs the relay
+  is told it's used up for the month. If usage can't be read, the Worker hands out no relay
+  rather than risk the cap.
+- **How much play that is** (estimate from the game's own message sizes, not measured):
+  racing rounds are the heaviest. Four phones that all need the relay, racing nonstop,
+  use roughly 0.07 GB an hour; a full 12-phone room roughly 0.8 GB an hour. So 900 GB
+  is well over 1,000 hours of the worst case.
 
-   ```js
-   export const TURN_SERVERS = [
-       { urls: 'turn:global.relay.example.com:80', username: 'USER', credential: 'PASS' },
-       { urls: 'turns:global.relay.example.com:443?transport=tcp', username: 'USER', credential: 'PASS' },
-   ];
-   ```
+Setup steps (Cloudflare account, TURN key, Worker, check): `cloudflare/turn-worker/README.md`.
 
-4. Ship it as usual (one PR, merge, check the Pages build).
+## Matchmaking is separate
 
-`src/claw-core/net/NetTransport.js` already passes these to every room, after Google's and
-Twilio's public STUN. `qa/hosttools.js` checks that a pasted server reaches the room's
-WebRTC config.
+Before two phones can link (directly or through the relay), they find each other
+through public Nostr relays (`NOSTR_RELAYS` in `src/AppHost.js`). `qa/relays.mjs`
+checks they answer; the room screen shows a banner when this phone can't reach any.
 
-## The catch
+## Checking it on phones
 
-The browser has to have the credentials, so **anyone who opens the site can read them**.
-That's normal for a static site, but:
-
-- use a free tier, or a plan with a hard monthly cap;
-- prefer a credential you can rotate, and rotate it if usage looks wrong;
-- never use a key tied to a card with no spending cap.
-
-To check it works, use test-sheet line 12 in `ONLINE_AUDIT.md`: one phone on mobile
-data joins a room on WiFi.
+Test-sheet line 12 in `ONLINE_AUDIT.md`: one phone on mobile data joins a room on Wi-Fi.
+The online CI job proves a whole match over a relay alone (a local TURN server with
+direct links forbidden), which no phone test can force.

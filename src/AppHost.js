@@ -48,10 +48,9 @@ export const MINIGAME_PLACE_COINS = { 2: [0, 0], 3: [0, 0, 0], 4: [0, 0, 0, 0] }
 // only, which roughly one network in ten cannot get through (see DESIGN §4):
 // a phone on mobile data, or a guest WiFi that keeps devices apart.
 //
-// TURN: paste your provider's servers here and every room uses them as a
-// fallback (claw-core NetTransport puts them after public STUN). The browser
-// needs the credentials, so they are public: use a free tier or a key you can
-// rotate, never one tied to a card with no cap. docs/TURN.md has the steps.
+// TURN_SERVERS: fixed TURN servers, for a provider without a Worker. Not used
+// now: TURN_CREDENTIALS_URL below (the Cloudflare relay) replaces it, because a
+// server listed here is public to anyone who opens the page. docs/TURN.md.
 //   turnServers: [
 //       { urls: 'turn:global.relay.example.com:80', username: 'USER', credential: 'PASS' },
 //       { urls: 'turns:global.relay.example.com:443?transport=tcp', username: 'USER', credential: 'PASS' },
@@ -79,4 +78,9 @@ export const NOSTR_RELAYS = [
     'wss://hornetstorage.net/relay',
     'wss://x.kojira.io',
 ];
-export const RELEASE = { version: '0.1.0', turnServers: TURN_SERVERS, nostrRelays: NOSTR_RELAYS };
+// The Cloudflare relay (TURN). This is the address of CLAW's own Worker
+// (cloudflare/turn-worker/), not a key: the key stays in Cloudflare. The Worker
+// hands each phone credentials for a few hours and stops at the monthly cap.
+// Empty = no relay (direct links only). Steps: cloudflare/turn-worker/README.md.
+export const TURN_CREDENTIALS_URL = '';   // e.g. 'https://claw-turn.<your-subdomain>.workers.dev/ice'
+export const RELEASE = { version: '0.1.0', turnServers: TURN_SERVERS, nostrRelays: NOSTR_RELAYS, turnCredentialsUrl: TURN_CREDENTIALS_URL };

@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-19 · Cloudflare relay with a monthly cap (`claude/cloudflare-relay`)
+
+- **Did:** Caleb picked Cloudflare (Dec 19) and asked for a cap at the free 1,000 GB, after which rooms fall back to direct links with a message. `cloudflare/turn-worker/`: a Worker that keeps the TURN key secret, hands out 6-hour credentials, reads the month's relay egress from Cloudflare's analytics API (cached 10 min) and stops at `CAP_GB` (900), failing closed if usage can't be read; only the website and app origins may ask. `src/net/Relay.js`: fetches credentials per join (4 s at most), caches them until 10 min before expiry, and falls back to direct links on cap or error; `Room.js` routes every link through it. Join-stall hint says when the relay is used up. `docs/TURN.md` rewritten; setup steps in the Worker's README. QA-only `?turn=…&ice=relay` on localhost for the CI relay-only match.
+- **Verified:** `node qa/relay.mjs` 31/31 (Worker against fake Cloudflare APIs: cap, fail closed, origin, port-53 cleanup, usage caching, month rollover; page side: caching, expiry refresh, cap, unreachable Worker, junk servers, QA params ignored off localhost). `node --check` on changed files. Not run against the real Cloudflare APIs (needs Caleb's account): the README's step 6 is that check.
+- **Left:** Caleb's Cloudflare setup, then the Worker address in `TURN_CREDENTIALS_URL`. The online CI job (relay-only match, drop and reconnect).
+
 ## 2026-12-19 · Steadier matchmaking (`claude/online-matchmaking`)
 
 - **Did:** Caleb wants rooms to connect any time and across networks (Dec 19). Rooms used to find each other only through the 5 small Nostr relays Trystero picked from the name `claw-games`; if they were down nobody could join, and the BitTorrent fallback never ran. Now: `NOSTR_RELAYS` in `src/AppHost.js` (5 larger relays from Trystero's own list, plus the old 5 so cached builds still meet new ones); claw-core #49 waits up to 6 s for a relay and falls back to torrent for real; a banner on the room screen when this phone can't reach any matchmaking relay (`Room.signal()`); `qa/relays.mjs` checks the list answers. Pins claw-core to #49's commit, which also brings claw-core main's 8 merged commits (TV screen mode, FINAL SCORE screen, repo standard).
