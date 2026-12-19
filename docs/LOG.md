@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-19 · Lockfile (`claude/arcade-lockfile`, release gap 8)
+
+- **Did:** Caleb's OK (Dec 19): ran `npm install` and added `package-lock.json`. 95 packages, all from registry.npmjs.org, each with an integrity hash. The `^` ranges resolved to Capacitor 8.7.1 (core, cli, ios, android), splash-screen 8.0.2, status-bar 8.0.4. No change to `package.json`.
+- **Verified:** game audit 0 FAIL, 1 WARN (X4, no CSP); the lockfile warning (X7) is gone. `node scripts/build-web.js` still builds.
+- **Left:** gap 7, the 1024 px icon (needs a sharp copy of the crab); the CSP after testing rooms with it.
+
 ## 2026-12-16 · One PR for the release work (`claude/clawgames-release-batch`)
 
 - **Did:** Caleb asked for all open CLAWGames PRs in one. The branch holds #114 to #120 (they were already stacked) and #121 (Porta Potty Racer) merged in; the only clash was this log's top entries, kept both. #114 to #121 closed in favour of the combined PR.
