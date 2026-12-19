@@ -11,8 +11,9 @@
 // into its own glide.
 //
 //   STAGES / UPGRADES / cost(id, level)      what the garage sells and unlocks
-//   stats(levels)                            what the upgrade levels add up to
-//   createRun(stageIndex, levels)            a fresh run at the start line
+//   VEHICLES / vehicle(id)                   the rides (bought once; the upgrades fit them all)
+//   stats(levels, vehicle)                   what the upgrade levels add up to on a vehicle
+//   createRun(stageIndex, levels, vehicle)   a fresh run at the start line
 //   step(run, dt, {gas, brake, rocket})      advance; pushes run.events
 //   botInput(run)                            a simple driver
 //   pilotInput(run)                          a good pilot that looks ahead (autoplay, probe, economy check)
@@ -40,7 +41,7 @@ export const STAGES = [
     // Stages 6 to 9 (Dec 19): the upper upgrade levels (5 to 7) are what these ask for.
     { id: 'beach', name: 'Boardwalk Beach', icon: '🏖️', len: 1700, g: 12, grip: 0.75, rho: 1, amp: [24, 7, 0.5], wave: [70, 24, 9], can: 440, coin: 34, pay: 1.4, seed: 61, ramp: [5, 6.8], gap: [80, 110], scan: 150, pit: 'sea',
         sky: ['#3fb6e8', '#e6f8ff'], hill: '#f0d49a', far: '#7fd0e0', ground: '#d9b27a', top: '#f6e2b0', deco: 'beach' },
-    { id: 'jungle', name: 'Jungle Canopy', icon: '🌴', len: 1600, g: 12, grip: 0.95, rho: 1.05, amp: [36, 10, 0.7], wave: [58, 20, 8], can: 300, coin: 38, pay: 2.0, seed: 71, ramp: [5.2, 7], gap: [55, 85], scan: 150, pit: 'river',
+    { id: 'jungle', name: 'Jungle Canopy', icon: '🌴', len: 1600, g: 12, grip: 0.95, rho: 1.05, amp: [36, 10, 0.7], wave: [58, 20, 8], can: 300, coin: 38, pay: 1.1, seed: 71, ramp: [5.2, 7], gap: [55, 85], scan: 150, pit: 'river',
         sky: ['#6cc29a', '#e4f7d8'], hill: '#2f7a46', far: '#4f9d63', ground: '#5a3d26', top: '#3fae4a', deco: 'jungle' },
     { id: 'city', name: 'Neon Rooftops', icon: '🌃', len: 1700, roofs: true, g: 12, grip: 1.0, rho: 1, amp: [30, 8, 0], wave: [90, 30, 10], can: 240, coin: 42, pay: 2.2, seed: 83, ramp: [5, 7], gap: [80, 110], scan: 150, pit: 'street',
         sky: ['#140b33', '#5b2a7a'], hill: '#2a1f4d', far: '#3b2c66', ground: '#3a3d4a', top: '#8a8fa3', deco: 'city' },
@@ -84,7 +85,7 @@ export const flagBonus = si => 150 * (si + 1);
 export const GOALS = {
     field: { fly: 50, coins: 400 }, dunes: { fly: 60, coins: 750 }, snow: { fly: 55, coins: 1100 },
     moon: { fly: 120, coins: 1300 }, volcano: { fly: 80, coins: 1900 },
-    beach: { fly: 100, coins: 4000 }, jungle: { fly: 95, coins: 5000 }, city: { fly: 120, coins: 7500 }, sky: { fly: 140, coins: 5000 },
+    beach: { fly: 100, coins: 4000 }, jungle: { fly: 95, coins: 2800 }, city: { fly: 120, coins: 7500 }, sky: { fly: 140, coins: 5000 },
 };
 export const starBonus = si => 100 * (si + 1);
 /** Which of a stage's three goals this run met: [flag, flight, coins]. */

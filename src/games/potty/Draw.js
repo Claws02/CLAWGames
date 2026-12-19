@@ -188,7 +188,7 @@ export function draw(ctx, run, W, H, cam, fx = newFx()) {
             for (let d = 1.2; d < 14; d += 1.8) {
                 if (hash(k * 5.3 + d * 7) < 0.45) continue;
                 ctx.fillStyle = hash(k + d * 3) > 0.35 ? 'rgba(255,214,120,.8)' : 'rgba(140,220,255,.6)';
-                ctx.fillRect(sx(x), sy(top - d), Math.max(2, s * 0.7), Math.max(2, s * 0.9));
+                ctx.fillRect(sx(x), sy(top - d), Math.max(2, s * 0.45), Math.max(2, s * 0.6));
             }
         }
     }
