@@ -348,8 +348,9 @@ function _garage() {
             : h('button', { class: `pr-buy${sv.coins < v.cost ? ' no' : ''}`, type: 'button', 'data-veh': v.id, 'aria-label': `Buy the ${v.name} for ${v.cost} coins`, onclick: () => buyVehicle(v.id), text: coinTxt(v.cost) });
         return h('div', { class: `pr-up pr-veh${on ? ' on' : ''}${lock ? ' lock' : ''}`, 'data-vcard': v.id },
             _canvas(null, (ctx, W, H) => {
-                const s2 = Math.min(W / 6.4, H / 3.4) * (v.id === 'glider' ? 0.72 : 1);
-                Draw.drawCart(ctx, { lv: { ...sv.lv, wings: Math.max(2, sv.lv.wings | 0) }, veh: v.id, wingOut: 1, prop: true }, W * 0.52, H * 0.68, s2, 0.04, { t: 0.4 });
+                // (the cart is about 3.5 m from tyres to top wing: fit it in the card, the long-winged glider a little smaller)
+                const s2 = Math.min(W / 6.4, H / 4) * (v.id === 'glider' ? 0.72 : 1);
+                Draw.drawCart(ctx, { lv: { ...sv.lv, wings: Math.max(2, sv.lv.wings | 0) }, veh: v.id, wingOut: 1, prop: true }, W * 0.52, H * 0.6, s2, 0.04, { t: 0.4 });
             }),
             h('div', { class: 'n pr-bb', text: `${v.icon} ${v.name}` }),
             h('div', { class: 'w' }, h('b', { text: v.good }), v.bad ? h('span', { text: ` · ${v.bad}` }) : ''),
