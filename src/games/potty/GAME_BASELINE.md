@@ -34,6 +34,7 @@ Last audit: 2026-12-13, `python3 claw-tools/game_audit.py src/games/potty --prof
 ## Accessibility features
 - Whole-screen controls: right half is gas, left half is brake, both can be held at once; a first-race hint shows which is which
 - Keyboard play: arrows or WASD to drive, Space or Shift for the rocket, P or Esc to pause
+- Four vehicles with their strengths and weaknesses in words on each card, not only in pictures
 - Pauses by itself when the app is switched away
 - Reduced motion turns off screen shake and the GO banner
 - All money and stats as text; no colour-only cues

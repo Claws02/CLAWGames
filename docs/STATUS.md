@@ -9,8 +9,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 - Release push: [`RELEASE_READINESS.md`](RELEASE_READINESS.md) ranks the gaps between the arcade and the App Store. Merged Dec 16 in PR #122 (Caleb asked for one PR): Settings (gap 1), crash safety net (gap 2), privacy and credits pages (gap 3, contact clawengineering@gmail.com), pause when hidden (gap 6), App ID `com.clawengineering.clawgames`, the baseline record (gap 8), Quick Play without solo, and time limits that don't count while the phone is locked. Lockfile (gap 8): PR on `claude/arcade-lockfile`. Next: the 1024 px icon (gap 7), which needs a sharp copy of the crab; the CSP after testing rooms with it.
 - Little Big City: faster growth in later cities, PR #124 on `claude/little-big-city-growth` (Caleb, Dec 19: an hour in he still couldn't swallow a block). PR #113 (merged Dec 15) added the cities, the 30× cap and endless upgrades.
-- Porta Potty Racer: real air control (PR #111) and a flying-first balance with gaps and a long grind per stage (PR on `claude/potty-flight-balance`; tuned with `qa/potty-econ.mjs`). Next: the garage redesign (one upgrade at a time, a big cart that changes, clear values, a stage map).
-- Porta Potty Racer: PR on `claude/potty-egg-glide`: glide roll flipped (gas = nose up, brake = nose down), stage cards fit without side scrolling, and the brake-hold thank-you Easter egg (100 000 coins first time, 5 000 after).
+- Porta Potty Racer: four new stages (Boardwalk Beach, Jungle Canopy, Neon Rooftops, Sky Islands) and three new vehicles (Turbo Throne, Monster Dunny, Sky Loo), merged Dec 19 in PR #125 (Caleb asked for the merge). Air control, the flying-first balance, the glide-roll flip and the Easter egg merged earlier in PR #122. Next: the garage redesign (one upgrade at a time, a big cart that changes, clear values, a stage map).
 - The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.
 
 ## Next up (ranked)
@@ -20,7 +19,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 3. Room UX: a live score rail. Then TV mode where the TV runs the games (`docs/DESIGN.md` §13).
 4. More online games. Easy conversions: High Noon, Grid Recall, Rhythm Forge, Pinball. Medium: Bowling, Block Party, Sack Race, Red Light Green Light, Rooftop Run, Yatzy.
 5. Play Little Big City on a phone and in a two-phone room; tune stick and growth, and the career's pace (coins, upgrade prices, mission difficulty).
-6. Porta Potty Racer after the v2 phone test: tune flight lift, prices (`COSTS`) and star goals (`GOALS`) in `Sim.js` from how it feels; add product colour tokens.
+6. Porta Potty Racer on a phone: how the four new stages and three vehicles feel; tune `STAGES`, `VEHICLES`, `COSTS` and `GOALS` in `Sim.js` from that (`qa/potty-econ.mjs --check` keeps the grind at 6 to 13 runs a stage).
 7. Upright text for the second player on a computer, game by game (claw-core screen mode, as Sumo has).
 8. Playtest the Jungle rope courses J1 to J12 on a phone (merged in PR #101 and #102).
 
@@ -35,7 +34,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 - Merge the Settings screen PR after a one-minute look (test list in the PR), then the crash net PR, then the privacy and credits PR (in that order).
 - Drinking mode: decided Dec 15, keep it for now and take it out of the App Store build at publish. The 21+ edition with drinking mode lives on the website only, behind a 21+ screen (Caleb, Dec 15); both pieces get built near publish.
 - Pick the 10 games that lead the store listing (gap 10).
-- Phone test of Porta Potty Racer v2 (merged in PR #109; test list in the PR).
+- Phone test of the Porta Potty Racer new stages and vehicles (merged in PR #125; test list in the PR).
 - Switch the GitHub default branch from `claude/main` to `main` (Settings > General > Default branch). `claude/main` is 332 commits behind `main`.
 - TURN relay credentials, if rooms fail on a strict network.
 - Try the computers and iPads changes on a real laptop and iPad (merged in PR #107).
