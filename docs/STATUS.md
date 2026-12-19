@@ -7,9 +7,9 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## In flight
 
-- Release push: [`RELEASE_READINESS.md`](RELEASE_READINESS.md) ranks the gaps between the arcade and the App Store. Gap 1, a Settings screen (sound, music and effects volume, vibration, calmer motion), is PR on `claude/arcade-settings`. Gap 2, a crash safety net, is PR on `claude/arcade-crash-net` (stacked on the Settings PR). Gap 3, privacy policy and credits pages, is PR on `claude/arcade-privacy-credits` (stacked on the crash net PR). Gap 6, pause when the app is hidden, is PR on `claude/arcade-pause-on-hide` (stacked on the privacy PR). Gap 8's baseline record (`GAME_BASELINE.md`, icon credit) is PR on `claude/arcade-baseline-record` (stacked on the app ID PR); the lockfile waits on Caleb's OK to run `npm install`. Next: the 1024 px icon (gap 7), which needs a sharp copy of the crab. App ID changed to `com.clawengineering.clawgames` (Caleb's OK, Dec 15) on `claude/app-id-clawengineering` (stacked on the pause PR). Support contact: clawengineering@gmail.com (on the privacy page). Quick Play without a solo option, and game time limits that don't count while the phone is locked: PR on `claude/quickplay-no-solo` (stacked on the baseline PR). **Caleb (Dec 16): all of these, plus the Porta Potty work below, are combined into one PR on `claude/clawgames-release-batch`; the separate PRs #114 to #121 are closed.**
-- Little Big City: PR #113 on `claude/little-big-city-scaling`: the spawn-camping fix, and Caleb's pick to keep the career scaling (all three): new cities (Downtown → Beach Town → Snowy Peaks → Neon Night → Moon Base, a fresh start with +50% coins each), no 10.9× size cap in solo (30×, with a mall, a castle and an airport to swallow), and upgrades that go on past level 5.
-- Porta Potty Racer: four new stages (Boardwalk Beach, Jungle Canopy, Neon Rooftops, Sky Islands) and three new vehicles (Turbo Throne, Monster Dunny, Sky Loo): PR on `claude/potty-maps-vehicles`, waiting on Caleb's review and merge. (Air control, the flying-first balance, the glide-roll flip and the Easter egg merged in PR #122.) Next: the garage redesign (one upgrade at a time, a big cart that changes, clear values, a stage map).
+- Release push: [`RELEASE_READINESS.md`](RELEASE_READINESS.md) ranks the gaps between the arcade and the App Store. Merged Dec 16 in PR #122 (Caleb asked for one PR): Settings (gap 1), crash safety net (gap 2), privacy and credits pages (gap 3, contact clawengineering@gmail.com), pause when hidden (gap 6), App ID `com.clawengineering.clawgames`, the baseline record (gap 8), Quick Play without solo, and time limits that don't count while the phone is locked. Lockfile (gap 8): PR on `claude/arcade-lockfile`. Next: the 1024 px icon (gap 7), which needs a sharp copy of the crab; the CSP after testing rooms with it.
+- Little Big City: faster growth in later cities, PR #124 on `claude/little-big-city-growth` (Caleb, Dec 19: an hour in he still couldn't swallow a block). PR #113 (merged Dec 15) added the cities, the 30× cap and endless upgrades.
+- Porta Potty Racer: four new stages (Boardwalk Beach, Jungle Canopy, Neon Rooftops, Sky Islands) and three new vehicles (Turbo Throne, Monster Dunny, Sky Loo), merged Dec 19 in PR #125 (Caleb asked for the merge). Air control, the flying-first balance, the glide-roll flip and the Easter egg merged earlier in PR #122. Next: the garage redesign (one upgrade at a time, a big cart that changes, clear values, a stage map).
 - The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.
 
 ## Next up (ranked)
@@ -34,11 +34,11 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 - Merge the Settings screen PR after a one-minute look (test list in the PR), then the crash net PR, then the privacy and credits PR (in that order).
 - Drinking mode: decided Dec 15, keep it for now and take it out of the App Store build at publish. The 21+ edition with drinking mode lives on the website only, behind a 21+ screen (Caleb, Dec 15); both pieces get built near publish.
 - Pick the 10 games that lead the store listing (gap 10).
-- Review and merge the Porta Potty Racer new stages and vehicles PR (pictures and a phone test list in the PR).
+- Phone test of the Porta Potty Racer new stages and vehicles (merged in PR #125; test list in the PR).
 - Switch the GitHub default branch from `claude/main` to `main` (Settings > General > Default branch). `claude/main` is 332 commits behind `main`.
 - TURN relay credentials, if rooms fail on a strict network.
 - Try the computers and iPads changes on a real laptop and iPad (merged in PR #107).
-- Phone test of Little Big City's new cities, 30× size and endless upgrades (PR #113; test list in the PR).
+- Phone test of Little Big City's faster growth in later cities (PR on `claude/little-big-city-growth`; test list in the PR).
 - Which unmerged branches to keep (listed in the repo-standard PR).
 
 ## Known issues

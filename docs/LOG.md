@@ -13,6 +13,18 @@ what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](
 - **Verified:** `qa/potty-econ.mjs --check` (the game's pilot plays a fresh save through all nine stages buying upgrades): PASS, runs per stage 10, 6, 8, 10, 6 (the first five, unchanged) and 6, 6, 7, 6 for the new four (Caleb's range is 6 to 13; the new ones sit at the short end). `qa/potty-vehicles.mjs` PASS: on level-4 upgrades the Turbo reaches 17.9 m/s on the ground (Classic 14.7, Sky Loo 13.0); hands-off glide over 40 m of drop: Sky Loo 232 m, Classic 157 m, Turbo 112 m; maxed, the Classic and the Sky Loo finish all nine stages (the Turbo and the Monster stop at Sky Islands, its gaps are for wings). `qa/potty-garage.mjs` PASS (22 checks), `qa/potty-egg.mjs` PASS, game audit 0 FAIL. Pictures from the branch in a cloud browser via `qa/potty-preview.html` (500×900 and 900×600): garage, vehicle cards, a race on each new stage.
 - **Left:** Feel on a phone: is each new stage a fair grind, do the vehicles feel different enough, are their prices right. `qa/potty.js` and `npm run smoke` not run here (no local browser).
 
+## 2026-12-19 · Little Big City: grow faster in later cities
+
+- **Did:** Caleb: "once you've moved onto the next city, you get to get larger a bit faster. I have been unable to eat an entire block after an hour of playing and growing." A sim of a weaker, drifting player matched that: best size stuck under 10× after two hours, never a mall, castle or airport. Now each city after Downtown grows your hole faster (`Career.growthFor`: ×1.4 in Beach Town, then ×1.57, ×1.69, ×1.8 …, smaller steps each time), passed to the round as `createCity({ growth })` and applied only to players' holes, never the Rival. City Hall's city row says "grow +40%", and the Move button and move screen say how much faster the next city grows you. Arcade and online rounds don't pass `growth`, so they grow as before.
+- **Verified:** The same weaker player (`/tmp` sim, 150 rounds): first megastructure at 79 minutes (13 minutes into Beach Town; never before), best size 13.8× by 92 minutes and 25× by about three hours, without hitting the 30× cap every round. A flat +30% or +50% a city hit the cap within three hours, so the bonus tapers. `qa/hole-career.mjs` 80 checks all OK (5 new: the growth per city, tapering, a Beach Town round ends bigger on the same seed, no bonus without the career field, the Rival never gets it). jsdom screen run 37 checks all OK. Audit 0 FAIL. **Not run here:** `qa/hole.js` and smoke (no Playwright browser).
+- **Left:** Feel on a phone: is Beach Town fast enough, and does Downtown itself need a little more? (Not changed: Caleb asked for after the move.)
+
+## 2026-12-19 · Lockfile (`claude/arcade-lockfile`, release gap 8)
+
+- **Did:** Caleb's OK (Dec 19): ran `npm install` and added `package-lock.json`. 95 packages, all from registry.npmjs.org, each with an integrity hash. The `^` ranges resolved to Capacitor 8.7.1 (core, cli, ios, android), splash-screen 8.0.2, status-bar 8.0.4. No change to `package.json`.
+- **Verified:** game audit 0 FAIL, 1 WARN (X4, no CSP); the lockfile warning (X7) is gone. `node scripts/build-web.js` still builds.
+- **Left:** gap 7, the 1024 px icon (needs a sharp copy of the crab); the CSP after testing rooms with it.
+
 ## 2026-12-16 · One PR for the release work (`claude/clawgames-release-batch`)
 
 - **Did:** Caleb asked for all open CLAWGames PRs in one. The branch holds #114 to #120 (they were already stacked) and #121 (Porta Potty Racer) merged in; the only clash was this log's top entries, kept both. #114 to #121 closed in favour of the combined PR.

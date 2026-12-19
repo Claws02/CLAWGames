@@ -41,7 +41,7 @@ Last audit: 2026-12-15, `game_audit.py`: 0 FAIL / 2 WARN / 1 ACCEPTED (stacked o
 ## Accepted exceptions
 - accept: X3 - every flagged `innerHTML` in `src/main.js` builds markup from built-in tables (seat colours, the character list, trophies); player names go in with `textContent`, and `Profiles.cleanName` drops markup characters; checked 2026-12-15. The two claw-core lines belong to HundredBlockDash's record.
 
-Still open (not accepted): X4 Content-Security-Policy (add after testing rooms with it), X7 lockfile (`npm install` makes `package-lock.json`). Both are release gap 8.
+Still open (not accepted): X4 Content-Security-Policy (add after testing rooms with it; release gap 8). X7 lockfile done: `package-lock.json` added 2026-12-19 (Caleb's OK), 95 packages, every one from registry.npmjs.org with an integrity hash.
 
 ## Accessibility features (for the game page / App Store labels)
 - Sound on/off, separate music and effects volume (Settings)
