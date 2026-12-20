@@ -1,6 +1,6 @@
 # Status: CLAWGames
 
-**Updated:** 2026-12-19 · **State:** Active
+**Updated:** 2026-12-20 · **State:** Active
 **One line:** Every HundredBlockDash minigame in one arcade app, plus solo games (Playroom Parkour, Sparkwright, Tiny Planet), quick board games and online rooms. Live on GitHub Pages.
 
 This is the hand-off. Read it first; update it in the same PR as the work (see `CLAUDE.md`, Session protocol). History goes in [`LOG.md`](LOG.md).
@@ -9,7 +9,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 - Online play across networks (Caleb, Dec 19: "works anytime, over different WiFi networks"). One PR (#128, `claude/online-ci`, merge after claw-core #49): steadier matchmaking, the Cloudflare relay with a monthly cap, and the online CI job. The relay is off until Caleb sets up the Worker (`cloudflare/turn-worker/README.md`).
 
-- Release push: [`RELEASE_READINESS.md`](RELEASE_READINESS.md) ranks the gaps between the arcade and the App Store. Merged Dec 16 in PR #122 (Caleb asked for one PR): Settings (gap 1), crash safety net (gap 2), privacy and credits pages (gap 3, contact clawengineering@gmail.com), pause when hidden (gap 6), App ID `com.clawengineering.clawgames`, the baseline record (gap 8), Quick Play without solo, and time limits that don't count while the phone is locked. Lockfile (gap 8): PR on `claude/arcade-lockfile`. Next: the 1024 px icon (gap 7), which needs a sharp copy of the crab; the CSP after testing rooms with it.
+- Release push: [`RELEASE_READINESS.md`](RELEASE_READINESS.md) ranks the gaps between the arcade and the App Store. Merged Dec 16 in PR #122 (Caleb asked for one PR): Settings (gap 1), crash safety net (gap 2), privacy and credits pages (gap 3, contact clawengineering@gmail.com), pause when hidden (gap 6), App ID `com.clawengineering.clawgames`, the baseline record (gap 8), Quick Play without solo, and time limits that don't count while the phone is locked. Lockfile (gap 8) merged Dec 19 (#123). The 1024 px icon (gap 7), no time limit for games with no clock, and Code Breaker's vault: PR on `claude/icon-timelimits-codebreaker`. Next: the CSP after testing rooms with it; the Xcode steps are Caleb's.
 - Little Big City: faster growth in later cities, PR #124 on `claude/little-big-city-growth` (Caleb, Dec 19: an hour in he still couldn't swallow a block). PR #113 (merged Dec 15) added the cities, the 30× cap and endless upgrades.
 - Porta Potty Racer: four new stages (Boardwalk Beach, Jungle Canopy, Neon Rooftops, Sky Islands) and three new vehicles (Turbo Throne, Monster Dunny, Sky Loo), merged Dec 19 in PR #125 (Caleb asked for the merge). Air control, the flying-first balance, the glide-roll flip and the Easter egg merged earlier in PR #122. Next: the garage redesign (one upgrade at a time, a big cart that changes, clear values, a stage map).
 - The rope tool belt (auto-recipe search, real playtest log, level-design skill) is committed on a local branch, not pushed yet.

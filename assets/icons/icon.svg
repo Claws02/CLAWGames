@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#8c5cf5"/>
+      <stop offset="1" stop-color="#fd5ea3"/>
+    </linearGradient>
+    <linearGradient id="shell" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff7a12"/>
+      <stop offset="1" stop-color="#ff5a00"/>
+    </linearGradient>
+    <g id="crab">
+      <!-- legs: three a side, two segments each -->
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="40">
+        <path d="M352 560 L236 500 L176 572"/>
+        <path d="M344 624 L214 600 L166 682"/>
+        <path d="M360 688 L244 704 L222 786"/>
+        <path d="M672 560 L788 500 L848 572"/>
+        <path d="M680 624 L810 600 L858 682"/>
+        <path d="M664 688 L780 704 L802 786"/>
+      </g>
+      <!-- arms -->
+      <g fill="none" stroke-linecap="round" stroke-width="44">
+        <path d="M400 520 L326 432 L346 380"/>
+        <path d="M624 520 L698 432 L678 380"/>
+      </g>
+      <!-- claws: a round pincer with a notch -->
+      <path d="M248 252 C268 196 344 176 404 196 L358 286 L466 274 C462 352 402 412 320 410 C246 408 212 324 248 252 Z"/>
+      <path d="M 776 252 C 756 196 680 176 620 196 L 666 286 L 558 274 C 562 352 622 412 704 410 C 778 408 812 324 776 252 Z"/>
+      <!-- eye stalks -->
+      <g fill="none" stroke-linecap="round" stroke-width="30">
+        <path d="M462 520 L454 426"/>
+        <path d="M562 520 L570 426"/>
+      </g>
+      <!-- body: a wide dome -->
+      <path d="M512 490 C668 490 744 548 744 640 C744 740 640 790 512 790 C384 790 280 740 280 640 C280 548 356 490 512 490 Z"/>
+    </g>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <!-- shadow -->
+  <use href="#crab" transform="translate(18 22)" fill="#3a1450" stroke="#3a1450" opacity=".55"/>
+  <!-- crab -->
+  <use href="#crab" fill="url(#shell)" stroke="#ff5f00"/>
+  <!-- darker underside for depth -->
+  <path d="M284 668 C300 744 392 790 512 790 C632 790 724 744 740 668 C720 730 630 770 512 770 C394 770 304 730 284 668 Z" fill="#e0420c"/>
+  <!-- eyes -->
+  <g fill="#ff9a1a"><ellipse cx="452" cy="420" rx="38" ry="48"/><ellipse cx="572" cy="420" rx="38" ry="48"/></g>
+  <g fill="#2b1a2a"><ellipse cx="452" cy="416" rx="20" ry="30"/><ellipse cx="572" cy="416" rx="20" ry="30"/></g>
+  <g fill="#ffffff" opacity=".85"><circle cx="458" cy="402" r="7"/><circle cx="578" cy="402" r="7"/></g>
+  <!-- highlights -->
+  <g fill="#ffb366" opacity=".9">
+    <path d="M346 560 C330 600 334 650 356 688 C344 640 346 600 372 556 Z"/>
+    <ellipse cx="292" cy="268" rx="20" ry="36" transform="rotate(30 292 268)"/>
+    <ellipse cx="732" cy="268" rx="20" ry="36" transform="rotate(-30 732 268)"/>
+  </g>
+</svg>
