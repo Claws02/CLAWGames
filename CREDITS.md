@@ -29,7 +29,7 @@ CLAW Games, by CLAW Engineering. The player-facing version is `credits.html` (li
 
 | Item | Source | License |
 |---|---|---|
-| App icon crab (`assets/icons/`) | Noto Color Emoji 🦀, Google | SIL OFL 1.1 |
+| App icon crab (`assets/icons/`, source `icon.svg`) | Drawn for CLAWGames (Dec 2026), replacing the earlier Noto Color Emoji crab | Ours |
 
 Other emoji in the games are drawn by the player's own phone, not shipped with the app.
 
