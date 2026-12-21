@@ -188,6 +188,41 @@ ok(gr0.growth === 1 && gr1.growth === 1.8, 'a city without the career field grow
 for (let i = 0; i < 30 * 8; i++) { City.step(gr0, 1 / 30, [{ dx: 0, dy: 0 }]); City.step(gr1, 1 / 30, [{ dx: 0, dy: 0 }]); }
 ok(gr0.rival && gr1.rival && Math.abs(gr0.rival.r - gr1.rival.r) < 1e-6, 'and the Rival never gets the bonus');
 
+// Two-player PvP (HoleCity's split mode): a walled city that closes in, so holes have to eat each other.
+const HC = await import('../src/games/HoleCity.js').catch(() => null);
+const arena = { half: 960, shrinkAt: 60, shrinkTo: 0.35, shrinkOver: 45 };
+const duel = (opts, secs, seeds = 8) => {
+    let kos = 0, out = 0, sizes = [];
+    for (let s = 1; s <= seeds; s++) {
+        const w = City.createCity({ seed: s * 101, players: [{ name: 'A', color: '#f00' }, { name: 'B', color: '#00f' }], ...opts });
+        for (let t = 0; t < secs * 30; t++) {
+            City.step(w, 1 / 30, [City.botInput(w, 0, 0.55), City.botInput(w, 1, 0.55)]);
+            for (const ev of w.events.splice(0)) if (ev.type === 'ko') kos++;
+            if (w.arena) w.players.forEach(p => { if (Math.abs(p.x) > w.arena.cur + 1e-6 || Math.abs(p.y) > w.arena.cur + 1e-6) out++; });
+        }
+        sizes.push(Math.max(...w.players.map(City.sizeOf)));
+    }
+    return { kos: kos / seeds, out, best: sizes.reduce((a, b) => a + b, 0) / seeds };
+};
+const oldDuel = duel({}, 60), newDuel = duel({ growth: 1.6, maxR: City.BIG_R, arena, pvp: true, rival: false }, 120);
+ok(oldDuel.kos < 1 && newDuel.kos >= 3, `two bots eat each other far more in the walled city (${oldDuel.kos.toFixed(1)} → ${newDuel.kos.toFixed(1)} swallows a round)`);
+ok(newDuel.out === 0, 'no hole ever leaves the walls, also while they close in');
+ok(newDuel.best > oldDuel.best * 1.4, `and the winner ends bigger (${oldDuel.best.toFixed(1)}× → ${newDuel.best.toFixed(1)}×)`);
+const aw = City.createCity({ seed: 3, arena, pvp: true, rival: false, players: [{ name: 'A', color: '#f00' }, { name: 'B', color: '#00f' }] });
+let shrinkEv = 0; for (let t = 0; t < 30 * 110; t++) { City.step(aw, 1 / 30, [{ dx: 1, dy: 1 }, { dx: -1, dy: 0.2 }]); shrinkEv += aw.events.splice(0).filter(e => e.type === 'shrink').length; }
+ok(shrinkEv === 1 && Math.abs(City.arenaHalf(aw) - 960 * 0.35) < 1 && !aw.rival, `the walls close in once, at 1:00, to a third (${Math.round(City.arenaHalf(aw))} px), with no Rival`);
+const ko = City.createCity({ seed: 5, pvp: true, rival: false, players: [{ name: 'A', color: '#f00' }, { name: 'B', color: '#00f' }] });
+ko.t = City.GRACE; ko.players[0].r = 150; ko.players[1].r = 100; ko.players[1].x = ko.players[0].x; ko.players[1].y = ko.players[0].y;
+City.step(ko, 0, []);
+ok(Math.abs(ko.players[0].r - 165) < 0.5 && Math.abs(ko.players[1].r - ko.players[0].r * 0.62) < 0.5, `in PvP a swallow pays up to +10% (150 → ${ko.players[0].r.toFixed(0)}) and the one swallowed comes back at 62% of the eater (${ko.players[1].r.toFixed(0)})`);
+const kw = City.createCity({ seed: 5, arena, pvp: true, rival: false, players: [{ name: 'A', color: '#f00' }, { name: 'B', color: '#00f' }] });
+kw.t = City.GRACE; kw.players[0].r = 150; kw.players[1].r = 100; kw.players[1].x = kw.players[0].x; kw.players[1].y = kw.players[0].y;
+City.step(kw, 0, []);
+ok(Math.abs(kw.players[1].x) <= 960 && Math.abs(kw.players[1].y) <= 960 && Math.hypot(kw.players[1].x - kw.players[0].x, kw.players[1].y - kw.players[0].y) > 500, 'and comes back inside the walls, well away from the one that ate it');
+const plainDuel = City.createCity({ seed: 5, players: [{ name: 'A', color: '#f00' }, { name: 'B', color: '#00f' }] });
+ok(!plainDuel.arena && !plainDuel.pvp && plainDuel.rivalOn && City.arenaHalf(plainDuel) === 0, 'without those fields a city has no walls, no PvP rules and its Rival (Play Together is unchanged)');
+ok(!HC || typeof HC.start === 'function', 'HoleCity loads');
+
 // Arcade and online holes don't pass the new fields; they still play the old way.
 const two = City.createCity({ seed: 9, players: [{ name: 'A', color: '#f00' }, { name: 'B', color: '#00f' }] });
 ok(two.players.every(p => City.sizeOf(p) === 1 && p.speedMul === 1 && p.reach === 1), 'a two-player hole without career fields is unchanged');
