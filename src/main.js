@@ -33,6 +33,7 @@ import * as Solo from './arcade/Solo.js';
 import * as Registry from './claw-core/config/MinigameRegistry.js';
 import * as Pause from './arcade/Pause.js';
 import * as HiddenTime from './arcade/HiddenTime.js';
+import * as NoClock from './arcade/NoClock.js';
 import * as HomeScreenTip from './arcade/HomeScreenTip.js';
 import { lastRound as golfRound } from './claw-core/minigames/MiniGolf.js';
 import { faceHTML, portraits } from './arcade/Characters.js';
@@ -208,7 +209,9 @@ function play(type, onDone, via = 'quick', opts = {}) {
 }
 
 // A game's time limit (MinigameManager's watchdog) doesn't count while the phone is locked: see HiddenTime.js.
-HiddenTime.init({ state, extend: ms => MinigameManager.extendWatchdog(ms), windowFor: t => Registry.MG_WATCHDOG_MS?.[t], held: Pause.held });
+HiddenTime.init({ state, extend: ms => MinigameManager.extendWatchdog(ms), windowFor: t => (NoClock.has(t) ? NoClock.IDLE_MS : Registry.MG_WATCHDOG_MS?.[t]), held: Pause.held });
+// Board games, putts and shots have no clock: their time limit only ends a game nobody touches for 20 minutes (NoClock.js).
+NoClock.init({ state, extend: ms => MinigameManager.extendWatchdog(ms), held: Pause.held });
 
 // ---- quick play & wheel ----------------------------------------------------------
 const MODES = {

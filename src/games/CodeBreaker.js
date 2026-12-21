@@ -15,6 +15,7 @@
 import { sfx, haptic } from '../claw-core/engine/AudioManager.js';
 import { extendWatchdog } from '../claw-core/minigames/MinigameManager.js';
 import { tabletop } from './board/Tabletop.js';
+import { IDLE_MS } from '../arcade/NoClock.js';
 
 // ── Rules ───────────────────────────────────────────────────────────────────
 export const PEGS = 4, COLOURS = 6, TRIES = 10;
@@ -65,6 +66,8 @@ const CSS = `
 .cb .bt-hint{color:#e7e9f5}
 .cb-vault{display:flex;align-items:center;gap:calc(var(--c)*.2);background:#3a3f5c;border:3px solid #0d0f1a;border-radius:calc(var(--c)*.25);padding:calc(var(--c)*.1) calc(var(--c)*.25);color:#e7e9f5;font:800 calc(var(--c)*.18) Nunito,system-ui,sans-serif}
 .cb-vault .code{display:flex;gap:4px}
+.cb-vault.far{transform:rotate(180deg)}
+.cb-vault .lbl{white-space:nowrap}
 .cb-peek{background:#5b6185;color:#fff;border:0;border-radius:999px;padding:4px 12px;font:900 calc(var(--c)*.18) Nunito,system-ui,sans-serif;touch-action:none}
 .cb-board{display:flex;flex-direction:column;gap:calc(var(--c)*.08);background:#0f1220;border:calc(var(--c)*.07) solid #000;border-radius:calc(var(--c)*.3);padding:calc(var(--c)*.15) calc(var(--c)*.25);box-shadow:inset 0 0 calc(var(--c)*.4) rgba(0,0,0,.8)}
 .cb-row{display:flex;align-items:center;gap:calc(var(--c)*.25);opacity:.95}
@@ -79,6 +82,8 @@ const CSS = `
 .cb-marks i{width:calc(var(--c)*.2);height:calc(var(--c)*.2);border-radius:50%;background:#2a2f45;border:1px solid #000}
 .cb-marks i.x{background:#2fd67b;box-shadow:0 0 4px #2fd67b}
 .cb-marks i.o{background:#fff}
+.cb-cnt{font:900 calc(var(--c)*.2)/1.1 Nunito,system-ui,sans-serif;color:#aeb3d4;margin-left:calc(var(--c)*.12);white-space:nowrap}
+.cb-cnt b{color:#2fd67b} .cb-cnt em{color:#fff;font-style:normal}
 .cb-rows{display:flex;flex-direction:column;gap:calc(var(--c)*.08)}
 .cb-title{font:calc(var(--c)*.26) 'Bebas Neue',Impact,sans-serif;letter-spacing:1px;color:#aeb3d4;text-align:center}
 .cb-palette{display:flex;gap:calc(var(--c)*.15)}
@@ -107,7 +112,7 @@ export function start(isBot, onWin, botSkill = 0.55) {
             <div class="cb-board"><div class="cb-title"></div><div class="cb-rows"></div></div>
             <div class="cb-palette">${PALETTE.map((_, k) => `<span class="cb-peg" data-act="pick" data-k="${k}" style="--pc:${PALETTE[k].hex}">${PALETTE[k].sym}</span>`).join('')}</div>
             <div class="bt-row"><button class="bt-btn alt" data-act="undo">⌫ UNDO</button><button class="bt-btn go" data-act="ok">GUESS</button></div>
-            <div class="cb-key"><b>●</b> right colour, right spot · <em>○</em> right colour, wrong spot</div>`,
+            <div class="cb-key"><b>● spot</b>: right colour in the right spot · <em>○ colour</em>: right colour, wrong spot</div>`,
         onAct: (act, el) => {
             if (T.botTurn(_turn)) return;
             if (act === 'pick') _pick(+el.dataset.k);
@@ -134,7 +139,7 @@ function _pick(k) {
 
 function _ok() {
     if (_cur.length < PEGS || T.done) { _note = 'FILL ALL FOUR PEGS'; return _render(); }
-    extendWatchdog(120000);
+    extendWatchdog(IDLE_MS);   // no clock: only a table nobody touches for a long while ends it
     if (_phase === 'set') {
         _codes[_turn] = _cur.slice(); _cur = [];
         sfx('coin_gain'); haptic([12]);
@@ -190,10 +195,14 @@ function _render() {
     const p = _turn, bot = T.botTurn(p), set = _phase === 'set';
     T.head(p, set ? `${T.name(p)}: SET YOUR CODE` : `${T.name(p)}'S GO`,
         _note || (bot ? 'THINKING…' : set ? `PICK 4 PEGS (${T.name(1 - p)}, LOOK AWAY!)` : `GUESS ${T.name(1 - p)}'S CODE · TRY ${_rows[p].length + 1} OF ${TRIES}`));
-    // Your own code: hidden unless you hold to peek (and while you're setting it, it's the row below).
-    const mine = _codes[p];
-    T.q('.cb-vault .code').innerHTML = mine ? mine.map(k => (_peek && !bot ? peg(k) : '<span class="cb-peg hide">?</span>')).join('') : '<span style="opacity:.6">not set yet</span>';
-    T.q('.cb-vault').style.visibility = set || bot ? 'hidden' : 'visible';
+    // The vault is for whoever's code is being cracked, so they can check it against the guesses
+    // (Caleb, Dec 20). Two players: it sits at the far edge, turned round to face them. Against the
+    // bot it's always the person's own code. Hidden unless its owner holds to peek.
+    const owner = T.isBot ? 0 : 1 - p, mine = _codes[owner], far = !T.isBot;
+    T.q('.cb-vault .lbl').textContent = far ? `${T.name(owner)}: YOUR CODE` : 'YOUR CODE';
+    T.q('.cb-vault .code').innerHTML = mine ? mine.map(k => (_peek ? peg(k) : '<span class="cb-peg hide">?</span>')).join('') : '<span style="opacity:.6">not set yet</span>';
+    T.q('.cb-vault').classList.toggle('far', far);
+    T.q('.cb-vault').style.visibility = set ? 'hidden' : 'visible';
     // Words for whoever holds the phone: against the bot that's always the person, even on the bot's go.
     const them = _rows[1 - p], best = them.reduce((b, r) => Math.max(b, r.exact), 0);
     const plural = n => `${n} guess${n === 1 ? '' : 'es'}`;
@@ -204,7 +213,8 @@ function _render() {
     // The board: this player's guesses at the other's code, then the row being made.
     const rows = set ? [] : _rows[p];
     let html = rows.map((r, i) => `<div class="cb-row"><span class="n">${i + 1}</span><span class="pegs">${r.guess.map(k => peg(k)).join('')}</span>` +
-        `<span class="cb-marks">${'<i class="x"></i>'.repeat(r.exact)}${'<i class="o"></i>'.repeat(r.near)}${'<i></i>'.repeat(PEGS - r.exact - r.near)}</span></div>`).join('');
+        `<span class="cb-marks">${'<i class="x"></i>'.repeat(r.exact)}${'<i class="o"></i>'.repeat(r.near)}${'<i></i>'.repeat(PEGS - r.exact - r.near)}</span>` +
+        `<span class="cb-cnt">${r.exact === PEGS ? '<b>CRACKED</b>' : `<b>${r.exact}</b> spot · <em>${r.near}</em> colour`}</span></div>`).join('');
     const solved = !set && _solved[p];
     if (!solved && (set || rows.length < TRIES)) html += `<div class="cb-row cur"><span class="n">${set ? '🔒' : rows.length + 1}</span><span class="pegs">${Array.from({ length: PEGS }, (_, i) => peg(_cur[i])).join('')}</span><span class="cb-marks">${'<i></i>'.repeat(PEGS)}</span></div>`;
     const blank = set ? 0 : Math.max(0, Math.min(3, TRIES - rows.length - 1));

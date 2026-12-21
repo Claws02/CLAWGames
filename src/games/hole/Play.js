@@ -7,7 +7,8 @@
 //         the top one turned round for the far end of a flat phone),
 //         seconds (60), sfx(name), haptic(pattern), onEnd({ sizes, scores, best })
 //   solo extras: mods (City MODS), city (which CITIES look), maxR (how big a
-//         hole can grow), growth (×how fast holes grow), onEvent(ev, world)
+//         hole can grow), growth (×how fast holes grow), arena, pvp and
+//         rival (false: no Crimson Rival) (see City.createCity), onEvent(ev, world)
 //         and onTick(world) for a
 //         mission tracker, lines() → [{ text, done, failed }] drawn under the
 //         size, coins() → a number shown top right, intro (a toast at the start).
@@ -22,7 +23,7 @@ export function createPlay(root, opts = {}) {
     const seconds = opts.seconds ?? 60;
     const sfx = opts.sfx || (() => {}), haptic = opts.haptic || (() => {});
     const players = opts.players || [{ name: 'YOU', color: '#219a70' }];
-    const w = City.createCity({ seed: opts.seed ?? (Math.random() * 1e9) | 0, players, mods: opts.mods || {}, city: opts.city || 0, maxR: opts.maxR, growth: opts.growth || 1 });
+    const w = City.createCity({ seed: opts.seed ?? (Math.random() * 1e9) | 0, players, mods: opts.mods || {}, city: opts.city || 0, maxR: opts.maxR, growth: opts.growth || 1, arena: opts.arena || null, pvp: !!opts.pvp, rival: opts.rival !== false });
     const cv = document.createElement('canvas');
     cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;';
     root.appendChild(cv);
@@ -95,6 +96,7 @@ export function createPlay(root, opts = {}) {
         else if (ev.type === 'ko') { sfx('slam'); haptic([30]); toasts.push({ text: `${name(ev.p)} swallowed ${name(ev.victim)}!`, life: 1.8, p: -1 }); }
         else if (ev.type === 'swallowed') { sfx('land_bad'); haptic([60]); if (ev.by === 'the Rival') toasts.push({ text: `The Rival swallowed ${name(ev.p)}!`, life: 1.8, p: -1 }); }
         else if (ev.type === 'rivalEaten') { sfx('star_fly'); haptic([20, 40, 20]); toasts.push({ text: `${name(ev.p)} ate the Rival! 🔥`, life: 1.8, p: -1 }); }
+        else if (ev.type === 'shrink') { sfx('whistle'); haptic([30, 40, 30]); toasts.push({ text: '🚧 The walls are closing in!', life: 2.2, p: -1 }); }
         else if (ev.type === 'rival') { sfx('whistle'); toasts.push({ text: `😈 A ${ev.size.toFixed(1)}× Rival is hunting!`, life: 1.8, p: -1 }); }
     }
 
