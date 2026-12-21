@@ -2,9 +2,11 @@
 // LITTLE BIG CITY — the arcade game (src/games/hole/ is the engine).
 //
 // Two on one phone (split): the phone lies flat between you, P1's half at the
-// bottom, P2's at the top turned round to face them. One city, two holes and
-// the Crimson Rival: a hole 12% bigger swallows the other. Biggest hole when
-// the minute is up wins.
+// bottom, P2's at the top turned round to face them. Two minutes in a walled
+// city (PVP below) that closes in after the first: holes grow faster, there's
+// no Rival, and a hole 12% bigger swallows the other for a big gain (the one
+// swallowed comes back at 62% of its size). Biggest hole at the end wins.
+// Caleb, Dec 20: longer, faster growth, a walled map so you have to eat each other.
 //
 // Play Together (SoloArena, net 'parallel'): one hole on each phone, the same
 // city and the same rival from the round's seed, and the size × 100 is the
@@ -17,7 +19,11 @@ import * as Solo from '../claw-core/minigames/SoloArena.js';
 import * as Play from './hole/Play.js';
 import * as City from './hole/City.js';
 
-const SECONDS = 60;
+const SECONDS = 60;          // Play Together (one hole per phone)
+const PVP = {                // two on one phone
+    seconds: 120, growth: 1.6, maxR: City.BIG_R,
+    arena: { half: 960, shrinkAt: 60, shrinkTo: 0.35, shrinkOver: 45 },   // 3 blocks across, down to about 1 by 1:45
+};
 let _done = true, _onWin = null, _overlay = null, _play = null, _solo = false, _timer = 0;
 
 const _name = p => (state.players?.[p]?.name || (p ? 'P2' : 'P1')).toUpperCase();
@@ -40,10 +46,12 @@ export function start(isBot, onWin, botSkill = 0.55) {
     const players = (_solo ? [0] : [0, 1]).map(slot => ({ name: _name(slot), color: _hex(slot), bot: !_solo && bot(slot), skill: botSkill }));
     _play = Play.createPlay(_overlay, {
         seed: _solo ? Math.floor(Solo.draw(0) * 1e9) : (Math.random() * 1e9) | 0,
-        players, split: !_solo, seconds: SECONDS, sfx, haptic,
+        players, split: !_solo, seconds: _solo ? SECONDS : PVP.seconds, sfx, haptic,
+        ...(_solo ? {} : { growth: PVP.growth, maxR: PVP.maxR, arena: PVP.arena, pvp: true, rival: false,
+            intro: '🚧 Eat each other! Walls close in at 1:00' }),
         onEnd: _end,
     });
-    _neutral(_solo ? 'BIGGEST HOLE IN 60 s' : 'BIGGEST HOLE WINS');
+    _neutral(_solo ? 'BIGGEST HOLE IN 60 s' : 'EAT EACH OTHER · BIGGEST WINS');
     window.__holePlay = _play;   // qa/hole.js reads it
 }
 

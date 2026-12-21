@@ -18,6 +18,13 @@
 //         Rival and more landmarks in later ones
 //   growth: ×how fast the players' holes grow (1 by default; the career's
 //         later cities pass more). The Rival never gets it.
+//   arena: { half, shrinkAt, shrinkTo, shrinkOver } walls the city in: a
+//         square 2·half px across round the start, that closes in to
+//         shrinkTo of its size from shrinkAt s over shrinkOver s. Holes and
+//         the Rival stay inside; respawns land inside. (Two-player PvP.)
+//   pvp: swallowing the other hole pays more (a quarter of what it had grown,
+//         up to +15%), and the one swallowed comes back at least 55% of
+//         the size of the hole that ate it, so it stays in the fight.
 //   maxR: how big a hole can grow (MAX_R by default). Past MAX_R the city
 //         also builds MEGA structures (a mall, a castle, an airport), more
 //         of them further from the start, so a hole can keep growing to 30×
@@ -70,6 +77,16 @@ let _th = CITIES[0];   // the palette being drawn (drawView sets it; drawing is 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 export const sizeOf = p => p.r / BASE_R;
+/** Keep a point inside the arena's walls (a hole's centre may reach the wall). */
+function _wall(w, o) {
+    const A = w.arena;
+    if (!A) return;
+    const c = A.cur;
+    if (o.x < -c) { o.x = -c; if (o.vx < 0) o.vx = 0; } else if (o.x > c) { o.x = c; if (o.vx > 0) o.vx = 0; }
+    if (o.y < -c) { o.y = -c; if (o.vy < 0) o.vy = 0; } else if (o.y > c) { o.y = c; if (o.vy > 0) o.vy = 0; }
+}
+/** How big the arena is right now (half its width), or 0 with no walls. */
+export const arenaHalf = w => (w.arena ? w.arena.cur : 0);
 
 function _rng(seed) {
     let s = seed >>> 0 || 1;
@@ -83,11 +100,12 @@ function _hash(w, x, y, n = 0) {
 }
 
 // ── The world ────────────────────────────────────────────────────────────────
-export function createCity({ seed = 20261212, players = [{ name: 'P1', color: '#219a70' }], rival = true, mods = {}, city = 0, maxR = MAX_R, growth = 1 } = {}) {
+export function createCity({ seed = 20261212, players = [{ name: 'P1', color: '#219a70' }], rival = true, mods = {}, city = 0, maxR = MAX_R, growth = 1, arena = null, pvp = false } = {}) {
     const n = players.length;
     const w = {
         seed: seed | 0, tiles: new Map(), t: 0, rng: _rng(seed ^ 0x9e3779b9), mods: { ...mods },
-        city: Math.max(0, city | 0), theme: cityTheme(city), maxR: clamp(maxR, MAX_R, BIG_R), mega: maxR > MAX_R, growth: clamp(growth, 1, 4),
+        city: Math.max(0, city | 0), theme: cityTheme(city), maxR: clamp(maxR, MAX_R, BIG_R), mega: maxR > MAX_R, growth: clamp(growth, 1, 4), pvp: !!pvp,
+        arena: arena ? { half: arena.half, cur: arena.half, shrinkAt: arena.shrinkAt ?? Infinity, shrinkTo: arena.shrinkTo ?? 1, shrinkOver: arena.shrinkOver ?? 30, warned: false } : null,
         rival: null, rivalOn: rival, rivalTimer: mods.hunt ? 2.5 : 4.5, rivalsEaten: 0,
         popups: [], events: [], views: players.map(() => ({ w: 400, h: 400 })),
         players: players.map((p, i) => {
@@ -259,8 +277,9 @@ function _growth(o, holeR) {
     return (GROWTH[o.kind] || 0.18) * clamp((o.r / holeR) * 2, 0.1, 1) / (1 + (holeR - BASE_R) * 0.018);
 }
 
-function _swallowed(w, victim, by) {
-    victim.r = Math.max(BASE_R, BASE_R + (victim.r - BASE_R) * 0.72);   // loses a quarter of what it grew
+function _swallowed(w, victim, by, eater = null) {
+    victim.r = Math.max(BASE_R, BASE_R + (victim.r - BASE_R) * (w.pvp ? 0.6 : 0.72));   // loses a quarter of what it grew (40% in PvP)
+    if (w.pvp && eater) victim.r = Math.max(victim.r, Math.min(eater.r * 0.62, w.maxR));   // PvP: never knocked out of the fight
     victim.vx = victim.vy = 0;
     victim.respawn = 2.2; victim.invuln = 2.2 + 3; victim.danger = 0;   // 3 s of shield once it's back
     const others = w.players.filter(q => q !== victim && q.respawn <= 0);
@@ -274,7 +293,15 @@ function _swallowed(w, victim, by) {
         const score = foes.length ? Math.min(...foes.map(f => Math.hypot(x - f.x, y - f.y) - f.r)) : 0;
         if (score > bestScore) { bestScore = score; bx = x; by2 = y; }
     }
-    if (foes.length && bestScore < 900) {   // still too close: jump clear, away from the nearest foe
+    if (w.arena) {   // walled in: anywhere inside, as far from every foe as the walls allow
+        const c = w.arena.cur * 0.9;
+        bestScore = -Infinity;
+        for (let k = 0; k < 24; k++) {
+            const x = (w.rng() * 2 - 1) * c, y = (w.rng() * 2 - 1) * c;
+            const score = foes.length ? Math.min(...foes.map(f => Math.hypot(x - f.x, y - f.y) - f.r)) : 0;
+            if (score > bestScore) { bestScore = score; bx = x; by2 = y; }
+        }
+    } else if (foes.length && bestScore < 900) {   // still too close: jump clear, away from the nearest foe
         const f = foes.reduce((m, q) => (Math.hypot(near.x - q.x, near.y - q.y) < Math.hypot(near.x - m.x, near.y - m.y) ? q : m));
         const a = Math.atan2(near.y - f.y, near.x - f.x) + (w.rng() - 0.5) * 0.8;
         bx = f.x + Math.cos(a) * (1100 + f.r); by2 = f.y + Math.sin(a) * (1100 + f.r);
@@ -299,6 +326,7 @@ function _spawnRival(w) {
     const r = clamp(avg * ((first ? 1.24 : 1.18 + Math.min(0.2, w.rivalsEaten * 0.04)) + tough), BASE_R * 1.22, w.maxR * 0.92);
     const far = Math.max(d, avg * 4.5);         // a big hole sees far: start the Rival off screen
     w.rival = { x: mx + Math.cos(a) * far, y: my + Math.sin(a) * far, vx: 0, vy: 0, r, heading: a + Math.PI, pulse: 0 };
+    _wall(w, w.rival);
     w.events.push({ type: 'rival', size: r / BASE_R });
 }
 
@@ -306,11 +334,17 @@ function _spawnRival(w) {
 export function step(w, dt, inputs = []) {
     w.t += dt;
     const P = w.players;
+    const A = w.arena;
+    if (A && w.t >= A.shrinkAt) {   // the walls close in
+        if (!A.warned) { A.warned = true; w.events.push({ type: 'shrink' }); }
+        const k = clamp((w.t - A.shrinkAt) / A.shrinkOver, 0, 1);
+        A.cur = A.half * (1 - (1 - A.shrinkTo) * k);
+    }
     for (const p of P) {
         if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
         if (p.pulse > 0) p.pulse = Math.max(0, p.pulse - dt * 5);
         const follow = k => { p.cam.x += (p.x - p.cam.x) * (1 - Math.exp(-dt * k)); p.cam.y += (p.y - p.cam.y) * (1 - Math.exp(-dt * k)); };
-        if (p.respawn > 0) { p.respawn = Math.max(0, p.respawn - dt); follow(5); continue; }
+        if (p.respawn > 0) { p.respawn = Math.max(0, p.respawn - dt); _wall(w, p); follow(5); continue; }
         let { dx = 0, dy = 0 } = inputs[p.id] || {};
         const mag = Math.hypot(dx, dy);
         if (mag > 1) { dx /= mag; dy /= mag; }
@@ -318,6 +352,7 @@ export function step(w, dt, inputs = []) {
         p.vx += (dx * speed - p.vx) * acc; p.vy += (dy * speed - p.vy) * acc;
         if (mag < 0.05) { const drag = Math.exp(-dt * 6); p.vx *= drag; p.vy *= drag; }
         p.x += p.vx * dt; p.y += p.vy * dt;
+        _wall(w, p);
         if (Math.hypot(p.vx, p.vy) > 10) p.heading = Math.atan2(p.vy, p.vx);
         const zoom = clamp(0.92 / Math.pow(p.r / BASE_R, 0.36), 0.24, 0.96);   // never below 0.34 under MAX_R
         p.cam.zoom += (zoom - p.cam.zoom) * (1 - Math.exp(-dt * 3.5));
@@ -359,11 +394,12 @@ export function step(w, dt, inputs = []) {
     if (w.t >= GRACE) for (const a of P) for (const b of P) {
         if (a === b || a.respawn > 0 || b.respawn > 0 || a.invuln > 0 || b.invuln > 0) continue;
         if (a.r > b.r * 1.12 && Math.hypot(a.x - b.x, a.y - b.y) < a.r * 0.8) {
-            a.r = Math.min(w.maxR, a.r + clamp(b.r * 0.12, 2.5, 10)); a.score += 5; a.kos += 1; a.pulse = 1.3;
+            const gain = w.pvp ? clamp((b.r - BASE_R) * 0.25 + 4, 4, a.r * 0.1) : clamp(b.r * 0.12, 2.5, 10);   // PvP: eating the other hole is the big prize (up to +15%)
+            a.r = Math.min(w.maxR, a.r + gain); a.score += 5; a.kos += 1; a.pulse = 1.3;
             a.best = Math.max(a.best, sizeOf(a));
             w.popups.push({ x: b.x, y: b.y, vy: -45, life: 1.4, color: a.rim, text: `${a.name} KO! 💥` });
             w.events.push({ type: 'ko', p: a.id, victim: b.id });
-            _swallowed(w, b, a.name);
+            _swallowed(w, b, a.name, a);
         }
     }
 
@@ -393,6 +429,7 @@ export function step(w, dt, inputs = []) {
         const acc = 1 - Math.exp(-dt * 4.5);
         r.vx += (Math.cos(ang) * sp - r.vx) * acc; r.vy += (Math.sin(ang) * sp - r.vy) * acc;
         r.x += r.vx * dt; r.y += r.vy * dt; r.heading = Math.atan2(r.vy, r.vx);
+        _wall(w, r);
         for (const p of P) {
             if (!w.rival || p.respawn > 0) continue;
             const d = Math.hypot(p.x - r.x, p.y - r.y);
@@ -429,13 +466,14 @@ export function botInput(w, i, skill = 0.55) {
     const prey = [...w.players.filter(q => q !== p && w.t > GRACE + 5 && q.respawn <= 0 && q.invuln <= 0 && p.r > q.r * 1.2), ...(w.rival && p.r > w.rival.r * 1.1 ? [w.rival] : [])];
     for (const q of prey) {
         const d = Math.hypot(q.x - p.x, q.y - p.y);
-        if (d < 180 + 180 * skill) return { dx: (q.x - p.x) / d, dy: (q.y - p.y) / d };
+        if (d < 180 + 180 * skill || (w.pvp && w.arena && d < w.arena.cur * 1.2)) return { dx: (q.x - p.x) / d, dy: (q.y - p.y) / d };
     }
     if (!p.aim || p.aim.o.eaten || w.t > p.aim.until || !edible(p.aim.o, p.r)) {
         let best = null, bestV = -1;
         const b = _bounds(p.cam, 500, 500);
         for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) for (const o of _tile(w, x, y)) {
             if (o.eaten || !edible(o, p.r)) continue;
+            if (w.arena && (Math.abs(o.x) > w.arena.cur || Math.abs(o.y) > w.arena.cur)) continue;   // behind the wall
             const d = Math.hypot(o.x - p.x, o.y - p.y);
             const v = (GROWTH[o.kind] || 0.2) / (60 + d) * (0.6 + 0.4 * w.rng());
             if (v > bestV) { bestV = v; best = o; }
@@ -675,6 +713,20 @@ function _landmark(ctx, o) {
     }
 }
 
+/** The arena's walls: everything outside is dimmed, and the edge is a striped barrier (red while it closes in). */
+function _walls(ctx, w, cam, vw, vh) {
+    const c = w.arena.cur, hw = vw / 2 / cam.zoom + 60, hh = vh / 2 / cam.zoom + 60;
+    const L = cam.x - hw, R = cam.x + hw, T = cam.y - hh, B = cam.y + hh;
+    ctx.fillStyle = 'rgba(16,30,28,.55)';
+    if (T < -c) ctx.fillRect(L, T, R - L, -c - T);
+    if (B > c) ctx.fillRect(L, c, R - L, B - c);
+    const y0 = Math.max(T, -c), y1 = Math.min(B, c);
+    if (y1 > y0) { if (L < -c) ctx.fillRect(L, y0, -c - L, y1 - y0); if (R > c) ctx.fillRect(c, y0, R - c, y1 - y0); }
+    const closing = w.t >= w.arena.shrinkAt && c > w.arena.half * w.arena.shrinkTo + 0.5;
+    ctx.lineWidth = 14; ctx.strokeStyle = '#ffffff'; ctx.strokeRect(-c, -c, c * 2, c * 2);
+    ctx.setLineDash([36, 36]); ctx.strokeStyle = closing ? '#d62839' : '#f0a500'; ctx.strokeRect(-c, -c, c * 2, c * 2); ctx.setLineDash([]);
+}
+
 /** A gold halo under a golden thing, and sparkles that turn over it. */
 function _goldUnder(ctx, o) { _dot(ctx, 0, 0, o.r + 7, 'rgba(255,205,60,.45)'); _dot(ctx, 0, 0, o.r + 2, '#f5c242'); }
 function _sparkle(ctx, x, y, s, a) {
@@ -806,6 +858,7 @@ export function drawView(ctx, w, i, rect) {
         if (o.gold) { ctx.rotate(-(o.rot || 0)); const tw = w.t * 2 + o.x * 0.01; _sparkle(ctx, o.r * 0.7, -o.r * 0.7, 5 + 2 * Math.sin(tw * 2), tw); _sparkle(ctx, -o.r * 0.6, o.r * 0.5, 3.5, -tw); }
         ctx.restore();
     }
+    if (w.arena) _walls(ctx, w, cam, rect.w, rect.h);
     ctx.textAlign = 'center';
     ctx.font = `900 ${Math.round(14 / Math.sqrt(cam.zoom))}px Nunito, system-ui, sans-serif`;
     for (const u of w.popups) { ctx.save(); ctx.globalAlpha = clamp(u.life, 0, 1); ctx.fillStyle = u.color; ctx.fillText(u.text, u.x, u.y); ctx.restore(); }
