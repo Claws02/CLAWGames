@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-19 · Pin claw-core to its `main` (`claude/pin-claw-core-main`)
+
+- **Did:** claw-core #49 merged as `d3f8513`; `src/claw-core` moves from #49's branch commit (`59a605b`) to it, as `CLAUDE.md` asks (Pages builds the submodule from the pin, and a deleted branch would strand it).
+- **Verified:** `git diff 59a605b d3f8513` in claw-core is empty: same files, pointer only.
+- **Left:** the relay is off until Caleb's Cloudflare Worker is set up (`cloudflare/turn-worker/README.md`); then `TURN_CREDENTIALS_URL` and the phone test in `docs/TURN.md`.
+
 ## 2026-12-19 · Online CI job (`claude/online-ci`)
 
 - **Did:** `.github/workflows/online.yml` (this repo had no CI on `main`): unit (`qa/relay.mjs`, claw-core `net/transport.test.mjs`), relays (`qa/relays.mjs`, every `NOSTR_RELAYS` entry answers), and netreal. `qa/netreal.js`: two browsers meet through the real public Nostr relays, play over a local coturn with direct links forbidden (`?ice=relay`), check with `getStats` that every link is relayed, then kill the relay for 15 s and check the guest rejoins by itself with the same seat and points and a second round plays. The loopback probes `together.js` and `rejoin.js` run after it. Runs on online-code PRs, on `main`, daily, and by hand. Phone test list for two networks in `docs/TURN.md`.
