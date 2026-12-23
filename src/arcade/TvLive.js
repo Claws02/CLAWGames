@@ -22,6 +22,8 @@ import { MG_TYPES, MG_INFO, MG_PROFILE, orientationOf } from '../claw-core/confi
 import * as Layout from '../claw-core/config/MinigameLayout.js';
 import * as Together from './Together.js';
 import { state, setPlayerCount } from '../host/ArcadeState.js';
+import { BOARD } from './TvModes.js';
+import * as Turn from '../games/board/Turn.js';
 
 const $ = id => document.getElementById(id);
 
@@ -35,11 +37,8 @@ const $ = id => document.getElementById(id);
 // Everything else seats what it seats on one phone (at most four), upright
 // because claw-core's screen mode turns no seat round.
 export const SCREEN = { sumospheres: 12 };
-const BOARD = 'a board game: whoever is up needs the whole board and a cursor (TV_GAMES.md, board games)';
 const UPSIDE = 'the second player\'s half is upside down on a TV (TV_GAMES.md)';
 export const NOT_YET = {
-    yatzy: BOARD, shutbox: BOARD, pig: BOARD, dotsboxes: BOARD, mancala: BOARD, tidelines: BOARD, biggrid: BOARD,
-    hotdice: BOARD, clawrace: BOARD, kelpmaze: BOARD, animalstack: BOARD, memorymatch: BOARD, fourinarow: BOARD, brainrot: BOARD,
     sparksprint: 'one player at a time on the whole screen, with held buttons (TV_GAMES.md)',
     liarsdice: 'each player\'s dice are secret: the TV shows the table, the phone shows your dice (TV_GAMES.md)',
     codebreaker: 'each player\'s code is secret: the TV shows the guesses, the phone shows your code (TV_GAMES.md)',
@@ -104,7 +103,11 @@ export function play(type, onDone, { force = false } = {}) {
         // Seats past the table's four take the room's colours, as on the TV's rows.
         if (i >= 4 && colors[i]) { p.hex = colors[i]; p.color = parseInt(colors[i].slice(1), 16); }
     });
-    _on = { type, n, done: false, targets: new Map(), down: new Map(), onDone, launched: false, early: new Set() };
+    _on = { type, n, done: false, targets: new Map(), down: new Map(), onDone, launched: false, early: new Set(),
+            board: BOARD.has(type), drag: MG_PROFILE[type]?.control === 'thumb', last: new Map() };
+    Turn.clear();
+    document.body.classList.add('tv-live');
+    if (_on.board) _cursors(seats, colors);
     $('arcade').hidden = true;
     MinigameManager.triggerStandalone(type, false, n, {
         bots: seats.map(() => false),
@@ -140,7 +143,7 @@ function _end(winnerId, standings) {
     // Let go of anything still held, so no stale pointer outlives the game.
     on.targets.forEach((el, seat) => _fire(el, 'pointerup', seat, on.down.get(seat) || { x: 0, y: 0 }));
     _on = null;
-    Layout.setScreen?.(false);
+    _tidy();
     $('arcade').hidden = false;
     const r = Room.endLive?.(winnerId, standings) || null;
     on.onDone?.(r);
@@ -152,8 +155,79 @@ export function abort() {
     _on.done = true;
     _on = null;
     try { MinigameManager.forceEndMinigame(); } catch (e) {}
-    Layout.setScreen?.(false);
+    _tidy();
     $('arcade').hidden = false;
+}
+
+// Screen mode off, the cursors down, the turn forgotten.
+function _tidy() {
+    Layout.setScreen?.(false);
+    document.body.classList.remove('tv-live');
+    document.getElementById('tv-cursors')?.remove();
+    Turn.clear();
+}
+
+// ---- board games: a cursor per player, the whole board for whoever is up ----------
+function _cursors(seats, colors) {
+    document.getElementById('tv-cursors')?.remove();
+    const box = document.createElement('div');
+    box.id = 'tv-cursors';
+    seats.forEach((s, i) => {
+        const c = document.createElement('div');
+        c.className = 'tv-cur';
+        c.dataset.seat = i;
+        c.style.setProperty('--c', state.players[i]?.hex || colors[i] || '#fff');
+        c.innerHTML = `<i></i><b>${String(s.name || 'P' + (i + 1)).replace(/[&<>"]/g, '')}</b>`;
+        box.appendChild(c);
+    });
+    document.body.appendChild(box);
+}
+function _cursor(seat, p, how) {
+    const c = document.querySelector(`#tv-cursors .tv-cur[data-seat="${seat}"]`);
+    if (!c) return;
+    clearTimeout(c._hide);
+    c.style.transform = `translate(${p.x}px, ${p.y}px)`;
+    c.classList.toggle('on', how !== 'gone');
+    c.classList.toggle('down', how === 'down');
+    c.classList.toggle('wait', !_mayAct(seat));
+    if (how === 'up') c._hide = setTimeout(() => c.classList.remove('on'), 1400);
+}
+/** May `seat` play now? Whoever's go it is (board/Turn.js); anyone when nobody's is set. */
+function _mayAct(seat) {
+    const up = Turn.seat();
+    return up < 0 || up === seat;
+}
+/** A tap where the finger lifted: what a thumb on one phone would do there. */
+function _tapAt(seat, p) {
+    const el = document.elementFromPoint(p.x, p.y);
+    if (!el) return;
+    _fire(el, 'pointerdown', seat, p);
+    _fire(el, 'pointerup', seat, p);
+    try { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y })); } catch (e) {}
+}
+function _boardPad(on, seat, k, p) {
+    on.last.set(seat, p);
+    if (!on.drag) {
+        // Tap games: aim with the finger down, tap where it lifts.
+        _cursor(seat, p, k === 'up' ? 'up' : 'down');
+        if (k === 'up' && _mayAct(seat)) _tapAt(seat, p);
+        return;
+    }
+    // Drag games: the drag goes straight through for whoever is up.
+    _cursor(seat, p, k === 'up' ? 'up' : 'down');
+    if (k === 'down') {
+        if (!_mayAct(seat)) return;
+        const el = document.elementFromPoint(p.x, p.y);
+        if (!el) return;
+        on.targets.set(seat, el); on.down.set(seat, p);
+        _fire(el, 'pointerdown', seat, p);
+    } else {
+        const el = on.targets.get(seat);
+        if (!el) return;
+        on.down.set(seat, p);
+        _fire(el, k === 'up' ? 'pointerup' : 'pointermove', seat, p);
+        if (k === 'up') on.targets.delete(seat);
+    }
 }
 
 // ---- the touch relay ---------------------------------------------------------------
@@ -161,6 +235,8 @@ export function abort() {
 // strip of the width (slot 0 on the right), as StageKit.touch reads it.
 function _area(seat) {
     const L = $('minigame-layer').getBoundingClientRect();
+    // A board game: the whole board is everybody's (only whoever is up can tap).
+    if (_on.board) return { x: L.left, y: L.top, w: L.width, h: L.height };
     // A side-on game (Block Party, Sack Race…) gives each seat a strip of the
     // width, slot 0 on the right (StageKit.touch's split 'x'): a half each at two.
     if (orientationOf(_on.type) === 'sideon') {
@@ -179,6 +255,14 @@ export function map(seat, x, y, a) {
     if (h > r.h) { h = r.h; w = r.h * a; }
     const ox = r.x + (r.w - w) / 2, oy = r.y + (r.h - h) / 2;
     return { x: ox + x * w, y: oy + y * h };
+}
+
+/** The pad point (0–1) that lands on TV point (px, py) for `seat` (probes). */
+export function unmap(seat, px, py, a) {
+    const r = _area(seat);
+    let w = r.w, h = r.w / a;
+    if (h > r.h) { h = r.h; w = r.h * a; }
+    return { x: (px - (r.x + (r.w - w) / 2)) / w, y: (py - (r.y + (r.h - h) / 2)) / h };
 }
 
 function _fire(el, type, seat, p) {
@@ -200,6 +284,7 @@ export function pad(seat, k, x, y, a) {
         return;
     }
     const p = map(seat, x, y, a);
+    if (on.board) return _boardPad(on, seat, k, p);
     if (k === 'down') {
         // A down while one is held (a lost up): finish the old touch first.
         if (on.targets.has(seat)) _fire(on.targets.get(seat), 'pointerup', seat, on.down.get(seat));

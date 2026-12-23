@@ -11,7 +11,8 @@
 // Built here in JS, not in index.html, so a phone with a cached page has it.
 // ============================================================
 import * as Room from '../net/Room.js';
-import { MG_INFO } from '../claw-core/config/MinigameRegistry.js';
+import { MG_INFO, MG_PROFILE } from '../claw-core/config/MinigameRegistry.js';
+import { BOARD } from './TvModes.js';
 
 const MOVE_MS = 33;
 let _wrap = null, _n = 0;
@@ -27,6 +28,10 @@ export function open(live, names, colors) {
     close();
     _n = live.n;
     const info = MG_INFO[live.type] || { icon: '🎮', title: 'GAME' };
+    // A board game (TvModes): the whole board, on your go only.
+    const hint = !BOARD.has(live.type) ? 'Your area on the TV. Touch and drag like it\'s the game.'
+        : MG_PROFILE[live.type]?.control === 'thumb' ? 'On your go, the whole board is yours: drag like it\'s the game.'
+        : 'Watch your ring on the TV. Slide to aim, lift to tap. Only on your go.';
     _wrap = document.createElement('div');
     _wrap.className = 'pad-wrap';
     _wrap.id = 'pad-wrap';
@@ -35,7 +40,7 @@ export function open(live, names, colors) {
             `<div class="pad-name bfont">${esc(names[seat] || 'Player')}</div>` +
             `<div class="pad-dot"></div>` +
             `<button class="pad-ready bfont">I'M READY</button>` +
-            `<div class="pad-hint">Your area on the TV. Touch and drag like it's the game.</div></div>`).join('');
+            `<div class="pad-hint">${esc(hint)}</div></div>`).join('');
     document.body.appendChild(_wrap);
     _wrap.querySelectorAll('.pad').forEach(_wire);
 }

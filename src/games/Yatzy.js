@@ -26,6 +26,7 @@ import { state } from '../AppHost.js';
 import { sfx, haptic } from '../claw-core/engine/AudioManager.js';
 import * as Pause from '../arcade/Pause.js';
 import { registerMinigameCleanup, extendWatchdog } from '../claw-core/minigames/MinigameManager.js';
+import * as Turn from './board/Turn.js';
 
 // ── Rules ───────────────────────────────────────────────────────────────────
 export const UPPER = ['ones', 'twos', 'threes', 'fours', 'fives', 'sixes'];
@@ -295,6 +296,7 @@ function _newTurn(first = false) {
     _dice = [0, 0, 0, 0, 0]; _held = [false, false, false, false, false];
     _rollsUsed = 0; _pick = null; _note = '';
     extendWatchdog(240000);   // a turn may take a while; an abandoned game still ends
+    Turn.set(_turn);   // whose go it is, for the TV (board/Turn.js)
     const face = _isBot ? 0 : _turn;
     if (face !== _facing) {
         _facing = face;
@@ -549,6 +551,7 @@ function _botPick() {
 let _endTotals = null, _winner = -1;
 
 function _showEnd() {
+    Turn.clear();
     const t = [0, 1].map(q => totals(_cards[q]));
     _endTotals = t;
     _winner = t[0].total === t[1].total ? -1 : t[0].total > t[1].total ? 0 : 1;

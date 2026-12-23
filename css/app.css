@@ -1420,3 +1420,17 @@ body.desk #mg-page-hold .phone-diagram-wrap, body.desk #orient-name, body.desk #
 #desk-hold .dk-seat b { display: block; font-family: 'Bebas Neue', Nunito, sans-serif; letter-spacing: .04em; font-size: 20px; }
 #desk-hold kbd { display: inline-block; min-width: 26px; padding: 2px 6px; margin: 2px; border: 2px solid currentColor; border-bottom-width: 4px; border-radius: 7px; font: 800 13px Nunito, sans-serif; color: inherit; }
 #desk-hold p { margin: 6px 0 0; font-size: 13px; font-weight: 700; opacity: .85; line-height: 1.35; }
+
+/* TV-run board games (TvLive, docs/TV_GAMES.md): the board stays upright on the TV,
+   one end card, and a cursor ring per player (whoever is up taps where it lifts). */
+body.tv-live .bt-frame.flip, body.tv-live .yz-frame.flip, body.tv-live .as-frame.flip { transform: none !important; }
+body.tv-live .bt-endhalf.top, body.tv-live .yz-endhalf.top, body.tv-live .as-endhalf.top { display: none; }
+#tv-cursors { position: fixed; inset: 0; pointer-events: none; z-index: 3000; }
+.tv-cur { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.tv-cur.on { opacity: 1; transition: opacity .05s; }
+.tv-cur i { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; box-sizing: border-box; border-radius: 50%;
+    border: 6px solid var(--c); box-shadow: 0 0 0 3px rgba(0,0,0,.6), 0 4px 16px rgba(0,0,0,.5); transition: transform .08s; }
+.tv-cur.down i { transform: scale(.82); }
+.tv-cur.wait i { border-style: dashed; opacity: .55; }
+.tv-cur b { position: absolute; left: 30px; top: -12px; padding: 1px 8px; border-radius: 10px; background: var(--c); color: #111;
+    font: 900 15px Nunito, system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.4); }

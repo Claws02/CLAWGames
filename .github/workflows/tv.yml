@@ -2,6 +2,8 @@
 #
 # - tvlive:  Sumo Spheres end to end on the TV (qa/tvlive.js, qa/tvlive-12.js);
 #            side-on games at 3-4 touch their own strip (qa/tvsides.js)
+# - board:   board games on the TV: whoever is up taps the whole board through
+#            a cursor, nobody else can, the board stays upright (qa/tvboard.js)
 # - sweep:   every multiplayer game on the TV at 2 seats (and 4 where it seats
 #            four), random touches from every phone (qa/tvsweep.js). A survey:
 #            the report and a TV picture of each game are uploaded as the
@@ -96,3 +98,30 @@ jobs:
           node qa/tvlive.js
           node qa/tvlive-12.js
           node qa/tvsides.js
+
+  board:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [pig, mancala, dotsboxes, shutbox, biggrid, kelpmaze]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Static server
+        run: |
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+      - name: ${{ matrix.game }} on the TV
+        env:
+          QA_GAME: ${{ matrix.game }}
+        run: node qa/tvboard.js

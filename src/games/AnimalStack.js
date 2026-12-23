@@ -26,6 +26,7 @@ import { state } from '../AppHost.js';
 import { sfx, haptic } from '../claw-core/engine/AudioManager.js';
 import * as Pause from '../arcade/Pause.js';
 import * as MinigameManager from '../claw-core/minigames/MinigameManager.js';
+import * as Turn from './board/Turn.js';
 import { ART, spriteOf } from './AnimalArt.js';
 
 const { Vec2 } = planck;
@@ -283,6 +284,7 @@ function _newTurn() {
     _held = { def, x: (Math.random() - 0.5) * 2, angle: 0 };
     _phase = 'aim'; _turnLeft = TURN_TIME; _drag = null;
     MinigameManager.extendWatchdog?.(90000);   // no match clock; each turn pushes the net on
+    Turn.set(_turn);   // whose go it is, for the TV (board/Turn.js)
     const face = _isBot ? 0 : _turn;
     if (face !== _facing) {
         _facing = face;
@@ -547,6 +549,7 @@ function _paintNext() {
 
 // ── End (R6) ────────────────────────────────────────────────────────────────
 function _showEnd() {
+    Turn.clear();
     const winner = _loser === -2 ? -1 : 1 - _loser;
     sfx(winner < 0 ? 'land_bad' : 'mg_win');
     const head = winner < 0 ? 'THE PILE HELD! DRAW' : `${_name(winner)} WINS!`;

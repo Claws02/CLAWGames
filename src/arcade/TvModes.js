@@ -1,0 +1,14 @@
+// ============================================================
+// TV MODES — how the TV takes each game's touches (docs/TV_GAMES.md).
+//
+// Most games: each phone is a touchpad for its own zone of the TV (TvLive).
+// BOARD games are one shared board that whoever is up plays anywhere on, so
+// there the player whose turn it is gets the whole board, with a cursor in
+// their colour on the TV: tap games tap where the finger lifts (aim, then
+// lift); drag games (control 'thumb') pass the drag straight through.
+// Shared by TvLive (the TV) and Pad (the phone's hint).
+// ============================================================
+export const BOARD = new Set([
+    'yatzy', 'shutbox', 'pig', 'dotsboxes', 'mancala', 'tidelines', 'biggrid', 'hotdice',
+    'clawrace', 'kelpmaze', 'animalstack', 'memorymatch', 'fourinarow', 'brainrot',
+]);
