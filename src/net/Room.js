@@ -80,7 +80,16 @@ const SELF = 'self';
 const TICK_MS = 3000;         // how often lagging phones are caught up
 const AWAY_GRACE_MS = 20000;  // how long a round waits for a phone that dropped off mid-game
 const STALL_MS = 20000;       // no progress this long: the host may start / finish without the rest
-const RECONNECT_MS = 60000;   // how long a phone waits for a host that dropped off
+// How long a phone waits for a host that dropped off. After a whole room drops
+// at once (the Wi-Fi blinks), 11 phones re-handshake through public matchmaking
+// relays that rate-limit, and that took up to ~45 s in qa/netscale.js; 60 s sent
+// phones home that were about to come back.
+const RECONNECT_MS = 180000;
+// Gap between fresh sign-ins while reconnecting, with a random spread per phone,
+// so a dozen phones that lost the host together don't all hit the relays at once.
+const REJOIN_FIRST_MS = [8000, 18000], REJOIN_EVERY_MS = [15000, 35000];
+const _spread = ([a, b]) => a + Math.random() * (b - a);
+let _rejoinGap = _spread(REJOIN_FIRST_MS);
 const SNAP_KEY = 'claw.room', PID_KEY = 'claw.pid', SNAP_MAX_AGE = 6 * 3600e3;
 
 let _role = null;           // 'host' | 'client' | null
@@ -625,7 +634,7 @@ function _clientTick() {
     if (_reconnect) {
         _hello();   // the host may be back under a new id (it reloaded)
         // Past ten seconds, sign in to the room afresh: the signaling may have dropped us too.
-        if (_now() - _reconnectAt > 10000 && _now() - _kicked > 20000) { _kicked = _now(); _rejoin(); }
+        if (_now() - Math.max(_reconnectAt, _kicked) > _rejoinGap) { _kicked = _now(); _rejoinGap = _spread(REJOIN_EVERY_MS); _rejoin(); }
         return;
     }
     // Not seated yet (looking, queued for the next round, or the room was full): keep asking.
@@ -637,12 +646,8 @@ function _clientTick() {
     if (_hostPeer && _phase() === 'scored') _send(MSG.SYNC, { n: _cur.n, scores: _sent }, _hostPeer);
 }
 
-// QA only (127.0.0.1 / localhost): ?norejoin=1 turns the fresh sign-in off, to
-// measure whether Trystero's own reconnection is enough (qa/netscale.js).
-const _qaNoRejoin = (() => { try { return /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && new URLSearchParams(location.search).get('norejoin') === '1'; } catch (e) { return false; } })();
 async function _rejoin() {
-    if (typeof window !== 'undefined') window.__clawRejoins = (window.__clawRejoins || 0) + 1;
-    if (_qaNoRejoin) return;
+    if (typeof window !== 'undefined') window.__clawRejoins = (window.__clawRejoins || 0) + 1;   // qa/netscale.js reads it
     const c = T.roomCode();
     const was = _role, rid = _rid;
     if (!c || !was) return;
@@ -669,7 +674,7 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 
 function _lostHost() {
     if (_reconnect) return;
-    _reconnectAt = _now(); _kicked = 0;   // first fresh sign-in at 10 s, then every 20 s
+    _reconnectAt = _now(); _kicked = 0; _rejoinGap = _spread(REJOIN_FIRST_MS);   // first fresh sign-in at 8–18 s, then every 15–35 s
     _reconnect = setTimeout(() => { _emit('closed', 'Lost the host. The room has closed.'); _teardown(true); }, RECONNECT_MS);
     _emit('reconnecting');
 }

@@ -25,12 +25,11 @@ try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = requ
 const PLAYERS = Math.max(2, Math.min(12, Number(process.env.PLAYERS || 12)));
 const ATTEMPTS = Number(process.env.ATTEMPTS || 3);
 const MODE = process.env.MODE === 'relay' ? 'relay' : 'direct';
-const NOREJOIN = process.env.NOREJOIN === '1';   // experiment: Trystero's own reconnection only
 const JOIN_MS = Number(process.env.JOIN_MS || 120000);
 const TURN_PORT = Number(process.env.TURN_PORT || 3478);
 const TURN = `turn:127.0.0.1:${TURN_PORT}?transport=udp`;
 const ROOT = process.env.QA_BASE || 'http://127.0.0.1:8140/index.html';
-const BASE = (MODE === 'relay' ? `${ROOT}?ice=relay&turn=${encodeURIComponent(TURN)}` : `${ROOT}?q=1`) + (NOREJOIN ? '&norejoin=1' : '');
+const BASE = (MODE === 'relay' ? `${ROOT}?ice=relay&turn=${encodeURIComponent(TURN)}` : `${ROOT}?q=1`);
 const NAMES = ['Ann', 'Bob', 'Cat', 'Dan', 'Eve', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo', 'Kim', 'Lou'];
 
 let turn = null;
@@ -142,7 +141,7 @@ async function attempt(browser, k) {
             }
         }
         const t1 = Date.now();
-        const back = await until(host, n => document.querySelectorAll('#room-seats .st-row').length === n && !document.querySelector('#room-seats .st-row.away'), PLAYERS, 150000);
+        const back = await until(host, n => document.querySelectorAll('#room-seats .st-row').length === n && !document.querySelector('#room-seats .st-row.away'), PLAYERS, 200000);
         const after = await room(host, 'R.totals()');
         if (!back) {
             const diag = await Promise.all(pages.map(async (p, i) => {
@@ -163,6 +162,9 @@ async function attempt(browser, k) {
         if (!['join', 'card', 'go'].includes(e.message)) check(false, `error: ${e.message.split('\n')[0]}`);
     }
     check(!errs.length, `no page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`);
+    const refusals = {};
+    netlog.forEach(l => { const m = l.match(/relay failure from (wss:\/\/\S+?)\/? - ([a-z-]+)/); if (m) refusals[`${m[1]} ${m[2]}`] = (refusals[`${m[1]} ${m[2]}`] || 0) + 1; });
+    if (Object.keys(refusals).length) console.log(`  relay refusals: ${JSON.stringify(refusals)}`);
     await ctx.close();
     return { ok: !fail.length, joinMs, fail };
 }
@@ -181,7 +183,7 @@ async function attempt(browser, k) {
     await browser.close(); await stopTurn();
     const passed = results.filter(r => r.ok).length;
     const joins = results.map(r => r.joinMs).filter(x => x != null);
-    console.log(`RESULT mode=${MODE}${NOREJOIN ? '+norejoin' : ''} players=${PLAYERS} passed=${passed}/${ATTEMPTS} join_s_median=${Math.round(median(joins) / 1000)} join_s_max=${Math.round(Math.max(0, ...joins) / 1000)}`);
+    console.log(`RESULT mode=${MODE} players=${PLAYERS} passed=${passed}/${ATTEMPTS} join_s_median=${Math.round(median(joins) / 1000)} join_s_max=${Math.round(Math.max(0, ...joins) / 1000)}`);
     results.forEach((r, i) => { if (!r.ok) console.log(`  attempt ${i + 1} failed: ${r.fail.join(' / ')}`); });
     process.exit(passed === ATTEMPTS ? 0 : 1);
 })().catch(async e => { console.log('NETSCALE ERROR', e && e.stack || e); await stopTurn(); process.exit(1); });
