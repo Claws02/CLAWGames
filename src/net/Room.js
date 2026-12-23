@@ -637,7 +637,12 @@ function _clientTick() {
     if (_hostPeer && _phase() === 'scored') _send(MSG.SYNC, { n: _cur.n, scores: _sent }, _hostPeer);
 }
 
+// QA only (127.0.0.1 / localhost): ?norejoin=1 turns the fresh sign-in off, to
+// measure whether Trystero's own reconnection is enough (qa/netscale.js).
+const _qaNoRejoin = (() => { try { return /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && new URLSearchParams(location.search).get('norejoin') === '1'; } catch (e) { return false; } })();
 async function _rejoin() {
+    if (typeof window !== 'undefined') window.__clawRejoins = (window.__clawRejoins || 0) + 1;
+    if (_qaNoRejoin) return;
     const c = T.roomCode();
     const was = _role, rid = _rid;
     if (!c || !was) return;

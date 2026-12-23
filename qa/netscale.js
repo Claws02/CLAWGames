@@ -25,11 +25,12 @@ try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = requ
 const PLAYERS = Math.max(2, Math.min(12, Number(process.env.PLAYERS || 12)));
 const ATTEMPTS = Number(process.env.ATTEMPTS || 3);
 const MODE = process.env.MODE === 'relay' ? 'relay' : 'direct';
+const NOREJOIN = process.env.NOREJOIN === '1';   // experiment: Trystero's own reconnection only
 const JOIN_MS = Number(process.env.JOIN_MS || 120000);
 const TURN_PORT = Number(process.env.TURN_PORT || 3478);
 const TURN = `turn:127.0.0.1:${TURN_PORT}?transport=udp`;
 const ROOT = process.env.QA_BASE || 'http://127.0.0.1:8140/index.html';
-const BASE = MODE === 'relay' ? `${ROOT}?ice=relay&turn=${encodeURIComponent(TURN)}` : ROOT;
+const BASE = (MODE === 'relay' ? `${ROOT}?ice=relay&turn=${encodeURIComponent(TURN)}` : `${ROOT}?q=1`) + (NOREJOIN ? '&norejoin=1' : '');
 const NAMES = ['Ann', 'Bob', 'Cat', 'Dan', 'Eve', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo', 'Kim', 'Lou'];
 
 let turn = null;
@@ -54,13 +55,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
 
 async function attempt(browser, k) {
-    const fail = [], errs = [];
+    const fail = [], errs = [], netlog = [];
     const check = (ok, msg) => { console.log(`  ${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (!ok) fail.push(msg); return ok; };
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
     await ctx.addInitScript(RECORD);
     const open = async who => {
         const p = await ctx.newPage();
         p.on('pageerror', e => errs.push(`${who} PAGEERROR ${e.message}`));
+        p.on('console', m => { const t = m.text(); if (/Trystero|\[net\]|\[room\]|\[relay\]/.test(t)) netlog.push(`${((Date.now() - T0) / 1000).toFixed(1)}s ${who} ${t.slice(0, 200)}`); });
         await p.goto(BASE); await p.waitForFunction(() => !!window.__claw, null, { timeout: 60000 });
         await p.click('[data-go="together"]');
         await p.fill('#net-name', who);
@@ -81,7 +83,7 @@ async function attempt(browser, k) {
         }
         return out;
     });
-    let joinMs = null;
+    let joinMs = null; const T0 = Date.now();
     console.log(`attempt ${k}: ${PLAYERS} players, ${MODE}`);
     try {
         const pages = [];
@@ -142,6 +144,18 @@ async function attempt(browser, k) {
         const t1 = Date.now();
         const back = await until(host, n => document.querySelectorAll('#room-seats .st-row').length === n && !document.querySelector('#room-seats .st-row.away'), PLAYERS, 150000);
         const after = await room(host, 'R.totals()');
+        if (!back) {
+            const diag = await Promise.all(pages.map(async (p, i) => {
+                const d = await p.evaluate(async () => {
+                    const T = await import('/src/claw-core/net/NetTransport.js'), R = await import('/src/net/Room.js');
+                    const st = {}; (window.__pcs || []).forEach(pc => { st[pc.connectionState] = (st[pc.connectionState] || 0) + 1; });
+                    return { role: R.role(), status: R.status(), reconnecting: R.reconnecting(), peers: T.peerIds().length, sig: T.signal(), pcs: st, rejoins: window.__clawRejoins || 0 };
+                }).catch(e => ({ err: e.message }));
+                return `${NAMES[i]} ${JSON.stringify(d)}`;
+            }));
+            console.log('  DIAG after the drop:\n    ' + diag.join('\n    '));
+            console.log('  NETLOG (last 40):\n    ' + netlog.slice(-40).join('\n    '));
+        }
         check(back && JSON.stringify(after) === JSON.stringify(before),
             `${MODE === 'relay' ? 'relay died 15 s' : 'two guests reloaded'}: everyone back in ${Math.round((Date.now() - t1) / 1000)} s, same seats and points`);
         if (back) await round('round 2', pages.map((_, i) => (i * 5) % 11));
@@ -167,7 +181,7 @@ async function attempt(browser, k) {
     await browser.close(); await stopTurn();
     const passed = results.filter(r => r.ok).length;
     const joins = results.map(r => r.joinMs).filter(x => x != null);
-    console.log(`RESULT mode=${MODE} players=${PLAYERS} passed=${passed}/${ATTEMPTS} join_s_median=${Math.round(median(joins) / 1000)} join_s_max=${Math.round(Math.max(0, ...joins) / 1000)}`);
+    console.log(`RESULT mode=${MODE}${NOREJOIN ? '+norejoin' : ''} players=${PLAYERS} passed=${passed}/${ATTEMPTS} join_s_median=${Math.round(median(joins) / 1000)} join_s_max=${Math.round(Math.max(0, ...joins) / 1000)}`);
     results.forEach((r, i) => { if (!r.ok) console.log(`  attempt ${i + 1} failed: ${r.fail.join(' / ')}`); });
     process.exit(passed === ATTEMPTS ? 0 : 1);
 })().catch(async e => { console.log('NETSCALE ERROR', e && e.stack || e); await stopTurn(); process.exit(1); });
