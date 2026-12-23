@@ -30,8 +30,8 @@ let turn = null; const turnErrs = [];
 function startTurn() {
     turn = spawn('turnserver', ['-n', '--no-cli', '--no-tls', '--no-dtls', '--listening-ip=127.0.0.1', '--relay-ip=127.0.0.1',
         `--listening-port=${TURN_PORT}`, '--lt-cred-mech', '--user=claw:claw', '--realm=claw', '--allow-loopback-peers',
-        // A wide relay-port range and no quotas, like a real TURN service. Each Trystero join pre-makes
-        // 20 offers, and each one holds a relay port; 41 ports ran out after a few rejoins and failed the test.
+        // A wide relay-port range and no quotas, like a real TURN service (each Trystero join pre-makes
+        // 20 offers, and each one holds a relay port).
         '--min-port=49152', '--max-port=49900', '--total-quota=0', '--user-quota=0', '--log-file=stdout', '--simple-log'],
         { stdio: ['ignore', 'pipe', 'pipe'] });
     const keep = d => String(d).split('\n').filter(l => /error|cannot|fail|quota|no available|exceed/i.test(l))
@@ -49,6 +49,11 @@ const RECORD = () => {
         const say = () => console.log(`[pc] #${i} ${pc.connectionState}/${pc.iceConnectionState} sig=${pc.signalingState}`);
         pc.addEventListener('connectionstatechange', say);
         pc.addEventListener('signalingstatechange', say);
+        // What each link gathered, and why a TURN allocation failed, for a failed rejoin.
+        const got = {};
+        pc.addEventListener('icecandidate', e => { if (e.candidate) got[e.candidate.type] = (got[e.candidate.type] || 0) + 1; });
+        pc.addEventListener('icegatheringstatechange', () => console.log(`[ice] #${i} ${pc.iceGatheringState} ${JSON.stringify(got)}`));
+        pc.addEventListener('icecandidateerror', e => console.log(`[iceerr] #${i} ${e.errorCode} ${e.errorText} ${e.url}`));
         return pc;
     };
     window.RTCPeerConnection.prototype = Real.prototype;
@@ -69,7 +74,7 @@ const RECORD = () => {
     const open = async who => {
         const p = await ctx.newPage();
         p.on('pageerror', e => errs.push(`${who} PAGEERROR ${e.message}`));
-        p.on('console', m => { const t = m.text(); if (/Trystero|\[net\]|\[room\]|\[relay\]|\[pc\]/.test(t)) netlog.push(`${((Date.now() - T0) / 1000).toFixed(1)}s ${who} ${t.slice(0, 220)}`); });
+        p.on('console', m => { const t = m.text(); if (/Trystero|\[net\]|\[room\]|\[relay\]|\[pc\]|\[ice/.test(t) && !/ gathering \{\}/.test(t)) netlog.push(`${((Date.now() - T0) / 1000).toFixed(1)}s ${who} ${t.slice(0, 220)}`); });
         await p.goto(BASE); await p.waitForFunction(() => !!window.__claw);
         await p.evaluate(() => import('/src/claw-core/net/NetTransport.js').then(T => T.onError(e => console.log('[net] join error: ' + (e && (e.error || e.message || JSON.stringify(e)))))));
         await p.click('[data-go="together"]');
@@ -144,7 +149,7 @@ const RECORD = () => {
             console.log(`  DIAG ${who} ${JSON.stringify(d)}`);
         }
         const refused = netlog.filter(l => /relay failure/.test(l)).length;
-        console.log(`  NETLOG (${refused} relay refusals left out):\n    ` + netlog.filter(l => !/relay failure/.test(l)).slice(-150).join('\n    '));
+        console.log(`  NETLOG (${refused} relay refusals left out):\n    ` + netlog.filter(l => !/relay failure/.test(l) && !/Bob \[(pc|ice)\] #\d+ new\/new sig=have-local-offer/.test(l)).slice(-400).join('\n    '));
         if (turnErrs.length) console.log(`  TURN server errors (last ${turnErrs.length}):\n    ` + turnErrs.join("\n    "));
     }
     check(back && JSON.stringify(after) === JSON.stringify(before), `   relay back: guest rejoins by itself in ${Math.round((Date.now() - t1) / 1000)} s, same seat, totals ${JSON.stringify(after)}`);
