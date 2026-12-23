@@ -60,6 +60,8 @@ const NAMES = ['Ann', 'Bob', 'Cy', 'Dee'];
         const n = Math.min(4, await tv.evaluate(t => window.__claw.tvLive.TV_SEATS[t], type));
         await tv.evaluate(t => { window.__liveDone = undefined; window.__claw.tvLive.play(t, r => { window.__liveDone = r || null; }, { force: true }); }, type);
         await Promise.all(phones.slice(0, n).map(p => p.waitForSelector('#pad-wrap .pad', { timeout: 10000 }).catch(() => {})));
+        // The game's layer is laid out once the rules card is up (before that it has no size).
+        await tv.waitForFunction(() => document.getElementById('minigame-layer').getBoundingClientRect().width > 100, null, { timeout: 15000 }).catch(() => {});
         await tv.waitForTimeout(600);
         // Each seat's pad, middle and corners, against StageKit's strip for that point.
         const r = await tv.evaluate(([n, a]) => {
