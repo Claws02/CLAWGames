@@ -57,7 +57,7 @@ Caleb asked (Dec 23) for more games that seat twelve. Sumo Spheres did already. 
 - **Who tapped first.** The TV judges a touch by when it arrives. A phone on cellular through the relay arrives later than one on the same Wi-Fi as the TV, so in Snap Strike, High Noon, Shape Snap, Grid Recall and Rhythm Forge it can lose a race it won. **Fix (PR 3, done):** the TV times every phone once a second while a game runs (Room `PING`/`PONG`; a phone's lag is half its quickest round trip of the last eight). In those five games (`TvLive.FAIR`) each touch is held until it has the slowest phone's lag, capped at 200 ms, so everyone plays with the same lag. A phone slower than that cap still loses its excess.
 - **Screen mirroring delay.** AirPlay or Cast can add 100–300 ms between the TV room's screen and the TV (estimate, `DESIGN.md` §13 risks; not measured). Everyone sees the same delay, so it's fair, but it can feel slow. A TV with its own browser opening the site, or a laptop on HDMI, avoids it.
 - **Landscape TVs.** Most face-off arenas were drawn for a phone held upright, so on a 16:9 TV they fill the middle third and leave the sides empty (the pictures). Side-on games (Block Party, Sack Race, Balloon Pump, Pancake Stack) fill it. Widening an arena for a TV is per-game work in claw-core, after the games are all on the TV.
-- **Big rooms.** 25 games seat 2 and most others 4; a TV room holds 12. **Default (PR 5):** the TV seats the players who've played the fewest rounds and the rest watch. Until then a game is only dealt to a room it seats.
+- **Big rooms.** 25 games seat 2 and most others 4; a TV room holds 12. **Done (PR 5):** a room bigger than a game takes turns. The TV seats the players who've played the fewest games on it (longest ago first, then at random); the rest see YOU'RE WATCHING THIS ONE on their phone and who's playing, score nothing that round and are marked 👀 in the result. Points and drinks are worked out among the players, as if the room were just them. Which games a big room gets: a game the room fits, a game where only one sits out, or a game that seats four or more (so 4-seat games for a room of 5 to 12, never a 2-player game for eight). A game every phone can play at once (a phone game) goes to the phones instead, where nobody waits.
 
 ## Order of work
 
@@ -67,5 +67,5 @@ Caleb asked (Dec 23) for more games that seat twelve. Sumo Spheres did already. 
 2. PR 2: board games (cursor, whole board for whoever's up, upright): 12 now, Four in a Row and Memory Match with PR 1b.
 3. PR 3: Tank Clash's two-finger pad and equal timing for the who-tapped-first games (`claude/tv-two-thumbs`). Shell Game's hidden picks came in PR 1b.
 4. PR 4: Liar's Dice and Code Breaker with private phones (`claude/tv-secrets`).
-5. PR 5: big rooms take turns in 2- and 4-seat games.
+5. PR 5: big rooms take turns in 2- and 4-seat games (`claude/tv-turns`).
 6. PR 6: Trivia, Higher or Lower, Stop the Clock on the TV; Sparkwright's TV race board.
