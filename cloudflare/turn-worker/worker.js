@@ -13,8 +13,9 @@
 // out carry before they expire. If usage can't be checked, it fails CLOSED (no
 // relay), because the point of the cap is that a broken check can't run up a bill.
 //
-// Env (wrangler.toml [vars]): ACCOUNT_ID, TURN_KEY_ID, CAP_GB, TTL_S, ALLOWED_ORIGINS
-// Secrets (wrangler secret put): TURN_KEY_API_TOKEN, ANALYTICS_TOKEN
+// Vars (wrangler.toml): CAP_GB, TTL_S, ALLOWED_ORIGINS
+// Secrets (dashboard): ACCOUNT_ID, TURN_KEY_ID, TURN_KEY_API_TOKEN, ANALYTICS_TOKEN
+// One Worker serves every CLAW game on claws02.github.io (CLAWGames, HundredBlockDash).
 // ============================================================
 
 const GRAPHQL = 'https://api.cloudflare.com/client/v4/graphql';

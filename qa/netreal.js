@@ -26,12 +26,17 @@ const TURN = `turn:127.0.0.1:${TURN_PORT}?transport=udp`;
 const BASE = (process.env.QA_BASE || 'http://127.0.0.1:8140/index.html') + `?ice=relay&turn=${encodeURIComponent(TURN)}`;
 const DROP_MS = Number(process.env.DROP_MS || 15000);
 
-let turn = null;
+let turn = null; const turnErrs = [];
 function startTurn() {
     turn = spawn('turnserver', ['-n', '--no-cli', '--no-tls', '--no-dtls', '--listening-ip=127.0.0.1', '--relay-ip=127.0.0.1',
         `--listening-port=${TURN_PORT}`, '--lt-cred-mech', '--user=claw:claw', '--realm=claw', '--allow-loopback-peers',
-        '--min-port=49160', '--max-port=49200', '--log-file=stdout', '--simple-log'], { stdio: ['ignore', 'pipe', 'pipe'] });
-    turn.stdout.on('data', () => {}); turn.stderr.on('data', () => {});
+        // A wide relay-port range and no quotas, like a real TURN service (each Trystero join pre-makes
+        // 20 offers, and each one holds a relay port).
+        '--min-port=49152', '--max-port=49900', '--total-quota=0', '--user-quota=0', '--log-file=stdout', '--simple-log'],
+        { stdio: ['ignore', 'pipe', 'pipe'] });
+    const keep = d => String(d).split('\n').filter(l => /error|cannot|fail|quota|no available|exceed/i.test(l))
+        .forEach(l => { turnErrs.push(l.trim()); if (turnErrs.length > 40) turnErrs.shift(); });
+    turn.stdout.on('data', keep); turn.stderr.on('data', keep);
     return new Promise(r => setTimeout(r, 1500));
 }
 function stopTurn() { if (turn) { turn.kill('SIGKILL'); turn = null; } return new Promise(r => setTimeout(r, 300)); }
@@ -39,13 +44,24 @@ function stopTurn() { if (turn) { turn.kill('SIGKILL'); turn = null; } return ne
 // Every RTCPeerConnection the page makes, so the test can read its stats.
 const RECORD = () => {
     const Real = window.RTCPeerConnection; window.__pcs = [];
-    window.RTCPeerConnection = function (...a) { const pc = new Real(...a); window.__pcs.push(pc); return pc; };
+    window.RTCPeerConnection = function (...a) {
+        const pc = new Real(...a), i = window.__pcs.push(pc) - 1;
+        const say = () => console.log(`[pc] #${i} ${pc.connectionState}/${pc.iceConnectionState} sig=${pc.signalingState}`);
+        pc.addEventListener('connectionstatechange', say);
+        pc.addEventListener('signalingstatechange', say);
+        // What each link gathered, and why a TURN allocation failed, for a failed rejoin.
+        const got = {};
+        pc.addEventListener('icecandidate', e => { if (e.candidate) got[e.candidate.type] = (got[e.candidate.type] || 0) + 1; });
+        pc.addEventListener('icegatheringstatechange', () => console.log(`[ice] #${i} ${pc.iceGatheringState} ${JSON.stringify(got)}`));
+        pc.addEventListener('icecandidateerror', e => console.log(`[iceerr] #${i} ${e.errorCode} ${e.errorText} ${e.url}`));
+        return pc;
+    };
     window.RTCPeerConnection.prototype = Real.prototype;
     Object.setPrototypeOf(window.RTCPeerConnection, Real);
 };
 
 (async () => {
-    const fail = [], errs = [];
+    const fail = [], errs = [], netlog = [], T0 = Date.now();
     const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (!ok) fail.push(msg); };
     await startTurn();
     check(!!turn && turn.exitCode === null, `local TURN server on ${TURN}`);
@@ -58,7 +74,9 @@ const RECORD = () => {
     const open = async who => {
         const p = await ctx.newPage();
         p.on('pageerror', e => errs.push(`${who} PAGEERROR ${e.message}`));
+        p.on('console', m => { const t = m.text(); if (/Trystero|\[net\]|\[room\]|\[relay\]|\[pc\]|\[ice/.test(t) && !/ gathering \{\}/.test(t)) netlog.push(`${((Date.now() - T0) / 1000).toFixed(1)}s ${who} ${t.slice(0, 220)}`); });
         await p.goto(BASE); await p.waitForFunction(() => !!window.__claw);
+        await p.evaluate(() => import('/src/claw-core/net/NetTransport.js').then(T => T.onError(e => console.log('[net] join error: ' + (e && (e.error || e.message || JSON.stringify(e)))))));
         await p.click('[data-go="together"]');
         await p.fill('#net-name', who);
         return p;
@@ -118,9 +136,22 @@ const RECORD = () => {
     await new Promise(r => setTimeout(r, DROP_MS));
     await startTurn();
     const t1 = Date.now();
-    const back = await until(ann, () => document.querySelectorAll('#room-seats .st-row').length === 2 && !document.querySelector('#room-seats .st-row.away'), null, 120000)
+    const back = await until(ann, () => document.querySelectorAll('#room-seats .st-row').length === 2 && !document.querySelector('#room-seats .st-row.away'), null, 200000)
         && await until(bob, () => !document.getElementById('net-banner'), null, 30000);
     const after = await room(ann, 'R.totals()');
+    if (!back) {
+        for (const [who, p] of [['Ann', ann], ['Bob', bob]]) {
+            const d = await p.evaluate(async () => {
+                const T = await import('/src/claw-core/net/NetTransport.js'), R = await import('/src/net/Room.js');
+                const st = {}; (window.__pcs || []).forEach(pc => { st[pc.connectionState + '/' + pc.iceConnectionState] = (st[pc.connectionState + '/' + pc.iceConnectionState] || 0) + 1; });
+                return { role: R.role(), status: R.status(), reconnecting: R.reconnecting(), peers: T.peerIds(), self: T.selfId(), sig: T.signal(), pcs: st, rejoins: window.__clawRejoins || 0 };
+            }).catch(e => ({ err: e.message }));
+            console.log(`  DIAG ${who} ${JSON.stringify(d)}`);
+        }
+        const refused = netlog.filter(l => /relay failure/.test(l)).length;
+        console.log(`  NETLOG (${refused} relay refusals left out):\n    ` + netlog.filter(l => !/relay failure/.test(l) && !/Bob \[(pc|ice)\] #\d+ new\/new sig=have-local-offer/.test(l)).slice(-400).join('\n    '));
+        if (turnErrs.length) console.log(`  TURN server errors (last ${turnErrs.length}):\n    ` + turnErrs.join("\n    "));
+    }
     check(back && JSON.stringify(after) === JSON.stringify(before), `   relay back: guest rejoins by itself in ${Math.round((Date.now() - t1) / 1000)} s, same seat, totals ${JSON.stringify(after)}`);
     const types2 = [...await pathTypes(ann), ...await pathTypes(bob)];
     check(types2.length >= 2 && types2.every(t => t === 'relay'), `   new links relayed too: ${JSON.stringify(types2)}`);

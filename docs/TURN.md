@@ -36,6 +36,14 @@ Before two phones can link (directly or through the relay), they find each other
 through public Nostr relays (`NOSTR_RELAYS` in `src/AppHost.js`). `qa/relays.mjs`
 checks they answer; the room screen shows a banner when this phone can't reach any.
 
+## A full room (12 phones)
+
+`qa/netscale.js` (CI job `netscale`, daily) puts 12 browsers in one room over the real
+relays, direct and relay-only, 5 attempts each, with a drop and rejoin in every attempt.
+Dec 23: 10 of 10 passed after the reconnect fix; joins took 2 to 4 s. A whole room that
+loses its links at once can take up to about 2 minutes to come back, because the public
+matchmaking relays slow down a dozen phones re-handshaking from one address.
+
 ## Checking it on phones (about 10 minutes, two phones)
 
 The online CI job (`.github/workflows/online.yml`, `qa/netreal.js`) proves a whole match

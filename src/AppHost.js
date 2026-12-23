@@ -65,17 +65,20 @@ export const TURN_SERVERS = [];   // ← paste here (see above)
 // forms when a few are down. Two phones meet if they share one relay.
 // qa/relays.mjs checks each one answers; the online CI job runs it daily.
 export const NOSTR_RELAYS = [
-    // larger relays (all from Trystero's built-in list)
+    // From Trystero's built-in list. Checked Dec 23 by qa/netscale.js (12 phones, one
+    // address): damus and nos.lol rate-limit a busy room but still help; dropped
+    // relay.nostr.place (asks for proof-of-work, so it never carries a room) and
+    // hol.is, koru.bitcointxoko.org, hornetstorage.net (not answering since Dec 19).
     'wss://relay.damus.io',
     'wss://nos.lol',
     'wss://purplerelay.com',
-    'wss://relay.nostr.place',
     'wss://nostr.data.haus',
-    // the 5 Trystero picked for 'claw-games' before this list existed
-    'wss://hol.is',
+    'wss://relay.binaryrobot.com',
+    'wss://nostr-01.yakihonne.com',
+    'wss://nostr.sathoarder.com',
+    // 2 of the 5 Trystero picked for 'claw-games' before this list existed, so a
+    // phone on a cached older build still meets a new one
     'wss://relay.mostro.network',
-    'wss://koru.bitcointxoko.org',
-    'wss://hornetstorage.net/relay',
     'wss://x.kojira.io',
 ];
 // The Cloudflare relay (TURN). This is the address of CLAW's own Worker

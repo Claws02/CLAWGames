@@ -21,6 +21,7 @@ on:
       - 'cloudflare/**'
       - 'qa/net*.js'
       - 'qa/relay*.mjs'
+      - 'vendor/trystero-*'
       - 'qa/together.js'
       - 'qa/rejoin.js'
       - '.github/workflows/online.yml'
@@ -31,6 +32,7 @@ on:
       - 'src/AppHost.js'
       - 'src/claw-core'
       - 'cloudflare/**'
+      - 'vendor/trystero-*'
   schedule:
     - cron: '0 13 * * *'
   workflow_dispatch:
@@ -67,7 +69,7 @@ jobs:
 
   netreal:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,10 +90,51 @@ jobs:
         run: |
           npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
-      - name: Real room over the relay alone, relay drop and rejoin
-        run: node qa/netreal.js
+      - name: Real room over the relay alone, relay drop and rejoin (5 times)
+        run: |
+          pass=0
+          for i in 1 2 3 4 5; do echo "--- netreal run $i"; node qa/netreal.js && pass=$((pass+1)); done
+          echo "netreal passed $pass of 5"
+          [ "$pass" -eq 5 ]
       - name: Loopback room probes (together, rejoin)
         if: always()
         run: |
           node qa/together.js
           node qa/rejoin.js
+
+  # A full room: 12 browsers, 5 attempts each way. Direct = phone to phone;
+  # relay = every link through a local TURN server (as on cellular).
+  netscale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [direct, relay]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: coturn (local TURN server)
+        if: matrix.mode == 'relay'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q coturn
+          sudo systemctl stop coturn || true
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Static server
+        run: |
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+      - name: 12-player room, ${{ matrix.mode }}, 5 attempts
+        env:
+          MODE: ${{ matrix.mode }}
+          PLAYERS: '12'
+          ATTEMPTS: '5'
+        run: node qa/netscale.js

@@ -152,5 +152,16 @@ globalThis.location = { hostname: 'claws02.github.io', search: '?turn=turn:evil.
 o = await R.connectOpts(worker(on));
 check(!o.rtcConfig || o.rtcConfig.iceTransportPolicy !== 'relay', 'QA params ignored on the real site');
 
+// The vendored Trystero bundles carry a patch (vendor/README-trystero.md): a rebuild must not drop it.
+{
+    const { readFileSync } = await import('node:fs');
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+    for (const b of ['trystero-nostr.min.js', 'trystero-torrent.min.js']) {
+        const src = readFileSync(join(root, 'vendor', b), 'utf8');
+        check(src.startsWith('/* CLAW patch') && src.includes('Date.now()-t.created>15e3){t.destroy();continue}') && src.includes('return;e.destroy();if(!1){'),
+            `${b}: stale ready-made offers are thrown away, never reused`);
+    }
+}
+
 console.log(`\nrelay: ${pass} passed, ${fails.length} failed`);
 process.exit(fails.length ? 1 : 0);

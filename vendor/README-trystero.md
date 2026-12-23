@@ -26,3 +26,25 @@ npx esbuild entry-torrent.mjs --bundle --format=esm --minify --outfile=vendor/tr
 
 Both export `joinRoom(config, roomId, callbacks?) -> Room` and `selfId`.
 Trystero is MIT licensed; see `TRYSTERO-LICENSE`.
+
+## CLAW patch (Dec 23, 2026): no stale ready-made offers
+
+Both bundles carry one small patch, marked by a comment on line 1. Rebuilding
+drops it, so re-apply it (`qa/relay.mjs` fails until you do).
+
+Trystero keeps a pool of 20 ready-made peer connections ("offers") so a new
+player connects fast. Each one holds a TURN allocation from when it was made.
+After the relay dropped and came back, the host kept handing out those old
+offers: ones under 57 s old pointed at TURN allocations that no longer
+existed, and older ones went through an ICE restart that never gathered a
+single candidate in Chrome. Either way the guest's link never connected, and
+`qa/netreal.js` lost the guest 2 or 3 times in 5.
+
+The patch, in the pool class (`Ft`):
+
+- `shift()` throws away any pooled offer older than 15 s instead of using it,
+  so `checkout()` makes a fresh one.
+- `recycle()` destroys a used or expired offer instead of putting it back.
+
+A fresh offer gathers its candidates by trickle, which Trystero already does
+whenever the pool is short.
