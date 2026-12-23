@@ -82,7 +82,7 @@ export const playing = () => !!_on;
 export function play(type, onDone, { force = false } = {}) {
     // Only a game the TV runs, for a room it seats (a wrong deal fails clean).
     // force (probes: qa/tvsweep.js surveys every game): any game, at what it seats on a phone.
-    const cap = force ? Math.min(MG_PROFILE[type]?.seats?.[1] || 2, Layout.setScreen && SCREEN[type] ? SCREEN[type] : 4) : _maxOn(type);
+    const cap = force ? (Layout.setScreen && SCREEN[type] ? SCREEN[type] : Math.min(MG_PROFILE[type]?.seats?.[1] || 2, 4)) : _maxOn(type);
     const want = Room.seats().length;
     if (_on || !(want >= 2 && want <= cap) || !Room.startLive?.(type)) { onDone?.(null); return false; }
     const seats = Room.seats(), n = seats.length;
