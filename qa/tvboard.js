@@ -78,7 +78,7 @@ const CAP_S = +(process.env.QA_CAP || 240);
         const sel = window.__clawProbe && window.__clawProbe();
         const el = sel && document.querySelector(sel), r = el && el.getBoundingClientRect();
         const frame = document.querySelector('.bt-frame, .yz-frame, .as-frame');
-        return { up: window.__turn.seat(), sel, at: r && { x: r.left + r.width / 2, y: r.top + r.height / 2 },
+        return { up: window.__turn.seat(), sel, active: !!window.__claw.state.mgActive, at: r && { x: r.left + r.width / 2, y: r.top + r.height / 2 },
                  flipped: !!frame && getComputedStyle(frame).transform !== 'none',
                  board: document.getElementById('minigame-layer').innerText.slice(0, 400), done: window.__liveDone !== undefined };
     });
@@ -89,7 +89,8 @@ const CAP_S = +(process.env.QA_CAP || 240);
         const s = await look();
         if (s.done) break;
         if (s.flipped) flipped = true;
-        if (!s.sel || s.up < 0) { await tv.waitForTimeout(250); continue; }
+        // Not until the game is under way (past the rules, READY and the countdown).
+        if (!s.active || !s.sel || s.up < 0) { await tv.waitForTimeout(250); continue; }
         if (!wrongTried) {
             // The other player taps the same spot: nothing may change.
             // Let the board settle first (a turn can still be animating in), then compare
