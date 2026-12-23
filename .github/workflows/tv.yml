@@ -4,7 +4,9 @@
 # - sweep:   every multiplayer game on the TV at 2 seats (and 4 where it seats
 #            four), random touches from every phone (qa/tvsweep.js). A survey:
 #            the report and a TV picture of each game are uploaded as the
-#            "tvsweep-N" artifacts. It reports; it doesn't fail the run.
+#            "tvsweep-N" artifacts. It reports; it doesn't fail the run. It takes
+#            about 25 minutes on six runners, so it runs by hand (Actions tab) or on
+#            a push whose commit message says [sweep] ([sweep:a,b] for some games).
 #
 # Runs on PRs that touch TV code, on pushes to claude/tv-* branches, and by
 # hand from the Actions tab.
@@ -30,6 +32,7 @@ permissions:
 
 jobs:
   sweep:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[sweep'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -53,11 +56,15 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
       - name: Every game on the TV (shard ${{ matrix.shard }} of 6)
         env:
+          # [sweep:a,b,c] in the commit message sweeps only those games.
+          HEAD_MSG: ${{ github.event.head_commit.message }}
           QA_SHARD: ${{ matrix.shard }}/6
           QA_OUT: tvsweep-out
           QA_CAP: '60'
           QA_LOG_PICS: '1'
-        run: node qa/tvsweep.js
+        run: |
+          export QA_ONLY=$(printf '%s' "$HEAD_MSG" | grep -o '\[sweep:[a-z0-9,]*\]' | head -1 | sed 's/\[sweep:\(.*\)\]/\1/')
+          node qa/tvsweep.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
