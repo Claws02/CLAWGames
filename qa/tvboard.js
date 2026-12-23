@@ -80,7 +80,7 @@ const CAP_S = +(process.env.QA_CAP || 240);
         const frame = document.querySelector('.bt-frame, .yz-frame, .as-frame');
         return { up: window.__turn.seat(), sel, active: !!window.__claw.state.mgActive, at: r && { x: r.left + r.width / 2, y: r.top + r.height / 2 },
                  flipped: !!frame && getComputedStyle(frame).transform !== 'none',
-                 board: document.getElementById('minigame-layer').innerText.slice(0, 400), done: window.__liveDone !== undefined };
+                 board: (document.querySelector('#minigame-layer .bt, #minigame-layer .yz, #minigame-layer .as') || document.getElementById('minigame-layer')).innerText.slice(0, 400), done: window.__liveDone !== undefined };
     });
 
     const t0 = Date.now();
