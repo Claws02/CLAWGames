@@ -1,7 +1,8 @@
 # TV mode: does every game run on the TV, with the phones as touchpads?
 #
 # - tvlive:  Sumo Spheres end to end on the TV (qa/tvlive.js, qa/tvlive-12.js);
-#            side-on games at 3-4 touch their own strip (qa/tvsides.js)
+#            side-on games at 3-4 touch their own strip (qa/tvsides.js);
+#            fair timing and Tank Clash's two thumbs (qa/tvfair.js)
 # - board:   board games on the TV: whoever is up taps the whole board through
 #            a cursor, nobody else can, the board stays upright (qa/tvboard.js)
 # - sweep:   every multiplayer game on the TV at 2 seats (and 4 where it seats
@@ -93,11 +94,12 @@ jobs:
         run: |
           npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
-      - name: Sumo Spheres on the TV, 2 phones and 12
+      - name: Sumo Spheres on the TV (2 phones and 12), fair timing, two thumbs
         run: |
           node qa/tvlive.js
           node qa/tvlive-12.js
           node qa/tvsides.js
+          node qa/tvfair.js
 
   board:
     runs-on: ubuntu-latest

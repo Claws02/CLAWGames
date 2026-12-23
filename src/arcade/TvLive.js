@@ -41,7 +41,6 @@ export const NOT_YET = {
     sparksprint: 'one player at a time on the whole screen, with held buttons (TV_GAMES.md)',
     liarsdice: 'each player\'s dice are secret: the TV shows the table, the phone shows your dice (TV_GAMES.md)',
     codebreaker: 'each player\'s code is secret: the TV shows the guesses, the phone shows your code (TV_GAMES.md)',
-    tankclash: 'two thumbs a player: the touchpad sends one (TV_GAMES.md)',
 };
 /** How many seats `type` has on the TV (0: the TV doesn't run it). */
 export function seatsOn(type) {
@@ -62,7 +61,8 @@ function _roster() {
 export const runs = type => (_roster(), !!TV_SEATS[type]);
 const _maxOn = type => (_roster(), TV_SEATS[type] || 0);
 const RULES_MS = 4500;           // the rules card, read on the TV
-const PID0 = 7100;               // synthetic pointer ids: one per seat
+const PID0 = 7100;               // synthetic pointer ids: one per seat (and finger)
+const FINGER2 = 20;              // a seat's second thumb: pointer PID0 + seat + 20
 
 let _on = null;                  // { type, n, done, targets: Map(seat → element), down: Map(seat → {x, y}) }
 
@@ -268,10 +268,38 @@ function _fire(el, type, seat, p) {
     } catch (e) { /* the game came down under us */ }
 }
 
-/** A PAD message from a seat's phone (Room 'pad'). */
-export function pad(seat, k, x, y, a) {
+// ---- fair timing: who-tapped-first games ----------------------------------------
+// The TV judges a touch by when it arrives, and a phone on cellular through the
+// relay arrives later than one on the TV's Wi-Fi. In these games every touch is
+// held until the same lag after the finger came down: the slowest phone's (as
+// Room measures it, half the round trip), capped. Everyone plays with that lag
+// and nobody gets the faster network's head start.
+export const FAIR = new Set(['snapstrike', 'highnoon', 'sortrush', 'gridrecall', 'rhythmforge']);
+const FAIR_MAX_MS = 200;
+/** Where the lag comes from (Room's measure; a probe can swap in its own). */
+export const fairness = { oneWay: seat => Room.oneWay?.(seat) ?? null };
+/** How long to hold a touch from `seat` before it goes to the game (ms). */
+export function holdFor(seat) {
+    const on = _on;
+    if (!on || !FAIR.has(on.type)) return 0;
+    const lag = s => Math.min(FAIR_MAX_MS, Math.max(0, fairness.oneWay(s) ?? 0));
+    let worst = 0;
+    for (let s = 0; s < on.n; s++) worst = Math.max(worst, lag(s));
+    return Math.max(0, worst - lag(seat));
+}
+
+/** A PAD message from a seat's phone (Room 'pad'); f is the finger (1: a two-thumb game's second thumb). */
+export function pad(seat, k, x, y, a, f = 0) {
     const on = _on;
     if (!on || on.done || seat >= on.n) return;
+    if (k !== 'ready') {
+        const hold = holdFor(seat);
+        if (hold >= 2) { setTimeout(() => { if (_on === on && !on.done) _deliver(on, seat, k, x, y, a, f); }, hold); return; }
+    }
+    _deliver(on, seat, k, x, y, a, f);
+}
+
+function _deliver(on, seat, k, x, y, a, f) {
     if (k === 'ready') {
         if (!on.launched) on.early.add(seat);
         else try { MinigameManager.setReady(seat); } catch (e) {}
@@ -279,24 +307,26 @@ export function pad(seat, k, x, y, a) {
     }
     const p = map(seat, x, y, a);
     if (on.board) return _boardPad(on, seat, k, p);
+    // Each finger is its own pointer on the TV (a two-thumb game takes two).
+    const key = seat + (f ? FINGER2 : 0);
     if (k === 'down') {
         // A down while one is held (a lost up): finish the old touch first.
-        if (on.targets.has(seat)) _fire(on.targets.get(seat), 'pointerup', seat, on.down.get(seat));
+        if (on.targets.has(key)) _fire(on.targets.get(key), 'pointerup', key, on.down.get(key));
         const el = document.elementFromPoint(p.x, p.y);
         if (!el) return;
-        on.targets.set(seat, el);
-        on.down.set(seat, p);
-        _fire(el, 'pointerdown', seat, p);
+        on.targets.set(key, el);
+        on.down.set(key, p);
+        _fire(el, 'pointerdown', key, p);
     } else {
-        const el = on.targets.get(seat);
+        const el = on.targets.get(key);
         if (!el) return;
-        on.down.set(seat, p);
-        _fire(el, k === 'up' ? 'pointerup' : 'pointermove', seat, p);
-        if (k === 'up') on.targets.delete(seat);
+        on.down.set(key, p);
+        _fire(el, k === 'up' ? 'pointerup' : 'pointermove', key, p);
+        if (k === 'up') on.targets.delete(key);
     }
 }
 
 export function init() {
-    Room.on('pad', (seat, k, x, y, a) => pad(seat, k, x, y, a));
+    Room.on('pad', (seat, k, x, y, a, f) => pad(seat, k, x, y, a, f));
     Room.on('closed', () => abort());
 }

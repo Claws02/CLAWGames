@@ -29,7 +29,8 @@ export function open(live, names, colors) {
     _n = live.n;
     const info = MG_INFO[live.type] || { icon: '🎮', title: 'GAME' };
     // A board game (TvModes): the whole board, on your go only.
-    const hint = !BOARD.has(live.type) ? 'Your area on the TV. Touch and drag like it\'s the game.'
+    const hint = MG_PROFILE[live.type]?.control === 'dual' ? 'Your area on the TV. Two thumbs, like it\'s the game: move on the left, fire on the right.'
+        : !BOARD.has(live.type) ? 'Your area on the TV. Touch and drag like it\'s the game.'
         : MG_PROFILE[live.type]?.control === 'thumb' ? 'On your go, the whole board is yours: drag like it\'s the game.'
         : 'Watch your ring on the TV. Slide to aim, lift to tap. Only on your go.';
     _wrap = document.createElement('div');
@@ -42,7 +43,9 @@ export function open(live, names, colors) {
             `<button class="pad-ready bfont">I'M READY</button>` +
             `<div class="pad-hint">${esc(hint)}</div></div>`).join('');
     document.body.appendChild(_wrap);
-    _wrap.querySelectorAll('.pad').forEach(_wire);
+    // Two-thumb games (control 'dual') take a second finger on the same pad.
+    const fingers = MG_PROFILE[live.type]?.control === 'dual' ? 2 : 1;
+    _wrap.querySelectorAll('.pad').forEach(el => _wire(el, fingers));
 }
 
 export function close() {
@@ -52,18 +55,20 @@ export function close() {
     _wrap = null;
 }
 
-function _wire(el) {
+function _wire(el, fingers = 1) {
     const seat = +el.dataset.seat;
     const dot = el.querySelector('.pad-dot'), btn = el.querySelector('.pad-ready');
-    let held = null, last = 0, pending = null, timer = null;
+    // One finger, or two for a two-thumb game (Tank Clash): each held finger is
+    // its own touch on the TV (Room PAD f), moves at most every MOVE_MS each.
+    const held = new Map();   // pointerId → { f, last, pending, timer, p }
     const at = e => {
         const r = el.getBoundingClientRect();
         return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, a: r.width / r.height, px: e.clientX - r.left, py: e.clientY - r.top };
     };
-    const send = (k, p) => Room.sendPad?.(seat, k, p.x, p.y, p.a);
+    const send = (k, p, f = 0) => Room.sendPad?.(seat, k, p.x, p.y, p.a, f);
     const show = p => { dot.style.transform = `translate(${p.px}px, ${p.py}px)`; };
-    const flush = () => { clearTimeout(timer); timer = null; if (pending) { send('move', pending); pending = null; last = performance.now(); } };
-    el._flush = () => { if (held !== null) { flush(); send('up', el._last || { x: .5, y: .5, a: 1 }); held = null; } };
+    const flush = h => { clearTimeout(h.timer); h.timer = null; if (h.pending) { send('move', h.pending, h.f); h.pending = null; h.last = performance.now(); } };
+    el._flush = () => { held.forEach(h => { flush(h); send('up', h.p || { x: .5, y: .5, a: 1 }, h.f); }); held.clear(); };
 
     btn.addEventListener('pointerdown', e => {
         e.preventDefault(); e.stopPropagation();
@@ -72,32 +77,36 @@ function _wire(el) {
         try { navigator.vibrate?.(20); } catch (err) {}
     });
     el.addEventListener('pointerdown', e => {
-        if (held !== null || !el.classList.contains('ready')) return;
+        if (held.has(e.pointerId) || held.size >= fingers || !el.classList.contains('ready')) return;
         e.preventDefault();
-        held = e.pointerId;
+        const used = new Set([...held.values()].map(h => h.f));
+        const f = used.has(0) ? 1 : 0;
+        const p = at(e);
+        const h = { f, last: performance.now(), pending: null, timer: null, p };
+        held.set(e.pointerId, h);
         try { el.setPointerCapture(e.pointerId); } catch (err) {}
-        const p = at(e); el._last = p;
-        el.classList.add('down'); show(p);
-        send('down', p);
-        last = performance.now();
+        el.classList.add('down'); if (f === 0) show(p);
+        send('down', p, f);
         try { navigator.vibrate?.(8); } catch (err) {}
     });
     el.addEventListener('pointermove', e => {
-        if (e.pointerId !== held) return;
+        const h = held.get(e.pointerId);
+        if (!h) return;
         e.preventDefault();
-        const p = at(e); el._last = p; show(p);
-        pending = p;
-        const wait = MOVE_MS - (performance.now() - last);
-        if (wait <= 0) flush();
-        else if (!timer) timer = setTimeout(flush, wait);
+        const p = at(e); h.p = p; if (h.f === 0) show(p);
+        h.pending = p;
+        const wait = MOVE_MS - (performance.now() - h.last);
+        if (wait <= 0) flush(h);
+        else if (!h.timer) h.timer = setTimeout(() => flush(h), wait);
     });
     const up = e => {
-        if (e.pointerId !== held) return;
-        const p = at(e); el._last = p;
-        flush();
-        send('up', p);
-        held = null;
-        el.classList.remove('down');
+        const h = held.get(e.pointerId);
+        if (!h) return;
+        h.p = at(e);
+        flush(h);
+        send('up', h.p, h.f);
+        held.delete(e.pointerId);
+        if (!held.size) el.classList.remove('down');
         try { el.releasePointerCapture(e.pointerId); } catch (err) {}
     };
     el.addEventListener('pointerup', up);

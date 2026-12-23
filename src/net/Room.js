@@ -26,7 +26,9 @@
 //   TV     → all    LIVE   {n, type, seats}      the TV is running this game itself (DESIGN §13):
 //                                                phones whose seats are listed become touchpads;
 //                                                repeated each tick until the RESULT
-//   any    → TV     PAD    {n, s, k, x, y, a}    a touchpad touch for seat s: k down|move|up|ready,
+//   TV     → phone  PING   {i, t0}              while the TV runs a game, every second; the phone answers
+//   phone  → TV     PONG   {i, t0}              at once (TvLive holds who-tapped-first games to one lag)
+//   any    → TV     PAD    {n, s, k, x, y, a, f} a touchpad touch for seat s (finger f, 0 unless a second thumb): k down|move|up|ready,
 //                                                x/y 0–1 across the pad, a = the pad's width/height
 // A live round ends with the same RESULT as any other. HELLO's caps say what a
 // build can do: the TV only deals a live game when every seated phone has 'live'.
@@ -73,7 +75,7 @@ const REACT_GAP_MS = 600;     // per phone: a held-down thumb can't flood the TV
 const MSG = {
     HELLO: 'hello', REFUSE: 'refuse', WAIT: 'wait', ROSTER: 'roster', ROUND: 'round', READY: 'ready', GO: 'go',
     SCORE: 'score', SYNC: 'sync', RESULT: 'result', BYE: 'bye', CMD: 'cmd', GHOST: 'ghost', PICK: 'pick', CALL: 'call',
-    REACT: 'react', LIVE: 'live', PAD: 'pad',
+    REACT: 'react', LIVE: 'live', PAD: 'pad', PING: 'ping', PONG: 'pong',
 };
 const CAPS = ['live'];
 const SELF = 'self';
@@ -275,6 +277,7 @@ async function _teardown(forget) {
     if (_round && _round.timer) clearTimeout(_round.timer);
     if (_tick) clearInterval(_tick);
     if (_reconnect) clearTimeout(_reconnect);
+    _pingStop(); _rtts.clear();
     if (forget && _role === 'host') forgetResumable();
     _tick = null; _reconnect = null; _kicked = 0;
     _round = null; _last = null; _role = null; _hostPeer = null; _rid = null; _seats = []; _totals = []; _tv = false; _rules = [];
@@ -581,7 +584,43 @@ export function startLive(type) {
     _tvGame = { type, n: _n, seats: _seats.map((_, i) => i) };
     _send(MSG.LIVE, _liveMsg());
     _broadcastRoster();
+    _pingStart();
     return true;
+}
+
+// ---- TV: how far each phone is (round trips while the TV runs a game) ----------
+// A live game that is judged on who tapped first holds every phone's touches to
+// the same lag (TvLive's FAIR games), so it needs to know how late each phone's
+// touches arrive: half the round trip, the least of the last eight, every second.
+// An older phone doesn't answer, and counts as no lag.
+const PING_MS = 1000, PING_KEEP = 8;
+let _pingTimer = 0, _pingI = 0;
+const _rtts = new Map();   // peer → [ms…]
+function _pingStart() {
+    clearInterval(_pingTimer);
+    const ping = () => {
+        if (!_tvGame || !isHost()) return _pingStop();
+        const peers = new Set(_seats.filter(s => s.peer !== SELF && !s.away).map(s => s.peer));
+        peers.forEach(peer => _send(MSG.PING, { i: ++_pingI, t0: _now() }, peer));
+    };
+    ping();
+    _pingTimer = setInterval(ping, PING_MS);
+}
+function _pingStop() { clearInterval(_pingTimer); _pingTimer = 0; }
+function _hostPong(peer, m) {
+    const t0 = Number(m.t0), rtt = _now() - t0;
+    if (!Number.isFinite(t0) || rtt < 0 || rtt > 5000) return;
+    const list = _rtts.get(peer) || [];
+    list.push(rtt); if (list.length > PING_KEEP) list.shift();
+    _rtts.set(peer, list);
+}
+/** TV: how many ms after a touch on seat's phone it reaches the TV (null: not known yet). */
+export function oneWay(seat) {
+    const s = _seats[seat];
+    if (!s) return null;
+    if (s.peer === SELF) return 0;
+    const list = _rtts.get(s.peer);
+    return list && list.length ? Math.min(...list) / 2 : null;
 }
 
 /**
@@ -592,6 +631,7 @@ export function endLive(winner, standings) {
     const L = _tvGame;
     if (!isHost() || !L) return null;
     _tvGame = null;
+    _pingStop();
     const k = _seats.length;
     const ok = Array.isArray(standings) && standings.length >= k && standings.slice(0, k).every(v => Number.isFinite(Number(v)));
     // A game's standings can be anything ordered (survival times, a huge
@@ -605,9 +645,10 @@ export function endLive(winner, standings) {
 }
 
 /** Phone: a touch on the pad for seat s (one of this phone's). */
-export function sendPad(s, k, x, y, a) {
+export function sendPad(s, k, x, y, a, f = 0) {
     if (_role !== 'client' || !_hostPeer || !_tvGame) return;
-    _send(MSG.PAD, { n: _tvGame.n, s, k, x: +(+x).toFixed(4), y: +(+y).toFixed(4), a: +(+a).toFixed(3) }, _hostPeer);
+    // f: which finger (0, or 1 for a two-thumb game's second thumb); left out when 0, as older builds send.
+    _send(MSG.PAD, { n: _tvGame.n, s, k, x: +(+x).toFixed(4), y: +(+y).toFixed(4), a: +(+a).toFixed(3), ...(f ? { f: 1 } : {}) }, _hostPeer);
 }
 
 function _hostPad(peer, m) {
@@ -616,7 +657,7 @@ function _hostPad(peer, m) {
     if (!['down', 'move', 'up', 'ready'].includes(m.k)) return;
     const x = Math.min(1, Math.max(0, Number(m.x) || 0)), y = Math.min(1, Math.max(0, Number(m.y) || 0));
     const a = Math.min(4, Math.max(0.2, Number(m.a) || 0.5));
-    _emit('pad', m.s, m.k, x, y, a);
+    _emit('pad', m.s, m.k, x, y, a, m.f === 1 ? 1 : 0);
 }
 
 // ---- client: keeping up ---------------------------------------------------------
@@ -809,6 +850,8 @@ function _onMsg(m, peer) {
     if (!_hostPeer || peer !== _hostPeer) return;
     if (m.t === MSG.BYE) { _emit('closed', 'The host closed the room.'); _teardown(true); return; }
     if (m.t === MSG.WAIT) { if (_status !== 'seated' && _status !== 'waiting') { _status = 'waiting'; _emit('waiting', m.reason); } return; }
+    // The TV timing how far this phone is: answer at once.
+    if (m.t === MSG.PING) { _send(MSG.PONG, { i: m.i, t0: m.t0 }, _hostPeer); return; }
     if (mySeat() < 0) return;   // not playing (yet): only the roster matters
     if (m.t === MSG.LIVE) {
         if (m.n <= _resN || (_tvGame && _tvGame.n === m.n)) return;
@@ -861,6 +904,7 @@ function _hostMsg(m, peer) {
         _seatsChanged();
     } else if (m.t === MSG.CMD && _tv && _seats[0] && !_seats[0].away && _seats[0].peer === peer) _emit('cmd');
     else if (m.t === MSG.PAD) _hostPad(peer, m);
+    else if (m.t === MSG.PONG) _hostPong(peer, m);
     else if (m.t === MSG.REACT && _tv && REACTIONS.includes(m.e)) {
         const seat = _seats.findIndex(s => s.peer === peer && !s.away);
         const now = _now();
