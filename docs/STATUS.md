@@ -7,6 +7,8 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## In flight
 
+- **Three fast minigames (Dec 21, branch `claude/fast-minigames`):** Caleb asked for faster-paced minigames for CLAWGames and HundredBlockDash. Sweeper, Coin Rush and Sky Fall live in claw-core (its PR #50); this PR only moves `src/claw-core` to that commit, so the arcade, the wheel and parties list them (quick, 2-4 seats). The bump also brings claw-core's load cover after GO! and the Speed Boat river map, which HundredBlockDash already runs. **Merge order:** claw-core #50 first, then this.
+
 - **Combined PR (Dec 21, branch `claude/combined-clawgames-2026-12-21`):** Caleb asked for one PR to merge, so #129 (claw-core pinned to its main, d3f8513), #130 (crab app icon, no time limit for games with no clock, Code Breaker's vault) and #131 (Little Big City two-player walled city) are folded into it as merges. The originals stay open with a comment pointing to it; Caleb closes them. Phone checks owed are in each LOG entry.
 
 - Online play across networks (Caleb, Dec 19: "works anytime, over different WiFi networks"). Merged Dec 19 (claw-core #49, CLAWGames #128): steadier matchmaking, the Cloudflare relay with a monthly cap, and the online CI job. The relay is off until Caleb sets up the Worker (`cloudflare/turn-worker/README.md`). Dec 23 (`claude/online-12`): 12-player rooms proven in CI (`qa/netscale.js`, direct and relay-only, 10 of 10) after a fix for whole-room drops (3-minute reconnect, staggered re-sign-in, relay list cleaned).
