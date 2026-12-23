@@ -28,9 +28,9 @@
 //                                                repeated each tick until the RESULT
 //   TV     → phone  PING   {i, t0}              while the TV runs a game, every second; the phone answers
 //   phone  → TV     PONG   {i, t0}              at once (TvLive holds who-tapped-first games to one lag)
-//   TV     → phone  PRIV   {n, s, v, title, items, note}  what only seat s may see (its dice, its
-//                                                code), shown on its phone's pad; v counts up, the
-//                                                newest wins; repeated each tick until the RESULT
+//   TV     → phone  PRIV   {n, s, ver, title, items, note} what only seat s may see (its dice, its
+//                                                code), shown on its phone's pad; ver counts up (not v,
+//                                                the envelope's), newest wins; repeated each tick
 //   any    → TV     PAD    {n, s, k, x, y, a, f} a touchpad touch for seat s (finger f, 0 unless a second thumb): k down|move|up|ready,
 //                                                x/y 0–1 across the pad, a = the pad's width/height
 // A live round ends with the same RESULT as any other. HELLO's caps say what a
@@ -640,7 +640,7 @@ export function sendPriv(seat, card) {
     const L = _tvGame;
     if (!isHost() || !L || !L.seats.includes(seat) || !_seats[seat]) return false;
     const items = Array.isArray(card?.items) ? card.items.slice(0, PRIV_ITEMS).map(i => ({ t: String(i?.t ?? '').slice(0, 4), c: String(i?.c ?? '').slice(0, 9) })) : [];
-    const m = { n: L.n, s: seat, v: ++_privV, title: String(card?.title ?? '').slice(0, 60), items, note: String(card?.note ?? '').slice(0, 140) };
+    const m = { n: L.n, s: seat, ver: ++_privV, title: String(card?.title ?? '').slice(0, 60), items, note: String(card?.note ?? '').slice(0, 140) };
     (L.priv || (L.priv = new Map())).set(seat, m);
     const peer = _seats[seat].peer;
     if (peer === SELF) _emit('priv', seat, m);
@@ -899,8 +899,8 @@ function _onMsg(m, peer) {
     if (m.t === MSG.PRIV) {
         // Only this round's, only for a seat on this phone, only newer than the last.
         if (!_tvGame || m.n !== _tvGame.n || !mySeats().includes(m.s)) return;
-        if ((_privSeen.get(m.s) || 0) >= m.v) return;
-        _privSeen.set(m.s, m.v);
+        if ((_privSeen.get(m.s) || 0) >= m.ver) return;
+        _privSeen.set(m.s, m.ver);
         _emit('priv', m.s, { n: m.n, title: m.title, items: Array.isArray(m.items) ? m.items : [], note: m.note });
         return;
     }
