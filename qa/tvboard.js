@@ -92,11 +92,17 @@ const CAP_S = +(process.env.QA_CAP || 240);
         if (!s.sel || s.up < 0) { await tv.waitForTimeout(250); continue; }
         if (!wrongTried) {
             // The other player taps the same spot: nothing may change.
+            // Let the board settle first (a turn can still be animating in), then compare
+            // the board before and after the wrong player's tap.
             wrongTried = true;
-            await padTap(1 - s.up, s.at.x, s.at.y);
-            await tv.waitForTimeout(700);
+            await tv.waitForTimeout(1500);
+            const before = await look();
+            if (!before.sel || before.up !== s.up) { wrongTried = false; continue; }
+            await padTap(1 - s.up, before.at.x, before.at.y);
+            await tv.waitForTimeout(900);
             const after = await look();
-            wrongOk = after.board === s.board && after.up === s.up;
+            wrongOk = after.board === before.board && after.up === before.up;
+            if (!wrongOk) console.log(`  before: ${JSON.stringify(before.board.slice(0, 160))}\n  after:  ${JSON.stringify(after.board.slice(0, 160))}`);
             check(wrongOk, `a tap from the player whose go it isn't changes nothing (seat ${1 - s.up})`);
             if (!wrongOk) break;
         }
