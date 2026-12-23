@@ -50,7 +50,7 @@ Trivia, Higher or Lower and Stop the Clock exist only as one-player rounds (`onl
 
 ### Twelve players
 
-Caleb asked (Dec 23) for more games that seat twelve. Sumo Spheres did already. Four more do now (claw-core #52, screen mode only, so phones and HundredBlockDash keep their four): **Bumper Cars** (the rink grows with the room, past four seats), **Tag** (each player starts on their own stretch of the edge), **Musical Chairs** (one chair fewer than players, round after round) and **Snowball Fight** (the yard is copied side by side, one copy for every four players, each with its own walls). `TvLive.SCREEN` lists them; the TV seats up to 12 in each. Next, the same for Block Party and Sack Race.
+Caleb asked (Dec 23) for more games that seat twelve. Sumo Spheres did already. Four more do now (claw-core #52, screen mode only, so phones and HundredBlockDash keep their four): **Bumper Cars** (the rink grows with the room, past four seats), **Tag** (each player starts on their own stretch of the edge), **Musical Chairs** (one chair fewer than players, round after round), **Snowball Fight** (the yard is copied side by side, one copy for every four players, each with its own walls), **Block Party** (a line of twelve smaller dancers, the camera further back) and **Sack Race** (twelve narrower lanes, the camera higher). `TvLive.SCREEN` lists them; the TV seats up to 12 in each. Side-on games give each player a strip of the screen's width, so at twelve a phone's pad maps to a twelfth of the TV.
 
 ## What every TV game still has to live with
 
@@ -63,7 +63,7 @@ Caleb asked (Dec 23) for more games that seat twelve. Sumo Spheres did already. 
 
 1. PR 1: the TV runs the 31 upright action games, dealt first on the TV's wheel. This survey and its CI job.
    PR 1b: the 13 action games with an upside-down second player, upright on a TV, plus Four in a Row, Memory Match and Shell Game (claw-core #51 first). It also fixes every player starting on the near side of the arena on a TV (Snowball Fight, Bumper Cars, Tag and others: `seatEdge` said 'bottom' for every seat).
-   PR 1c: Bumper Cars, Tag, Musical Chairs and Snowball Fight seat 12 on a TV (claw-core #52 first).
+   PR 1c: Bumper Cars, Tag, Musical Chairs, Snowball Fight, Block Party and Sack Race seat 12 on a TV (claw-core #52 first).
 2. PR 2: board games (cursor, whole board for whoever's up, upright): 12 now, Four in a Row and Memory Match with PR 1b.
 3. PR 3: Tank Clash's two-finger pad, equal timing for the who-tapped-first games, Shell Game's hidden picks.
 4. PR 4: Liar's Dice and Code Breaker with private phones.
