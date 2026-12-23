@@ -122,6 +122,9 @@ jobs:
         run: |
           body=$(curl -sf -m 20 -H 'Origin: https://claws02.github.io' "$ICE_URL")
           echo "$body" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const b=JSON.parse(s);const urls=b.iceServers.flatMap(x=>[].concat(x.urls));console.log("relay:",b.relay,"urls:",urls.join(" "),"expires in",Math.round((b.expiresAt-Date.now())/36e5),"h");if(b.relay!=="on"||!urls.some(u=>/^turns?:/.test(u)))process.exit(1)})'
+          for g in claw-games hundred-block-dash; do
+            curl -sf -m 20 -H 'Origin: https://claws02.github.io' "$ICE_URL?game=$g" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const b=JSON.parse(s);console.log(process.argv[1]+":",b.relay);if(b.relay!=="on")process.exit(1)})' "$g"
+          done
           code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 -H 'Origin: https://example.com' "$ICE_URL")
           echo "other site: HTTP $code"; [ "$code" = 403 ]
       - name: ELEMENTAL duels Worker is open

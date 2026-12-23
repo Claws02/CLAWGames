@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-23 · The relay cap split: 450 GB each for CLAWGames and HundredBlockDash (`claude/relay-per-game`)
+
+- **Did:** Caleb asked (Dec 23) to split the 900 GB so one game can't use up the other's share. The Worker takes `?game=` (`GAMES = "claw-games:450,hundred-block-dash:450"`; no `?game` counts as CLAWGames, for builds already out), tags each game's credentials with Cloudflare's `customIdentifier`, reads each game's month with its own analytics query (one identifier a query, as Cloudflare's TURN docs advise) and stops a game at its share. `CAP_GB` 900 still holds for all together, older untagged use included. `?game` isn't a lock, so a page could name the other game, but never past 900. `TURN_CREDENTIALS_URL` now says `?game=claw-games`; HundredBlockDash's PR #179 says `?game=hundred-block-dash`. Deployed to `claw-turn` through the connector (secrets kept). The `live` CI job asks as both games.
+- **Verified:** `qa/relay.mjs` 41/41 (8 new: share reached stops only that game, the other keeps its relay, all together at 900 stops both, unknown game refused). The per-game analytics query ran against Caleb's account through the connector before deploying.
+- **Left:** HundredBlockDash's in-room message when its share is used up.
+
 ## 2026-12-23 · The Cloudflare relay is on (`claude/relay-on`)
 
 - **Did:** Caleb connected Cloudflare and said yes to the four pieces. Through the connector, in his account: TURN key `claw-games`, read-only account token `claw-usage` (Account Analytics Read, this account only), Worker `claw-turn` (this repo's `cloudflare/turn-worker/worker.js`, vars from `wrangler.toml`, the four secrets set inside Cloudflare, never shown here) and Worker `elemental-online` (ELEMENTAL's `server/`, Durable Objects `DuelRoom` and `Count`). Both on workers.dev. `TURN_CREDENTIALS_URL` now points at `https://claw-turn.calebtlawson.workers.dev/ice`. New CI job `live`: the Worker answers the website with TURN credentials and refuses other sites, the duels Worker is open, and `qa/netreal.js` with `LIVE_ICE` plays a round through Cloudflare's real relay alone (3 times). Includes PR #135's docs.
