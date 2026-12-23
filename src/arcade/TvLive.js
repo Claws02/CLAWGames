@@ -36,7 +36,7 @@ const $ = id => document.getElementById(id);
 //   NOT_YET  not on the TV yet, each with why (docs/TV_GAMES.md says what comes).
 // Everything else seats what it seats on one phone (at most four), upright
 // because claw-core's screen mode turns no seat round.
-export const SCREEN = { sumospheres: 12 };
+export const SCREEN = { sumospheres: 12, bumpercars: 12, tag: 12, musicalchairs: 12, snowball: 12 };
 export const NOT_YET = {
     sparksprint: 'one player at a time on the whole screen, with held buttons (TV_GAMES.md)',
     liarsdice: 'each player\'s dice are secret: the TV shows the table, the phone shows your dice (TV_GAMES.md)',

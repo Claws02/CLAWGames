@@ -27,7 +27,7 @@ const BASE = (process.env.QA_BASE || 'http://127.0.0.1:8140/index.html') + '?net
 const OUT = process.env.QA_OUT || 'tvsweep-out';
 const CAP_S = +(process.env.QA_CAP || 70);
 const [SHARD, SHARDS] = (process.env.QA_SHARD || '1/1').split('/').map(Number);
-const NAMES = ['Ann', 'Bob', 'Cy', 'Dee'];
+const NAMES = ['Ann', 'Bob', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo', 'Kit', 'Lu'];
 
 (async () => {
     fs.mkdirSync(OUT, { recursive: true });
@@ -41,7 +41,8 @@ const NAMES = ['Ann', 'Bob', 'Cy', 'Dee'];
     await p0.goto(BASE); await p0.waitForFunction(() => !!window.__claw);
     const roster = await p0.evaluate(async () => {
         const R = await import('./src/claw-core/config/MinigameRegistry.js');
-        return R.MG_TYPES.map(t => ({ type: t, title: R.MG_INFO[t]?.title || t, seats: R.MG_PROFILE[t]?.seats || [2, 2],
+        const TV = await import('./src/arcade/TvLive.js');
+        return R.MG_TYPES.map(t => ({ type: t, screen: TV.SCREEN?.[t] || 0, title: R.MG_INFO[t]?.title || t, seats: R.MG_PROFILE[t]?.seats || [2, 2],
             live: !!R.MG_PROFILE[t]?.live, net: R.MG_NET[t], shape: R.MG_SHAPE[t] }));
     });
     await ctx0.close();
@@ -50,6 +51,8 @@ const NAMES = ['Ann', 'Bob', 'Cy', 'Dee'];
     roster.filter(g => !only.length || only.includes(g.type)).forEach(g => {
         runs.push({ ...g, n: 2 });
         if (g.seats[1] >= 4 && process.env.QA_FOUR !== '0') runs.push({ ...g, n: 4 });
+        // Games built for twelve on a TV (TvLive.SCREEN) also run with twelve phones.
+        if (g.screen >= 12 && process.env.QA_TWELVE !== '0') runs.push({ ...g, n: 12 });
     });
     const mine = runs.filter((_, i) => i % SHARDS === SHARD - 1);
     console.log(`tvsweep shard ${SHARD}/${SHARDS}: ${mine.length} of ${runs.length} runs`);
@@ -90,8 +93,9 @@ async function one(browser, run) {
             await p.fill('#net-name', name);
             await p.click('#btn-net-join');
             phones.push(p);
+            if (run.n > 4) await tv.waitForTimeout(120);
         }
-        await tv.waitForFunction(n => document.querySelectorAll('#tv-seats .st-row').length === n, run.n, { timeout: 20000 });
+        await tv.waitForFunction(n => document.querySelectorAll('#tv-seats .st-row').length === n, run.n, { timeout: 30000 });
         await tv.waitForTimeout(400);
 
         // Count the relayed touches that land inside the game's layer, by seat.
