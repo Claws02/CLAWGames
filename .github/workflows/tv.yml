@@ -3,7 +3,8 @@
 # - tvlive:  Sumo Spheres end to end on the TV (qa/tvlive.js, qa/tvlive-12.js);
 #            side-on games at 3-4 touch their own strip (qa/tvsides.js);
 #            fair timing and Tank Clash's two thumbs (qa/tvfair.js); a big room
-#            taking turns at a two-seat game (qa/tvturns.js)
+#            taking turns at a two-seat game (qa/tvturns.js); Sparkwright Sprint
+#            with the phone as a controller (qa/tvrelay.js)
 # - board:   board games on the TV: whoever is up taps the whole board through
 #            a cursor, nobody else can, the board stays upright; a game with
 #            secrets shows each player's on their own phone only (qa/tvboard.js)
@@ -31,6 +32,7 @@ on:
       - 'src/games/Trivia.js'
       - 'src/games/HigherLower.js'
       - 'src/games/StopClock.js'
+      - 'src/games/sparkwright/Sparkwright.js'
       - 'src/claw-core'
       - 'qa/tv*.js'
       - '.github/workflows/tv.yml'
@@ -108,6 +110,7 @@ jobs:
           node qa/tvsides.js
           node qa/tvfair.js
           node qa/tvturns.js
+          node qa/tvrelay.js
 
   board:
     runs-on: ubuntu-latest

@@ -1318,6 +1318,16 @@ body.tv .tv-screen .st-place:empty { display: none; }
     font-size: 24px; line-height: 1.1; box-shadow: 0 5px 0 rgba(0,0,0,.45); touch-action: manipulation; }
 .pad-ask.done .pad-ask-btn { opacity: .35; }
 .pad-ask.done .pad-ask-btn.picked { opacity: 1; outline: 4px solid #fff; }
+/* A relay on the TV (Sparkwright Sprint): the phone is a controller. */
+.pad-ctl { position: absolute; left: 10px; right: 10px; bottom: 40px; top: 150px; display: grid; gap: 8px;
+    grid-template-columns: repeat(6, 1fr); grid-template-rows: 2fr 1fr 1fr 1fr; }
+.pad:not(.ready) .pad-ctl { display: none; }
+.pad-ctl-btn { border: 3px solid var(--ink); border-radius: 14px; background: color-mix(in srgb, var(--c) 70%, #140b20); color: #fff;
+    font-size: 20px; touch-action: none; box-shadow: 0 4px 0 rgba(0,0,0,.45); }
+.pad-ctl-btn.big { grid-column: span 2; font-size: 34px; }
+.pad-ctl-btn.jump { background: var(--c); color: var(--ink); }
+.pad-ctl-btn.tool { grid-column: span 6; }
+.pad-ctl-btn.on { filter: brightness(1.4); transform: translateY(2px); box-shadow: none; }
 
 /* ---------- mixes: what kind of games a party (or the TV) deals (Mix.js) ---------- */
 .mix-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }

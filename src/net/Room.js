@@ -34,6 +34,7 @@
 //                                                the envelope's), newest wins; repeated each tick
 //                                                ask: {id, choices} puts answer buttons on it
 //   phone  → TV     ANS    {n, s, id, a}        seat s's answer a (a button's index) to ask id
+//   phone  → TV     KEY    {n, s, k, d}         seat s's controller key k (KEYS) down (d 1) or up (d 0)
 //   any    → TV     PAD    {n, s, k, x, y, a, f} a touchpad touch for seat s (finger f, 0 unless a second thumb): k down|move|up|ready,
 //                                                x/y 0–1 across the pad, a = the pad's width/height
 // A live round ends with the same RESULT as any other. HELLO's caps say what a
@@ -81,9 +82,11 @@ const REACT_GAP_MS = 600;     // per phone: a held-down thumb can't flood the TV
 const MSG = {
     HELLO: 'hello', REFUSE: 'refuse', WAIT: 'wait', ROSTER: 'roster', ROUND: 'round', READY: 'ready', GO: 'go',
     SCORE: 'score', SYNC: 'sync', RESULT: 'result', BYE: 'bye', CMD: 'cmd', GHOST: 'ghost', PICK: 'pick', CALL: 'call',
-    REACT: 'react', LIVE: 'live', PAD: 'pad', PING: 'ping', PONG: 'pong', PRIV: 'priv', ANS: 'ans',
+    REACT: 'react', LIVE: 'live', PAD: 'pad', PING: 'ping', PONG: 'pong', PRIV: 'priv', ANS: 'ans', KEY: 'key',
 };
-const CAPS = ['live', 'priv', 'ask'];
+const CAPS = ['live', 'priv', 'ask', 'keys'];
+/** The keys a phone's controller can press on the TV (KEY): a platformer's, and a parts tray's. */
+export const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyE', 'Escape', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'];
 const SELF = 'self';
 const TICK_MS = 3000;         // how often lagging phones are caught up
 const AWAY_GRACE_MS = 20000;  // how long a round waits for a phone that dropped off mid-game
@@ -593,6 +596,8 @@ export const liveReady = () => _seats.length > 0 && _seats.every(s => s.peer ===
 export const privReady = () => _seats.length > 0 && _seats.every(s => s.peer === SELF || (s.caps || []).includes('priv'));
 /** Can every seated phone answer the TV's questions (PRIV ask, ANS)? */
 export const askReady = () => _seats.length > 0 && _seats.every(s => s.peer === SELF || (s.caps || []).includes('ask'));
+/** Can every seated phone be a controller (KEY)? */
+export const keysReady = () => _seats.length > 0 && _seats.every(s => s.peer === SELF || (s.caps || []).includes('keys'));
 /** Host: the live round on, or null. */
 export const live = () => (_tvGame ? { ..._tvGame, seats: _tvGame.seats.slice() } : null);
 
@@ -725,6 +730,17 @@ function _hostAns(peer, m) {
     if (!L || m.n !== L.n || !L.seats.includes(m.s) || !_seats[m.s] || _seats[m.s].peer !== peer) return;
     if (!Number.isInteger(m.id) || !Number.isInteger(m.a) || m.a < 0 || m.a > 3) return;
     _emit('ans', m.s, m.id, m.a);
+}
+
+/** Phone: seat s's controller key k down or up. */
+export function sendKey(s, k, down) {
+    if (_role !== 'client' || !_hostPeer || !_tvGame || !KEYS.includes(k)) return;
+    _send(MSG.KEY, { n: _tvGame.n, s, k, d: down ? 1 : 0 }, _hostPeer);
+}
+function _hostKey(peer, m) {
+    const L = _tvGame;
+    if (!L || m.n !== L.n || !L.seats.includes(m.s) || !_seats[m.s] || _seats[m.s].peer !== peer || !KEYS.includes(m.k)) return;
+    _emit('key', m.s, m.k, m.d === 1);
 }
 
 function _hostPad(peer, m) {
@@ -992,6 +1008,7 @@ function _hostMsg(m, peer) {
     } else if (m.t === MSG.CMD && _tv && _seats[0] && !_seats[0].away && _seats[0].peer === peer) _emit('cmd');
     else if (m.t === MSG.PAD) _hostPad(peer, m);
     else if (m.t === MSG.ANS) _hostAns(peer, m);
+    else if (m.t === MSG.KEY) _hostKey(peer, m);
     else if (m.t === MSG.PONG) _hostPong(peer, m);
     else if (m.t === MSG.REACT && _tv && REACTIONS.includes(m.e)) {
         const seat = _seats.findIndex(s => s.peer === peer && !s.away);

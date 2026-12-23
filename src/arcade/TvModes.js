@@ -19,3 +19,6 @@ export const SECRET = new Set(['liarsdice', 'codebreaker']);
 // Quizzes (otherwise played alone on each phone): on the TV the question is on
 // the screen and every phone is its player's answer buttons (board/TvQuiz.js).
 export const QUIZ = new Set(['trivia', 'higherlower', 'stopclock']);
+// Relays (one player at a time on the whole TV, Sparkwright Sprint): the phone
+// of whoever is up is a controller, its keys pressed on the TV (Room KEY).
+export const RELAY = new Set(['sparksprint']);

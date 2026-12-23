@@ -22,7 +22,7 @@ import { MG_TYPES, MG_INFO, MG_PROFILE, MG_PARALLEL, orientationOf } from '../cl
 import * as Layout from '../claw-core/config/MinigameLayout.js';
 import * as Together from './Together.js';
 import { state, setPlayerCount } from '../host/ArcadeState.js';
-import { BOARD, SECRET, QUIZ } from './TvModes.js';
+import { BOARD, SECRET, QUIZ, RELAY } from './TvModes.js';
 import * as Turn from '../games/board/Turn.js';
 import * as Secret from '../games/board/Secret.js';
 import * as Toast from './Toast.js';
@@ -40,7 +40,6 @@ const $ = id => document.getElementById(id);
 // because claw-core's screen mode turns no seat round.
 export const SCREEN = { sumospheres: 12, bumpercars: 12, tag: 12, musicalchairs: 12, snowball: 12, blockparty: 12, sackrace: 12 };
 export const NOT_YET = {
-    sparksprint: 'one player at a time on the whole screen, with held buttons (TV_GAMES.md)',
 };
 /** How many seats `type` has on the TV (0: the TV doesn't run it). */
 export function seatsOn(type) {
@@ -103,7 +102,7 @@ function _played(sat, seats) {
 export function fits(type, n = Room.seats().length) {
     // A game with secrets needs every phone to show its player's (an older build can't).
     // A quiz needs every phone to show its answer buttons.
-    return seatsFor(type, n) >= 2 && !!Room.liveReady?.() && (!SECRET.has(type) || !!Room.privReady?.()) && (!QUIZ.has(type) || !!Room.askReady?.());
+    return seatsFor(type, n) >= 2 && !!Room.liveReady?.() && (!SECRET.has(type) || !!Room.privReady?.()) && (!QUIZ.has(type) || !!Room.askReady?.()) && (!RELAY.has(type) || !!Room.keysReady?.());
 }
 /** The live games this room could be dealt. */
 export const pool = () => (_roster(), GAMES.filter(t => fits(t)));
@@ -141,12 +140,12 @@ export function play(type, onDone, { force = false } = {}) {
         if ((turn || i >= 4) && c) { p.hex = c; p.color = parseInt(c.slice(1), 16); }
     });
     _on = { type, n, sat, done: false, targets: new Map(), down: new Map(), onDone, launched: false, early: new Set(),
-            board: BOARD.has(type), quiz: QUIZ.has(type), drag: MG_PROFILE[type]?.control === 'thumb', last: new Map() };
+            board: BOARD.has(type), quiz: QUIZ.has(type), relay: RELAY.has(type), keys: new Map(), drag: MG_PROFILE[type]?.control === 'thumb', last: new Map() };
     Turn.clear();
     // A turn: say on the TV who's up (their phones turn into pads; the rest are told to watch).
     if (turn) Toast.show?.(`${seats.map(s => s.name).join(', ')} play this one. Everyone else watches.`);
     // Secrets (a player's dice, their code) go to that player's phone only.
-    if (SECRET.has(type) || QUIZ.has(type)) Secret.attach((g, card) => Room.sendPriv?.(sat[g], card), g => fairness.oneWay(sat[g]));
+    if (SECRET.has(type) || QUIZ.has(type) || RELAY.has(type)) Secret.attach((g, card) => Room.sendPriv?.(sat[g], card), g => fairness.oneWay(sat[g]));
     document.body.classList.add('tv-live');
     if (_on.board) _cursors(seats);
     $('arcade').hidden = true;
@@ -181,8 +180,9 @@ function _end(winnerId, standings) {
     const on = _on;
     if (!on || on.done) return;
     on.done = true;
-    // Let go of anything still held, so no stale pointer outlives the game.
+    // Let go of anything still held, so no stale pointer or key outlives the game.
     on.targets.forEach((el, seat) => _fire(el, 'pointerup', seat, on.down.get(seat) || { x: 0, y: 0 }));
+    _keysFor(on, -2);
     _on = null;
     _tidy();
     $('arcade').hidden = false;
@@ -193,6 +193,7 @@ function _end(winnerId, standings) {
 /** Abandon the game (the room closed): no result. */
 export function abort() {
     if (!_on) return;
+    _keysFor(_on, -2);
     _on.done = true;
     _on = null;
     try { MinigameManager.forceEndMinigame(); } catch (e) {}
@@ -344,13 +345,37 @@ export function pad(roomSeat, k, x, y, a, f = 0) {
     // From here on, seat is the game's player (a turn seats only some of the room).
     const seat = on.sat.indexOf(roomSeat);
     if (seat < 0) return;
-    // A quiz is answered with the phone's buttons (ANS), never by touching the TV.
-    if (on.quiz && k !== 'ready') return;
+    // A quiz is answered with the phone's buttons (ANS), a relay driven by its controller (KEY), never by touching the TV.
+    if ((on.quiz || on.relay) && k !== 'ready') return;
     if (k !== 'ready') {
         const hold = holdFor(seat);
         if (hold >= 2) { setTimeout(() => { if (_on === on && !on.done) _deliver(on, seat, k, x, y, a, f); }, hold); return; }
     }
     _deliver(on, seat, k, x, y, a, f);
+}
+
+// ---- relays: whoever is up drives the game with their phone's controller ----------
+// A key from a room seat's phone is pressed on the TV as the keyboard would, but
+// only for the player whose go it is (board/Turn.js). A key still held when the
+// go passes on (or the game ends) is let go.
+export function key(roomSeat, code, down) {
+    const on = _on;
+    if (!on || on.done || !on.relay) return;
+    const g = on.sat.indexOf(roomSeat);
+    if (g < 0) return;
+    _keysFor(on, Turn.seat());
+    if (down && !_mayAct(g)) return;
+    const held = on.keys.get(g) || new Set();
+    if (down) held.add(code); else if (!held.delete(code)) return;
+    on.keys.set(g, held);
+    _press(code, down);
+}
+function _press(code, down) {
+    try { window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true })); } catch (e) {}
+}
+// Let go of every key held by anyone but `up`.
+function _keysFor(on, up) {
+    on.keys.forEach((held, g) => { if (g !== up) { held.forEach(c => _press(c, false)); held.clear(); } });
 }
 
 function _deliver(on, seat, k, x, y, a, f) {
@@ -383,6 +408,7 @@ function _deliver(on, seat, k, x, y, a, f) {
 export function init() {
     Room.on('pad', (seat, k, x, y, a, f) => pad(seat, k, x, y, a, f));
     // A quiz's answer from a room seat's phone, to the game's player.
+    Room.on('key', (roomSeat, k, down) => key(roomSeat, k, down));
     Room.on('ans', (roomSeat, id, a) => { const g = _on && !_on.done ? _on.sat.indexOf(roomSeat) : -1; if (g >= 0) Secret.answered(g, id, a); });
     Room.on('closed', () => abort());
 }

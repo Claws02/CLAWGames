@@ -12,7 +12,7 @@
 // ============================================================
 import * as Room from '../net/Room.js';
 import { MG_INFO, MG_PROFILE } from '../claw-core/config/MinigameRegistry.js';
-import { BOARD, SECRET, QUIZ } from './TvModes.js';
+import { BOARD, SECRET, QUIZ, RELAY } from './TvModes.js';
 
 const MOVE_MS = 33;
 let _wrap = null, _n = 0;
@@ -30,8 +30,9 @@ export function open(live, names, colors) {
     _n = live.n;
     const info = MG_INFO[live.type] || { icon: '🎮', title: 'GAME' };
     // A board game (TvModes): the whole board, on your go only.
-    const quiz = QUIZ.has(live.type);
-    const hint = quiz ? 'The question is on the TV. Answer here when the buttons light up.'
+    const quiz = QUIZ.has(live.type), relay = RELAY.has(live.type);
+    const hint = relay ? 'On your go, these buttons drive your engineer on the TV.'
+        : quiz ? 'The question is on the TV. Answer here when the buttons light up.'
         : SECRET.has(live.type) ? 'Only you can see what\'s up here. Watch your ring on the TV: slide to aim, lift to tap, on your go.'
         : MG_PROFILE[live.type]?.control === 'dual' ? 'Your area on the TV. Two thumbs, like it\'s the game: move on the left, fire on the right.'
         : !BOARD.has(live.type) ? 'Your area on the TV. Touch and drag like it\'s the game.'
@@ -51,7 +52,7 @@ export function open(live, names, colors) {
         return;
     }
     _wrap.innerHTML = `<div class="pad-top bfont">${info.icon} ${esc(info.title)} <small>· look at the TV</small></div>` +
-        live.seats.map(seat => `<div class="pad${quiz ? ' quiz' : ''}" data-seat="${seat}" style="--c:${colors[seat] || '#fff'}">` +
+        live.seats.map(seat => `<div class="pad${quiz ? ' quiz' : ''}${relay ? ' relay' : ''}" data-seat="${seat}" style="--c:${colors[seat] || '#fff'}">` +
             `<div class="pad-name bfont">${esc(names[seat] || 'Player')}</div>` +
             `<div class="pad-dot"></div>` +
             `<div class="pad-priv" hidden></div>` +
@@ -61,6 +62,7 @@ export function open(live, names, colors) {
     // Two-thumb games (control 'dual') take a second finger on the same pad.
     const fingers = MG_PROFILE[live.type]?.control === 'dual' ? 2 : 1;
     _wrap.querySelectorAll('.pad').forEach(el => _wire(el, fingers));
+    if (relay) _wrap.querySelectorAll('.pad').forEach(_controller);
     // Secrets that came before the pad did (this round's only).
     _secrets.forEach((card, seat) => { if (card.n === _n) _paint(seat, card); });
 }
@@ -118,6 +120,35 @@ function _paint(seat, card) {
     }
     box.hidden = false;
     try { navigator.vibrate?.(15); } catch (err) {}
+}
+
+// A relay's controller: ◀ ▶ and JUMP held, TOOL, and the parts tray's 1-6 and ✕.
+// Each button is a key on the TV (Room KEY), down while the finger is.
+const CTL = [
+    ['ArrowLeft', '◀', 'big'], ['ArrowRight', '▶', 'big'], ['Space', 'JUMP', 'big jump'], ['KeyE', 'TOOL', 'tool'],
+    ['Digit1', '1', 'part'], ['Digit2', '2', 'part'], ['Digit3', '3', 'part'], ['Digit4', '4', 'part'], ['Digit5', '5', 'part'], ['Digit6', '6', 'part'], ['Escape', '✕', 'part'],
+];
+function _controller(pad) {
+    const seat = +pad.dataset.seat;
+    const box = document.createElement('div');
+    box.className = 'pad-ctl';
+    CTL.forEach(([code, label, cls]) => {
+        const b = document.createElement('button');
+        b.className = `pad-ctl-btn bfont ${cls}`;
+        b.dataset.k = code;
+        b.textContent = label;
+        const ids = new Set();
+        const up = e => { if (!ids.delete(e.pointerId)) return; if (!ids.size) { b.classList.remove('on'); Room.sendKey?.(seat, code, false); } };
+        b.addEventListener('pointerdown', e => {
+            e.preventDefault(); e.stopPropagation();
+            try { b.setPointerCapture(e.pointerId); } catch (err) {}
+            if (!ids.size) { b.classList.add('on'); Room.sendKey?.(seat, code, true); try { navigator.vibrate?.(8); } catch (err) {} }
+            ids.add(e.pointerId);
+        });
+        ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, up));
+        box.appendChild(b);
+    });
+    pad.appendChild(box);
 }
 
 export function close() {
