@@ -67,7 +67,7 @@ jobs:
 
   netreal:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,8 +88,12 @@ jobs:
         run: |
           npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
-      - name: Real room over the relay alone, relay drop and rejoin
-        run: node qa/netreal.js
+      - name: Real room over the relay alone, relay drop and rejoin (5 times)
+        run: |
+          pass=0
+          for i in 1 2 3 4 5; do echo "--- netreal run $i"; node qa/netreal.js && pass=$((pass+1)); done
+          echo "netreal passed $pass of 5"
+          [ "$pass" -eq 5 ]
       - name: Loopback room probes (together, rejoin)
         if: always()
         run: |
