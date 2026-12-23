@@ -102,6 +102,49 @@ jobs:
           node qa/together.js
           node qa/rejoin.js
 
+  # The live Cloudflare pieces: the relay Worker hands out credentials (and
+  # refuses other sites), ELEMENTAL's duels Worker is open, and two browsers
+  # play a round with every byte through Cloudflare's real TURN relay.
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ICE_URL: https://claw-turn.calebtlawson.workers.dev/ice
+      DUELS_URL: https://elemental-online.calebtlawson.workers.dev/status
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Relay Worker answers the website, refuses other sites
+        run: |
+          body=$(curl -sf -m 20 -H 'Origin: https://claws02.github.io' "$ICE_URL")
+          echo "$body" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const b=JSON.parse(s);const urls=b.iceServers.flatMap(x=>[].concat(x.urls));console.log("relay:",b.relay,"urls:",urls.join(" "),"expires in",Math.round((b.expiresAt-Date.now())/36e5),"h");if(b.relay!=="on"||!urls.some(u=>/^turns?:/.test(u)))process.exit(1)})'
+          code=$(curl -s -o /dev/null -w '%{http_code}' -m 20 -H 'Origin: https://example.com' "$ICE_URL")
+          echo "other site: HTTP $code"; [ "$code" = 403 ]
+      - name: ELEMENTAL duels Worker is open
+        run: |
+          body=$(curl -sf -m 20 -H 'Origin: https://claws02.github.io' "$DUELS_URL"); echo "$body"
+          echo "$body" | grep -q '"open":true'
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Static server
+        run: |
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+      - name: Real room through Cloudflare's relay alone (3 times)
+        env:
+          LIVE_ICE: ${{ env.ICE_URL }}
+        run: |
+          pass=0
+          for i in 1 2 3; do echo "--- live run $i"; node qa/netreal.js && pass=$((pass+1)); done
+          echo "live relay passed $pass of 3"
+          [ "$pass" -eq 3 ]
+
   # A full room: 12 browsers, 5 attempts each way. Direct = phone to phone;
   # relay = every link through a local TURN server (as on cellular).
   netscale:

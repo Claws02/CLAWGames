@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-23 · The Cloudflare relay is on (`claude/relay-on`)
+
+- **Did:** Caleb connected Cloudflare and said yes to the four pieces. Through the connector, in his account: TURN key `claw-games`, read-only account token `claw-usage` (Account Analytics Read, this account only), Worker `claw-turn` (this repo's `cloudflare/turn-worker/worker.js`, vars from `wrangler.toml`, the four secrets set inside Cloudflare, never shown here) and Worker `elemental-online` (ELEMENTAL's `server/`, Durable Objects `DuelRoom` and `Count`). Both on workers.dev. `TURN_CREDENTIALS_URL` now points at `https://claw-turn.calebtlawson.workers.dev/ice`. New CI job `live`: the Worker answers the website with TURN credentials and refuses other sites, the duels Worker is open, and `qa/netreal.js` with `LIVE_ICE` plays a round through Cloudflare's real relay alone (3 times). Includes PR #135's docs.
+- **Verified:** Cloudflare lists all four secrets on `claw-turn`; `qa/relay.mjs` 33/33. The live checks run on GitHub (this session's network can't reach workers.dev).
+- **Left:** HundredBlockDash's relay address (same Worker) and ELEMENTAL's `src/data/net.js` url, in their own repos. Real phones on Wi-Fi and cellular.
+
 ## 2026-12-23 · Guests always get back after the relay drops (`claude/online-12`)
 
 - **Did:** found why a 2-player guest sometimes never came back after the relay died for 15 s (netreal 2-3 of 5, and 12-player relay-only fell to 2 of 5 after the main merge). New link logs in `qa/netreal.js` (what each link gathers, TURN errors) showed the host answering with Trystero's ready-made offers from before the drop: ones under 57 s old pointed at TURN allocations that were gone, and older ones went through an ICE restart that never gathered a candidate. Patched both vendored Trystero bundles: the offer pool throws away offers older than 15 s and never reuses one (`vendor/README-trystero.md`); `qa/relay.mjs` fails if a rebuild drops the patch. The test TURN server now has a wide port range like netscale's (ruled out as the cause, kept as more realistic). CI also runs when the bundles change.
