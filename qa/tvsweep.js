@@ -49,7 +49,7 @@ const NAMES = ['Ann', 'Bob', 'Cy', 'Dee'];
     const runs = [];
     roster.filter(g => !only.length || only.includes(g.type)).forEach(g => {
         runs.push({ ...g, n: 2 });
-        if (g.seats[1] >= 4 && (!only.length || process.env.QA_FOUR !== '0')) runs.push({ ...g, n: 4 });
+        if (g.seats[1] >= 4 && process.env.QA_FOUR !== '0') runs.push({ ...g, n: 4 });
     });
     const mine = runs.filter((_, i) => i % SHARDS === SHARD - 1);
     console.log(`tvsweep shard ${SHARD}/${SHARDS}: ${mine.length} of ${runs.length} runs`);
@@ -116,16 +116,13 @@ async function one(browser, run) {
             if (await tv.evaluate(() => window.__liveDone !== undefined)) break;
             await Promise.all(phones.map((p, i) => touch(p, (k + i) % 3)));
             k++;
-            if (!shotTaken && Date.now() - t0 > 12000) {
-                shotTaken = true;
-                await tv.screenshot({ path: path.join(OUT, `${run.type}-${run.n}.png`) });
-            }
+            if (!shotTaken && Date.now() - t0 > 12000) { shotTaken = true; await picture(tv, run); }
         }
         const secs = Math.round((Date.now() - t0) / 1000);
         const done = await tv.evaluate(() => window.__liveDone);
         res.ended = done !== undefined ? `${secs}s${done ? '' : ' (no result)'}` : `no (cap ${CAP_S}s)`;
         res.result = done ? { winner: done.winner, pay: done.pay } : null;
-        if (!shotTaken) await tv.screenshot({ path: path.join(OUT, `${run.type}-${run.n}.png`) }).catch(() => {});
+        if (!shotTaken) await picture(tv, run).catch(() => {});
         const hm = await tv.evaluate(() => ({ hits: window.__hits, miss: window.__miss }));
         res.hits = hm.hits; res.miss = hm.miss;
         res.relayed = Array.from({ length: run.n }, (_, s) => `${hm.hits[s] || 0}/${(hm.hits[s] || 0) + (hm.miss[s] || 0)}`).join(' ');
@@ -138,6 +135,14 @@ async function one(browser, run) {
         await ctx.close();
     }
     return res;
+}
+
+// The TV mid-game, saved and (QA_LOG_PICS=1) printed into the log as a small
+// JPEG, for runners whose uploads can't be fetched: "PIC <type>-<n> <base64>".
+async function picture(tv, run) {
+    const buf = await tv.screenshot({ type: 'jpeg', quality: 45 });
+    fs.writeFileSync(path.join(OUT, `${run.type}-${run.n}.jpg`), buf);
+    if (process.env.QA_LOG_PICS === '1') console.log(`PIC ${run.type}-${run.n} ${buf.toString('base64')}`);
 }
 
 // One gesture on a phone's pad: 0 a tap, 1 a drag, 2 a hold. Positions are random.

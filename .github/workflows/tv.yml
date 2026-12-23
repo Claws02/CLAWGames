@@ -56,6 +56,7 @@ jobs:
           QA_SHARD: ${{ matrix.shard }}/6
           QA_OUT: tvsweep-out
           QA_CAP: '60'
+          QA_LOG_PICS: '1'
         run: node qa/tvsweep.js
       - uses: actions/upload-artifact@v4
         if: always()

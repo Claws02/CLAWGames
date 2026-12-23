@@ -18,18 +18,51 @@
 // ============================================================
 import * as Room from '../net/Room.js';
 import * as MinigameManager from '../claw-core/minigames/MinigameManager.js';
-import { MG_PROFILE, orientationOf } from '../claw-core/config/MinigameRegistry.js';
+import { MG_TYPES, MG_INFO, MG_PROFILE, orientationOf } from '../claw-core/config/MinigameRegistry.js';
 import * as Layout from '../claw-core/config/MinigameLayout.js';
 import * as Together from './Together.js';
 import { state, setPlayerCount } from '../host/ArcadeState.js';
 
 const $ = id => document.getElementById(id);
 
-/** The games the TV can run, and how many each seats on the TV (claw-core's screen mode). */
-export const TV_SEATS = { sumospheres: 12 };
-export const GAMES = Object.keys(TV_SEATS);
-// A claw-core without screen mode (an older pin) seats four, upright or not.
-const _maxOn = type => (Layout.setScreen ? TV_SEATS[type] || 4 : 4);
+// ---- which games the TV runs (docs/TV_GAMES.md has the table and the reasons) ----
+//
+// Every game that plays on one shared screen runs on the TV the same way: the
+// game never knows its touches come from phones. Three kinds don't run here yet,
+// each for a reason a relayed touch can't fix:
+//   SCREEN   built for claw-core's screen mode: upright at any count, up to 12.
+//   NOT_YET  played on the TV some other way (docs/TV_GAMES.md says how and why).
+// Everything else seats what it seats on one phone (at most four), upright
+// because claw-core's screen mode turns no seat round.
+export const SCREEN = { sumospheres: 12 };
+const BOARD = 'a board game: whoever is up needs the whole board and a cursor (TV_GAMES.md, board games)';
+export const NOT_YET = {
+    yatzy: BOARD, shutbox: BOARD, pig: BOARD, dotsboxes: BOARD, mancala: BOARD, tidelines: BOARD, biggrid: BOARD,
+    hotdice: BOARD, clawrace: BOARD, kelpmaze: BOARD, animalstack: BOARD, memorymatch: BOARD, fourinarow: BOARD, brainrot: BOARD,
+    sparksprint: 'one player at a time on the whole screen, with held buttons (TV_GAMES.md)',
+    liarsdice: 'each player\'s dice are secret: the TV shows the table, the phone shows your dice (TV_GAMES.md)',
+    codebreaker: 'each player\'s code is secret: the TV shows the guesses, the phone shows your code (TV_GAMES.md)',
+    shellgame: 'a pick lights up on the TV before the reveal (TV_GAMES.md)',
+    tankclash: 'two thumbs a player: the touchpad sends one (TV_GAMES.md)',
+};
+/** How many seats `type` has on the TV (0: the TV doesn't run it). */
+export function seatsOn(type) {
+    if (NOT_YET[type] || !MG_INFO[type] || MG_INFO[type].onlineOnly) return 0;
+    const max = MG_PROFILE[type]?.seats?.[1] || 2;
+    // A claw-core without screen mode (an older pin) seats four, upright or not.
+    return Layout.setScreen && SCREEN[type] ? SCREEN[type] : Math.min(max, 4);
+}
+/** The games the TV can run, and how many each seats on the TV. Filled on first
+ *  use, once CLAWGames' own games have joined the roster (src/games/index.js). */
+export const TV_SEATS = {};
+export const GAMES = [];
+function _roster() {
+    if (GAMES.length) return;
+    MG_TYPES.forEach(t => { const n = seatsOn(t); if (n) { TV_SEATS[t] = n; GAMES.push(t); } });
+}
+/** Does the TV run `type` (at some seat count)? */
+export const runs = type => (_roster(), !!TV_SEATS[type]);
+const _maxOn = type => (_roster(), TV_SEATS[type] || 0);
 const RULES_MS = 4500;           // the rules card, read on the TV
 const PID0 = 7100;               // synthetic pointer ids: one per seat
 
@@ -38,10 +71,10 @@ let _on = null;                  // { type, n, done, targets: Map(seat → eleme
 /** Can the TV run `type` for this room now? */
 export function fits(type, n = Room.seats().length) {
     const seats = MG_PROFILE[type]?.seats || [2, 2];
-    return GAMES.includes(type) && n >= seats[0] && n <= _maxOn(type) && !!Room.liveReady?.();
+    return n >= seats[0] && n <= _maxOn(type) && !!Room.liveReady?.();
 }
 /** The live games this room could be dealt. */
-export const pool = () => GAMES.filter(t => fits(t));
+export const pool = () => (_roster(), GAMES.filter(t => fits(t)));
 export const playing = () => !!_on;
 
 /**
