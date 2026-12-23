@@ -97,7 +97,11 @@ async function attempt(browser, k) {
         await Promise.all(guests.map(async g => { await g.fill('#net-code', code); await g.click('#btn-net-join'); }));
         const seated = await until(host, n => document.querySelectorAll('#room-seats .st-row').length === n && !document.querySelector('#room-seats .st-row.away'), PLAYERS, JOIN_MS);
         joinMs = Date.now() - t0;
-        const counts = await Promise.all(pages.map(p => room(p, 'R.seats().length')));
+        // The host's seat list reaches each guest a moment after the host seats the last one:
+        // give every phone up to 10 s to show all seats (attempt 3 of a Dec 23 run read 5 guests
+        // at 11 in the same instant the host reached 12).
+        let counts = [];
+        for (let w = 0; w < 20; w++) { counts = await Promise.all(pages.map(p => room(p, 'R.seats().length'))); if (counts.every(c => c === PLAYERS)) break; await sleep(500); }
         if (!check(seated && counts.every(c => c === PLAYERS), `all ${PLAYERS} seated in ${Math.round(joinMs / 1000)} s; seats seen per phone ${JSON.stringify(counts)}`)) {
             const mine = await Promise.all(guests.map(g => room(g, 'R.status()')));
             console.log(`  guest states: ${JSON.stringify(mine)}`);

@@ -14,6 +14,20 @@ tells them the relay is used up for the month. It starts again on the 1st (UTC).
 The Worker fails **closed**: if it can't read the month's usage, it hands out no
 relay credentials rather than risk going past the cap.
 
+## Live (Dec 23, 2026)
+
+Set up through the Cloudflare connector in Caleb's account (subdomain `calebtlawson`):
+
+- `https://claw-turn.calebtlawson.workers.dev/ice`: this Worker, with TURN key `claw-games`
+  and the read-only account token `claw-usage` (Account Analytics Read) stored as its secrets.
+  `src/AppHost.js` points `TURN_CREDENTIALS_URL` here.
+- `https://elemental-online.calebtlawson.workers.dev`: ELEMENTAL's duels server, from
+  `Claws02/Elemental` `server/` on branch `claude/elemental-game-design-os46tu`.
+
+Both were uploaded straight from the repo files, not linked to GitHub, so a change to
+`worker.js` here needs a new upload (ask Claude, or `npx wrangler deploy` from this folder;
+the secrets stay). The `live` job in `.github/workflows/online.yml` checks both every day.
+
 ## Setup: one Cloudflare account for every CLAW game
 
 One account, two Workers, both built by Cloudflare straight from GitHub (no code to paste,

@@ -22,8 +22,23 @@ let chromium;
 try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
 
 const TURN_PORT = Number(process.env.TURN_PORT || 3478);
-const TURN = `turn:127.0.0.1:${TURN_PORT}?transport=udp`;
-const BASE = (process.env.QA_BASE || 'http://127.0.0.1:8140/index.html') + `?ice=relay&turn=${encodeURIComponent(TURN)}`;
+// LIVE_ICE=<the relay Worker's /ice address>: use Cloudflare's real TURN relay
+// instead of a local coturn, with credentials from the live Worker (asked as
+// the website, claws02.github.io). Steps 1-3 only: Cloudflare's relay can't be
+// switched off from here, so there is no drop step.
+const LIVE_ICE = process.env.LIVE_ICE || '';
+let TURN = `turn:127.0.0.1:${TURN_PORT}?transport=udp`;
+let BASE = (process.env.QA_BASE || 'http://127.0.0.1:8140/index.html') + `?ice=relay&turn=${encodeURIComponent(TURN)}`;
+async function liveTurn() {
+    const r = await fetch(LIVE_ICE, { headers: { Origin: 'https://claws02.github.io' } });
+    const body = await r.json();
+    if (body.relay !== 'on') throw new Error(`relay Worker says ${JSON.stringify({ relay: body.relay, why: body.why })}`);
+    const s = body.iceServers.find(x => [].concat(x.urls).some(u => /^turn:.*transport=udp/.test(u)));
+    if (!s) throw new Error('no UDP TURN address in the Worker answer');
+    TURN = [].concat(s.urls).find(u => /^turn:.*transport=udp/.test(u));
+    // Credentials last a few hours and anyone on the website can get them; still kept out of the log.
+    BASE = (process.env.QA_BASE || 'http://127.0.0.1:8140/index.html') + `?ice=relay&turn=${encodeURIComponent(TURN)}&turnuser=${encodeURIComponent(s.username)}&turnpass=${encodeURIComponent(s.credential)}`;
+}
 const DROP_MS = Number(process.env.DROP_MS || 15000);
 
 let turn = null; const turnErrs = [];
@@ -63,8 +78,8 @@ const RECORD = () => {
 (async () => {
     const fail = [], errs = [], netlog = [], T0 = Date.now();
     const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (!ok) fail.push(msg); };
-    await startTurn();
-    check(!!turn && turn.exitCode === null, `local TURN server on ${TURN}`);
+    if (LIVE_ICE) { await liveTurn(); check(true, `Cloudflare relay credentials from the live Worker (${TURN})`); }
+    else { await startTurn(); check(!!turn && turn.exitCode === null, `local TURN server on ${TURN}`); }
 
     const exe = process.env.CHROMIUM_PATH || ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(p => fs.existsSync(p));
     const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}),
@@ -127,6 +142,7 @@ const RECORD = () => {
         await ann.waitForFunction(() => !document.getElementById('scr-room').hidden, null, { timeout: 10000 });
     };
     await round([2, 7], '3. round over the relay');
+    if (LIVE_ICE) return done();
     const before = await room(ann, 'R.totals()');
 
     // 4. The relay goes away and comes back.
