@@ -31,11 +31,12 @@ const $ = id => document.getElementById(id);
 // game never knows its touches come from phones. Three kinds don't run here yet,
 // each for a reason a relayed touch can't fix:
 //   SCREEN   built for claw-core's screen mode: upright at any count, up to 12.
-//   NOT_YET  played on the TV some other way (docs/TV_GAMES.md says how and why).
+//   NOT_YET  not on the TV yet, each with why (docs/TV_GAMES.md says what comes).
 // Everything else seats what it seats on one phone (at most four), upright
 // because claw-core's screen mode turns no seat round.
 export const SCREEN = { sumospheres: 12 };
 const BOARD = 'a board game: whoever is up needs the whole board and a cursor (TV_GAMES.md, board games)';
+const UPSIDE = 'the second player\'s half is upside down on a TV (TV_GAMES.md)';
 export const NOT_YET = {
     yatzy: BOARD, shutbox: BOARD, pig: BOARD, dotsboxes: BOARD, mancala: BOARD, tidelines: BOARD, biggrid: BOARD,
     hotdice: BOARD, clawrace: BOARD, kelpmaze: BOARD, animalstack: BOARD, memorymatch: BOARD, fourinarow: BOARD, brainrot: BOARD,
@@ -44,6 +45,10 @@ export const NOT_YET = {
     codebreaker: 'each player\'s code is secret: the TV shows the guesses, the phone shows your code (TV_GAMES.md)',
     shellgame: 'a pick lights up on the TV before the reveal (TV_GAMES.md)',
     tankclash: 'two thumbs a player: the touchpad sends one (TV_GAMES.md)',
+    // Their second player's half is drawn turned round, for the far end of a
+    // phone: upside down on a TV (the sweep's pictures, TV_GAMES.md).
+    minecart: UPSIDE, vaultheist: UPSIDE, sortrush: UPSIDE, speedboat: UPSIDE, clearout: UPSIDE, holecity: UPSIDE,
+    orbdeflect: UPSIDE, rhythmforge: UPSIDE, bowling: UPSIDE, pinball: UPSIDE, puck: UPSIDE, treeclimb: UPSIDE, chompchamps: UPSIDE,
 };
 /** How many seats `type` has on the TV (0: the TV doesn't run it). */
 export function seatsOn(type) {
@@ -81,12 +86,16 @@ export const playing = () => !!_on;
  * Run `type` on the TV for every seat. onDone(result) after Room has sent the
  * RESULT (or with null if it could not start).
  */
-export function play(type, onDone) {
-    if (_on || !Room.startLive?.(type)) { onDone?.(null); return false; }
+export function play(type, onDone, { force = false } = {}) {
+    // Only a game the TV runs, for a room it seats (a wrong deal fails clean).
+    // force (probes: qa/tvsweep.js surveys every game): any game, at what it seats on a phone.
+    const cap = force ? Math.min(MG_PROFILE[type]?.seats?.[1] || 2, Layout.setScreen && SCREEN[type] ? SCREEN[type] : 4) : _maxOn(type);
+    const want = Room.seats().length;
+    if (_on || !(want >= 2 && want <= cap) || !Room.startLive?.(type)) { onDone?.(null); return false; }
     const seats = Room.seats(), n = seats.length;
     // Every seat upright, and room for twelve (off again when the game ends).
     Layout.setScreen?.(true);
-    setPlayerCount(n, _maxOn(type));
+    setPlayerCount(n, cap);
     const colors = Together.NET_COLORS || [];
     seats.forEach((s, i) => {
         const p = state.players[i];

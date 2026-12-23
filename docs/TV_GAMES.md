@@ -12,13 +12,14 @@ Before this work, Sumo was the only game the TV ran. Every other TV round was a 
 
 `qa/tvsweep.js` (CI: `.github/workflows/tv.yml`, on GitHub's browsers) runs every multiplayer game on a 1280×720 TV with 2 phones, and with 4 where the game seats four. Each phone touches at random (taps, drags, holds) through the real touchpad and room code (loopback transport). It records whether the game came up on the TV with the pads up, how many touches reached the game's layer on the TV for each seat, whether the game ended, page errors, and a picture of the TV mid-game (in the log as `PIC` lines; uploads can't be fetched from Claude's sessions).
 
-**Dec 23 (run 51435901175):** all 66 games came up on the TV at 2 seats, and all 32 four-seat games at 4. Every seat's touches reached the game. No page errors. That proves the relay and the start; it doesn't prove a game plays well. Nothing here has run on a real TV or real phones.
+**Dec 23 (runs 51435901175 and 51439755035):** all 66 games came up on the TV at 2 seats, and all 32 four-seat games at 4. Every seat's touches reached the game. No page errors. The pictures showed 13 games drawing their second player upside down (below). That proves the relay, the start and the picture; it doesn't prove a game plays well. Nothing here has run on a real TV or real phones.
 
 ## Game by game
 
 | Group | Games | On the TV |
 |---|---|---|
-| **Action games (44)** | Sumo Spheres, Bumper Cars, Tag, Snowball Fight, Turf War, Lily Pad Leap, Light Cycles, Musical Chairs, Red Light Green Light, Block Party, Rooftop Run, Sack Race, Balloon Pump, Pancake Stack, Mini Golf, Loot Catch, Steady Hand, Odd One Out, Grid Recall, Snap Strike, Shape Snap, Sweeper, Coin Rush, Sky Fall, Bowling, Penalty, Puck, Orb Deflect, Clear Out, Hot Potato, Tree Climb, High Noon, Boot Hill Barrage, Vault Heist, The 4:15 to Perdition, Mine Cart Mayhem, Rift Dive, Go-Kart Grand Prix, Water Balloon Toss, Speed Boat, Rhythm Forge, Little Big City, Claw Pinball, Chomp Champs | **The TV runs them now** (PR 1), as it runs Sumo. Each seats what it seats on one phone (2 or 4); Sumo seats 12. |
+| **Action games, upright (31)** | Sumo Spheres, Bumper Cars, Tag, Snowball Fight, Turf War, Lily Pad Leap, Light Cycles, Musical Chairs, Red Light Green Light, Block Party, Rooftop Run, Sack Race, Balloon Pump, Pancake Stack, Mini Golf, Loot Catch, Steady Hand, Odd One Out, Grid Recall, Snap Strike, Sweeper, Coin Rush, Sky Fall, Penalty, Hot Potato, High Noon, Boot Hill Barrage, The 4:15 to Perdition, Rift Dive, Go-Kart Grand Prix, Water Balloon Toss | **The TV runs them now** (PR 1), as it runs Sumo. Each seats what it seats on one phone (2 or 4); Sumo seats 12. Every seat reads upright in the sweep's pictures. |
+| **Action games, second player upside down (13)** | Mine Cart Mayhem, Vault Heist, Shape Snap, Speed Boat, Clear Out, Little Big City, Orb Deflect, Rhythm Forge, Bowling, Claw Pinball, Puck, Tree Climb, Chomp Champs | **Need a change** (PR 1b). At two players they draw the second player's half turned round for the far end of a phone: on the TV that half (or its score and words) is upside down, and in some the controls are mirrored too. The fix is in each game: on a TV, draw that half upright and take its touches the right way up (claw-core's screen mode, as Sumo has). |
 | **Board games (14)** | Yatzy, Shut the Box, Pig, Dots and Boxes, Mancala, Tide Lines, Big Grid, Hot Dice, Claw Race, Kelp Maze, Animal Stack, Memory Match, Four in a Row, Brainrot Tower | **Need a change** (PR 2). See below. |
 | **Two thumbs (1)** | Tank Clash | **Needs a change** (PR 3): a two-finger touchpad. |
 | **A pick that must stay hidden (1)** | Shell Game | **Can't as it is** (proof below). Other way: PR 3. |
@@ -50,11 +51,13 @@ Trivia, Higher or Lower and Stop the Clock exist only as one-player rounds (`onl
 
 - **Who tapped first.** The TV judges a touch by when it arrives. A phone on cellular through the relay arrives later than one on the same Wi-Fi as the TV, so in Snap Strike, High Noon, Shape Snap, Grid Recall and Rhythm Forge it can lose a race it won. **Fix (PR 3):** phones stamp each touch with a clock synced to the TV's, and the TV holds every touch until the same fixed delay after the finger came down, so everyone has the same lag.
 - **Screen mirroring delay.** AirPlay or Cast can add 100–300 ms between the TV room's screen and the TV (estimate, `DESIGN.md` §13 risks; not measured). Everyone sees the same delay, so it's fair, but it can feel slow. A TV with its own browser opening the site, or a laptop on HDMI, avoids it.
+- **Landscape TVs.** Most face-off arenas were drawn for a phone held upright, so on a 16:9 TV they fill the middle third and leave the sides empty (the pictures). Side-on games (Block Party, Sack Race, Balloon Pump, Pancake Stack) fill it. Widening an arena for a TV is per-game work in claw-core, after the games are all on the TV.
 - **Big rooms.** 25 games seat 2 and most others 4; a TV room holds 12. **Default (PR 5):** the TV seats the players who've played the fewest rounds and the rest watch. Until then a game is only dealt to a room it seats.
 
 ## Order of work
 
-1. PR 1: the TV runs the 44 action games, dealt first on the TV's wheel. This survey and its CI job.
+1. PR 1: the TV runs the 31 upright action games, dealt first on the TV's wheel. This survey and its CI job.
+   PR 1b: the 13 action games with an upside-down second player, upright on a TV (claw-core first).
 2. PR 2: board games (cursor, whole board for whoever's up, upright).
 3. PR 3: Tank Clash's two-finger pad, equal timing for the who-tapped-first games, Shell Game's hidden picks.
 4. PR 4: Liar's Dice and Code Breaker with private phones.

@@ -194,7 +194,7 @@ tried on real phones over real WiFi yet**: that's the first job of the audit.
    removing a player, score/ghost caps and the privacy note followed (roadmap PRs 5–8); the
    ghost leak fix is claw-core #41.
 3. **Room UX (P1)**: a live score rail.
-   **TV mode:** the TV runs the games itself and the phones are touchpads (`DESIGN.md` §13). Since Dec 23 that's every action game, 44 of the 66, dealt first on the TV's wheel; [`TV_GAMES.md`](TV_GAMES.md) has the game-by-game table, why the rest need a change or another way, and the order they come in.
+   **TV mode:** the TV runs the games itself and the phones are touchpads (`DESIGN.md` §13). Since Dec 23 that's 31 of the 66 games, the action games that read upright, dealt first on the TV's wheel; [`TV_GAMES.md`](TV_GAMES.md) has the game-by-game table, why the rest need a change or another way, and the order they come in.
 4. **More online games (P2)**: easy conversions are High Noon, Grid Recall, Rhythm
    Forge, Pinball; medium are Bowling, Block Party, Sack Race, Red Light Green Light,
    Rooftop Run, Yatzy. New modes: **Crab Royale** (bottom third out each round), and

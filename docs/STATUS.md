@@ -7,6 +7,8 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## In flight
 
+- **Every game on the TV, like Sumo Spheres (Dec 23, Caleb):** PR 1 (`claude/tv-sweep`): the TV runs 31 action games and the wheel deals them first. Next, in order: the 13 games with an upside-down second player (claw-core first), board games (`claude/tv-board-games`, stacked on PR 1), Tank Clash / equal timing / Shell Game, Liar's Dice and Code Breaker with private phones, big rooms taking turns, the quiz games on the TV. Table, proofs and plan: [`TV_GAMES.md`](TV_GAMES.md).
+
 - **Three fast minigames (Dec 21, branch `claude/fast-minigames`):** Caleb asked for faster-paced minigames for CLAWGames and HundredBlockDash. Sweeper, Coin Rush and Sky Fall live in claw-core (its PR #50); this PR only moves `src/claw-core` to that commit, so the arcade, the wheel and parties list them (quick, 2-4 seats). The bump also brings claw-core's load cover after GO! and the Speed Boat river map, which HundredBlockDash already runs. **Merge order:** claw-core #50 first, then this.
 
 - **Combined PR (Dec 21, branch `claude/combined-clawgames-2026-12-21`):** Caleb asked for one PR to merge, so #129 (claw-core pinned to its main, d3f8513), #130 (crab app icon, no time limit for games with no clock, Code Breaker's vault) and #131 (Little Big City two-player walled city) are folded into it as merges. The originals stay open with a comment pointing to it; Caleb closes them. Phone checks owed are in each LOG entry.
@@ -22,7 +24,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 1. Real-device game night for the online audit (`docs/ONLINE_AUDIT.md` test sheet), including Wi-Fi against cellular once the relay is on. None of the online play has been tried on real phones over real WiFi yet.
 2. HundredBlockDash and ELEMENTAL: put the Worker addresses in their games (their own sessions; addresses in `cloudflare/turn-worker/README.md`).
-3. Room UX: a live score rail. Then TV mode where the TV runs the games (`docs/DESIGN.md` §13).
+3. Room UX: a live score rail. TV mode: the rest of [`TV_GAMES.md`](TV_GAMES.md)'s order of work.
 4. More online games. Easy conversions: High Noon, Grid Recall, Rhythm Forge, Pinball. Medium: Bowling, Block Party, Sack Race, Red Light Green Light, Rooftop Run, Yatzy.
 5. Play Little Big City on a phone and in a two-phone room; tune stick and growth, and the career's pace (coins, upgrade prices, mission difficulty).
 6. Porta Potty Racer on a phone: how the four new stages and three vehicles feel; tune `STAGES`, `VEHICLES`, `COSTS` and `GOALS` in `Sim.js` from that (`qa/potty-econ.mjs --check` keeps the grind at 6 to 13 runs a stage).

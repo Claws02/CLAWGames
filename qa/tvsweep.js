@@ -103,7 +103,7 @@ async function one(browser, run) {
                 (inside ? window.__hits : window.__miss)[s] = ((inside ? window.__hits : window.__miss)[s] || 0) + 1;
             }, true);
         });
-        await tv.evaluate(t => { window.__liveDone = undefined; window.__liveStarted = window.__claw.tvLive.play(t, r => { window.__liveDone = r || null; }); }, run.type);
+        await tv.evaluate(t => { window.__liveDone = undefined; window.__liveStarted = window.__claw.tvLive.play(t, r => { window.__liveDone = r || null; }, { force: true }); }, run.type);
         const ok = await Promise.all(phones.map(p => p.waitForSelector('#pad-wrap .pad', { timeout: 12000 }).then(() => true, () => false)));
         res.started = ok.every(Boolean) && await tv.evaluate(() => !!window.__liveStarted && document.getElementById('arcade').hidden);
         if (!res.started) return res;
