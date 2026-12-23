@@ -20,7 +20,8 @@ Before this work, Sumo was the only game the TV ran. Every other TV round was a 
 |---|---|---|
 | **Action games, upright (31)** | Sumo Spheres, Bumper Cars, Tag, Snowball Fight, Turf War, Lily Pad Leap, Light Cycles, Musical Chairs, Red Light Green Light, Block Party, Rooftop Run, Sack Race, Balloon Pump, Pancake Stack, Mini Golf, Loot Catch, Steady Hand, Odd One Out, Grid Recall, Snap Strike, Sweeper, Coin Rush, Sky Fall, Penalty, Hot Potato, High Noon, Boot Hill Barrage, The 4:15 to Perdition, Rift Dive, Go-Kart Grand Prix, Water Balloon Toss | **The TV runs them now** (PR 1), as it runs Sumo. Each seats what it seats on one phone (2 or 4); Sumo seats 12. Every seat reads upright in the sweep's pictures. |
 | **Action games, second player upside down (13)** | Mine Cart Mayhem, Vault Heist, Shape Snap, Speed Boat, Clear Out, Little Big City, Orb Deflect, Rhythm Forge, Bowling, Claw Pinball, Puck, Tree Climb, Chomp Champs | **Need a change** (PR 1b). At two players they draw the second player's half turned round for the far end of a phone: on the TV that half (or its score and words) is upside down, and in some the controls are mirrored too. The fix is in each game: on a TV, draw that half upright and take its touches the right way up (claw-core's screen mode, as Sumo has). |
-| **Board games (14)** | Yatzy, Shut the Box, Pig, Dots and Boxes, Mancala, Tide Lines, Big Grid, Hot Dice, Claw Race, Kelp Maze, Animal Stack, Memory Match, Four in a Row, Brainrot Tower | **Need a change** (PR 2). See below. |
+| **Board games (12)** | Yatzy, Shut the Box, Pig, Dots and Boxes, Mancala, Tide Lines, Big Grid, Hot Dice, Claw Race, Kelp Maze, Animal Stack, Brainrot Tower | **The TV runs them with a change** (PR 2). See below. |
+| **Board games, words upside down (2)** | Four in a Row, Memory Match | Same change as the board games, plus the second player's words drawn upright (claw-core, with PR 1b). |
 | **Two thumbs (1)** | Tank Clash | **Needs a change** (PR 3): a two-finger touchpad. |
 | **A pick that must stay hidden (1)** | Shell Game | **Can't as it is** (proof below). Other way: PR 3. |
 | **Secrets (2)** | Liar's Dice, Code Breaker | **Can't** (proof below). Other way: PR 4. |
@@ -58,7 +59,7 @@ Trivia, Higher or Lower and Stop the Clock exist only as one-player rounds (`onl
 
 1. PR 1: the TV runs the 31 upright action games, dealt first on the TV's wheel. This survey and its CI job.
    PR 1b: the 13 action games with an upside-down second player, upright on a TV (claw-core first).
-2. PR 2: board games (cursor, whole board for whoever's up, upright).
+2. PR 2: board games (cursor, whole board for whoever's up, upright): 12 now, Four in a Row and Memory Match with PR 1b.
 3. PR 3: Tank Clash's two-finger pad, equal timing for the who-tapped-first games, Shell Game's hidden picks.
 4. PR 4: Liar's Dice and Code Breaker with private phones.
 5. PR 5: big rooms take turns in 2- and 4-seat games.

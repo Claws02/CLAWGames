@@ -48,6 +48,8 @@ export const NOT_YET = {
     // phone: upside down on a TV (the sweep's pictures, TV_GAMES.md).
     minecart: UPSIDE, vaultheist: UPSIDE, sortrush: UPSIDE, speedboat: UPSIDE, clearout: UPSIDE, holecity: UPSIDE,
     orbdeflect: UPSIDE, rhythmforge: UPSIDE, bowling: UPSIDE, pinball: UPSIDE, puck: UPSIDE, treeclimb: UPSIDE, chompchamps: UPSIDE,
+    // Board games whose second player's words are drawn upside down (claw-core's canvas).
+    fourinarow: UPSIDE, memorymatch: UPSIDE,
 };
 /** How many seats `type` has on the TV (0: the TV doesn't run it). */
 export function seatsOn(type) {
