@@ -21,6 +21,7 @@ on:
       - 'cloudflare/**'
       - 'qa/net*.js'
       - 'qa/relay*.mjs'
+      - 'vendor/trystero-*'
       - 'qa/together.js'
       - 'qa/rejoin.js'
       - '.github/workflows/online.yml'
@@ -31,6 +32,7 @@ on:
       - 'src/AppHost.js'
       - 'src/claw-core'
       - 'cloudflare/**'
+      - 'vendor/trystero-*'
   schedule:
     - cron: '0 13 * * *'
   workflow_dispatch:
