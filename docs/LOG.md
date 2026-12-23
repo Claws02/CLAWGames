@@ -7,7 +7,7 @@ what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](
 
 - **Did:** All TV work is now one PR (`claude/tv-all`, Caleb asked for one); claw-core's is one too. `qa/tvquiz.js` checked that Ann's buttons were locked only after every phone had answered, but once all three answer the TV can move on and the next card replaces the locked one, so Stop the Clock failed on one run and passed on another on the same commit. The probe now checks right after Ann's own press.
 - **Verified:** see the PR's checks (quiz jobs).
-- **Left:** nothing new.
+- **Left:** nothing new. claw-core #53 is merged (merge commit b4b47fd, same files as dfaec54), so the submodule now points at claw-core main.
 
 ## 2026-12-23 · The quizzes and Sparkwright Sprint on the TV: every multiplayer game now runs there (`claude/tv-quiz`, on top of `claude/tv-turns`)
 
