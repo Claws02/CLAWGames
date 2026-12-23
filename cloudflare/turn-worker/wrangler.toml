@@ -1,18 +1,16 @@
-# CLAW TURN Worker. Deploy from this folder: npx wrangler deploy
-# The two secrets are NOT here: set them with `npx wrangler secret put` (README.md).
+# CLAW TURN Worker. Cloudflare builds it from this folder (README.md), or: npx wrangler deploy
+# The four account values are NOT here: they are Secrets, set in the dashboard
+# (Settings > Variables and Secrets). A var here with a secret's name would delete it.
 name = "claw-turn"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 
 [vars]
-# Your Cloudflare account ID (dashboard, right column of any zone or Workers page).
-ACCOUNT_ID = ""
-# The TURN key's ID (Realtime > TURN Server > your key). The key's API token is a secret.
-TURN_KEY_ID = ""
 # Stop handing out relay credentials at this many GB of relay egress this month.
 # Cloudflare's free allowance is 1,000 GB a month; 900 leaves room for credentials already out.
 CAP_GB = "900"
 # How long a phone's credentials last, in seconds (6 hours covers a game night).
 TTL_S = "21600"
-# Pages that may ask for credentials (comma-separated): the website and the iPhone/Android app.
+# Pages that may ask for credentials (comma-separated): the website (CLAWGames and
+# HundredBlockDash both live on claws02.github.io) and the iPhone/Android apps.
 ALLOWED_ORIGINS = "https://claws02.github.io,capacitor://localhost,https://localhost"

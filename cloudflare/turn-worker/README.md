@@ -14,54 +14,58 @@ tells them the relay is used up for the month. It starts again on the 1st (UTC).
 The Worker fails **closed**: if it can't read the month's usage, it hands out no
 relay credentials rather than risk going past the cap.
 
-## What it needs (all in your Cloudflare account)
+## Setup: one Cloudflare account for every CLAW game
 
-| Name | What | Where it goes |
+One account, two Workers, both built by Cloudflare straight from GitHub (no code to paste,
+nothing to install):
+
+- **claw-turn** (this folder): the relay for CLAWGames and HundredBlockDash. Both sites live on
+  `claws02.github.io` and both apps use the same app origins, so one Worker serves both.
+- **elemental-online** (repo `Claws02/Elemental`, folder `server`): ELEMENTAL's duel server.
+  It needs no keys (see that folder's README for its daily cap).
+
+Cloudflare's menus move around; the names below are what their docs used in December 2026.
+
+1. **Account:** sign up at dash.cloudflare.com/sign-up (Free plan).
+2. **Relay key:** **Realtime → TURN Server → Create**. Copy the **Key ID** and the **API token**
+   (shown once).
+3. **Usage token** (for the monthly cap): profile icon → **My Profile → API Tokens → Create Token →
+   Create Custom Token**. Permission: **Account · Account Analytics · Read**. Create, copy it.
+4. **Account ID:** on the account home page, right column. Copy it.
+5. **Relay Worker:** **Workers & Pages → Create → Import a repository**, connect GitHub, pick
+   **CLAWGames**. Under advanced settings set **Root directory** to `cloudflare/turn-worker`.
+   Leave the build command empty. **Deploy**.
+6. **Its 4 secrets:** in the new `claw-turn` Worker, **Settings → Variables and Secrets → Add**,
+   type **Secret** for each: `ACCOUNT_ID`, `TURN_KEY_ID`, `TURN_KEY_API_TOKEN` (the relay key's
+   API token), `ANALYTICS_TOKEN` (the usage token). Save; Cloudflare redeploys by itself.
+7. **Duel Worker:** **Workers & Pages → Create → Import a repository** again, pick **Elemental**,
+   **Root directory** `server`, **Deploy**. No secrets.
+8. **Send Claude the two addresses** (they aren't secret), from the top of each Worker's page:
+   `https://claw-turn.<your-name>.workers.dev` and `https://elemental-online.<your-name>.workers.dev`.
+   Claude turns them on in the games.
+
+Check: `https://claw-turn.<your-name>.workers.dev/ice` opened in a browser answers
+`{"relay":"error","iceServers":[],"why":"origin"}`. That means it's running and refusing pages
+that aren't the games, as it should. `https://elemental-online.<your-name>.workers.dev/status`
+answers `{"open":true,…}`.
+
+A push to either repo makes Cloudflare rebuild that Worker; the secrets stay.
+
+### What the relay Worker reads
+
+| Name | What | Kind |
 |---|---|---|
-| `ACCOUNT_ID` | your Cloudflare account ID | Worker variable (not secret) |
-| `TURN_KEY_ID` | the TURN key's ID | Worker variable (not secret) |
-| `TURN_KEY_API_TOKEN` | the TURN key's API token | Worker **secret** |
-| `ANALYTICS_TOKEN` | an API token with **Account Analytics: Read** | Worker **secret** |
-| `CAP_GB`, `TTL_S`, `ALLOWED_ORIGINS` | defaults in `wrangler.toml` | Worker variables |
+| `ACCOUNT_ID` | your Cloudflare account ID | Secret (dashboard) |
+| `TURN_KEY_ID` | the TURN key's ID | Secret (dashboard) |
+| `TURN_KEY_API_TOKEN` | the TURN key's API token | Secret (dashboard) |
+| `ANALYTICS_TOKEN` | API token with Account Analytics: Read | Secret (dashboard) |
+| `CAP_GB`, `TTL_S`, `ALLOWED_ORIGINS` | defaults in `wrangler.toml` | Variables |
 
-Never commit the two tokens. Only the Worker's address goes in the game
-(`TURN_CREDENTIALS_URL` in `src/AppHost.js`), and that address isn't a secret.
+The secrets are never in the repo. A variable in `wrangler.toml` with a secret's name would delete
+that secret on the next deploy, so the four stay out of it.
 
-## Set it up (about 15 minutes, once)
-
-Cloudflare's menus move around; the names below are what their docs used in
-December 2026.
-
-1. **Account:** sign up at cloudflare.com (the free plan).
-2. **TURN key:** dashboard → **Realtime** → **TURN Server** → create a key (name it `claw-games`).
-   Copy the **key ID** and the **API token**. The token is shown once.
-3. **Account ID:** shown on the account home page and the Workers & Pages overview.
-4. **Usage token:** profile → **API Tokens** → **Create Token** → custom token with
-   **Account · Account Analytics · Read** for your account. Copy it.
-5. **The Worker**, either way:
-   - **In the browser (no installs):** **Workers & Pages** → **Create** → a "Hello World"
-     Worker named `claw-turn` → **Edit code**, replace everything with `worker.js` from this
-     folder, **Deploy**. Then **Settings → Variables and Secrets**: add `ACCOUNT_ID`,
-     `TURN_KEY_ID`, `CAP_GB` = `900`, `TTL_S` = `21600`,
-     `ALLOWED_ORIGINS` = `https://claws02.github.io,capacitor://localhost,https://localhost`
-     as text, and `TURN_KEY_API_TOKEN`, `ANALYTICS_TOKEN` as **Secret**.
-   - **From a computer with Node:** fill `ACCOUNT_ID` and `TURN_KEY_ID` in `wrangler.toml`, then
-     ```
-     cd cloudflare/turn-worker
-     npx wrangler login
-     npx wrangler secret put TURN_KEY_API_TOKEN
-     npx wrangler secret put ANALYTICS_TOKEN
-     npx wrangler deploy
-     ```
-6. **Check it:** the Worker's address looks like `https://claw-turn.<your-name>.workers.dev`.
-   ```
-   curl -H "Origin: https://claws02.github.io" https://claw-turn.<your-name>.workers.dev/ice
-   ```
-   should print `"relay":"on"` and a list of `iceServers`. `"relay":"error"` with
-   `"why":"usage"` means the usage token or account ID is wrong; `"why":"credentials"`
-   means the TURN key ID or its token is wrong.
-7. **Turn it on in the game:** put the address plus `/ice` in `TURN_CREDENTIALS_URL` in
-   `src/AppHost.js` (or send it to Claude for a one-line PR).
+From a computer instead of step 5–6: `cd cloudflare/turn-worker && npx wrangler login &&
+npx wrangler deploy`, then `npx wrangler secret put <NAME>` for each of the four.
 
 ## Changing the cap
 
