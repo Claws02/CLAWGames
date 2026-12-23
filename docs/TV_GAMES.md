@@ -22,7 +22,7 @@ Before this work, Sumo was the only game the TV ran. Every other TV round was a 
 | **Action games, second player upside down (13)** | Mine Cart Mayhem, Vault Heist, Shape Snap, Speed Boat, Clear Out, Little Big City, Orb Deflect, Rhythm Forge, Bowling, Claw Pinball, Puck, Tree Climb, Chomp Champs | **The TV runs them** (PR 1b, with claw-core #51). At two players they drew the second player's half turned round for the far end of a phone; on a TV (screen mode) each now draws that half upright and takes its touches the right way up. |
 | **Board games (12)** | Yatzy, Shut the Box, Pig, Dots and Boxes, Mancala, Tide Lines, Big Grid, Hot Dice, Claw Race, Kelp Maze, Animal Stack, Brainrot Tower | **The TV runs them with a change** (PR 2). See below. |
 | **Board games, words upside down (2)** | Four in a Row, Memory Match | **The TV runs them** (PR 1b), the board-game way, with the second player's words upright (claw-core #51). |
-| **Two thumbs (1)** | Tank Clash | **Needs a change** (PR 3): a two-finger touchpad. |
+| **Two thumbs (1)** | Tank Clash | **The TV runs it** (PR 3): the phone's pad takes two fingers, each its own pointer on the TV (move on the left, fire on the right). |
 | **A pick that must stay hidden (1)** | Shell Game | **The TV runs it** (PR 1b, claw-core #51): on a TV a pick dims all three buttons until the reveal. Proof below of why it couldn't as it was. |
 | **Secrets (2)** | Liar's Dice, Code Breaker | **Can't** (proof below). Other way: PR 4. |
 | **Phone-only (4)** | Trivia, Higher or Lower, Stop the Clock, Sparkwright Sprint | **Can't through the touchpad** (proof below). Other way: PR 6. |
@@ -54,7 +54,7 @@ Caleb asked (Dec 23) for more games that seat twelve. Sumo Spheres did already. 
 
 ## What every TV game still has to live with
 
-- **Who tapped first.** The TV judges a touch by when it arrives. A phone on cellular through the relay arrives later than one on the same Wi-Fi as the TV, so in Snap Strike, High Noon, Shape Snap, Grid Recall and Rhythm Forge it can lose a race it won. **Fix (PR 3):** phones stamp each touch with a clock synced to the TV's, and the TV holds every touch until the same fixed delay after the finger came down, so everyone has the same lag.
+- **Who tapped first.** The TV judges a touch by when it arrives. A phone on cellular through the relay arrives later than one on the same Wi-Fi as the TV, so in Snap Strike, High Noon, Shape Snap, Grid Recall and Rhythm Forge it can lose a race it won. **Fix (PR 3, done):** the TV times every phone once a second while a game runs (Room `PING`/`PONG`; a phone's lag is half its quickest round trip of the last eight). In those five games (`TvLive.FAIR`) each touch is held until it has the slowest phone's lag, capped at 200 ms, so everyone plays with the same lag. A phone slower than that cap still loses its excess.
 - **Screen mirroring delay.** AirPlay or Cast can add 100–300 ms between the TV room's screen and the TV (estimate, `DESIGN.md` §13 risks; not measured). Everyone sees the same delay, so it's fair, but it can feel slow. A TV with its own browser opening the site, or a laptop on HDMI, avoids it.
 - **Landscape TVs.** Most face-off arenas were drawn for a phone held upright, so on a 16:9 TV they fill the middle third and leave the sides empty (the pictures). Side-on games (Block Party, Sack Race, Balloon Pump, Pancake Stack) fill it. Widening an arena for a TV is per-game work in claw-core, after the games are all on the TV.
 - **Big rooms.** 25 games seat 2 and most others 4; a TV room holds 12. **Default (PR 5):** the TV seats the players who've played the fewest rounds and the rest watch. Until then a game is only dealt to a room it seats.
@@ -65,7 +65,7 @@ Caleb asked (Dec 23) for more games that seat twelve. Sumo Spheres did already. 
    PR 1b: the 13 action games with an upside-down second player, upright on a TV, plus Four in a Row, Memory Match and Shell Game (claw-core #51 first). It also fixes every player starting on the near side of the arena on a TV (Snowball Fight, Bumper Cars, Tag and others: `seatEdge` said 'bottom' for every seat).
    PR 1c: Bumper Cars, Tag, Musical Chairs, Snowball Fight, Block Party and Sack Race seat 12 on a TV (claw-core #52 first).
 2. PR 2: board games (cursor, whole board for whoever's up, upright): 12 now, Four in a Row and Memory Match with PR 1b.
-3. PR 3: Tank Clash's two-finger pad, equal timing for the who-tapped-first games, Shell Game's hidden picks.
+3. PR 3: Tank Clash's two-finger pad and equal timing for the who-tapped-first games (`claude/tv-two-thumbs`). Shell Game's hidden picks came in PR 1b.
 4. PR 4: Liar's Dice and Code Breaker with private phones.
 5. PR 5: big rooms take turns in 2- and 4-seat games.
 6. PR 6: Trivia, Higher or Lower, Stop the Clock on the TV; Sparkwright's TV race board.

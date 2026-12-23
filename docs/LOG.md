@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-23 · Tank Clash's two thumbs, and the same lag for every phone in who-tapped-first games (`claude/tv-two-thumbs`, on top of `claude/tv-twelve`)
+
+- **Did:** PR 3 of [`TV_GAMES.md`](TV_GAMES.md). Room `PAD` gains an optional finger (`f: 1` for a second thumb; older phones never send it). `Pad.js` takes two fingers in a two-thumb game (`control: 'dual'`, Tank Clash) and says so; `TvLive` makes each finger its own pointer on the TV. Equal timing: while the TV runs a game it times each phone once a second (new Room `PING`/`PONG`, `Room.oneWay(seat)`); in Snap Strike, High Noon, Shape Snap, Grid Recall and Rhythm Forge (`TvLive.FAIR`) each touch waits until it has the slowest phone's lag (at most 200 ms), so a phone on the TV's Wi-Fi gets no head start over one on cellular. Tank Clash leaves `NOT_YET`.
+- **Verified (GitHub Actions run 51448241073, new `qa/tvfair.js`):** the TV timed both phones; with one phone set 120 ms slower, the other's touches waited 120 ms and touches made together reached Snap Strike 119 ms apart, in the right order. Tank Clash: the phone shows the two-thumb hint, two fingers on one pad arrive as pointers 7100 and 7120 for that seat, the second to the right of the first. `qa/tvlive.js` and `qa/tvlive-12.js` pass; no page errors.
+- **Left:** real phones on two networks (the lag is measured over the loopback in CI, not a real relay). Is two-thumb Tank Clash comfortable on a phone held sideways?
+
 ## 2026-12-23 · Six more games seat 12 on the TV (`claude/tv-twelve`, on top of `claude/tv-upright`; claw-core #52)
 
 - **Did:** Caleb asked (Dec 23) for more games that can be 12-player. claw-core #52, in screen mode only (phones and HundredBlockDash unchanged): StageKit gains `seatSpan()` (each seat's own stretch of the arena's edge) and `maxSeats()`; Bumper Cars' rink grows past four seats; Tag and Musical Chairs seat up to 12; Snowball Fight copies its yard side by side, one copy per four players, each with its walls; Block Party lines up twelve smaller dancers; Sack Race runs twelve narrower lanes. `TvLive.SCREEN` lists the six at 12, and the sweep runs them with 12 phones (`[sweep:…]` in a commit message picks games). `play({ force })` now seats what the TV seats, so a probe can start them at 12.
