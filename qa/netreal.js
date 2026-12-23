@@ -26,12 +26,17 @@ const TURN = `turn:127.0.0.1:${TURN_PORT}?transport=udp`;
 const BASE = (process.env.QA_BASE || 'http://127.0.0.1:8140/index.html') + `?ice=relay&turn=${encodeURIComponent(TURN)}`;
 const DROP_MS = Number(process.env.DROP_MS || 15000);
 
-let turn = null;
+let turn = null; const turnErrs = [];
 function startTurn() {
     turn = spawn('turnserver', ['-n', '--no-cli', '--no-tls', '--no-dtls', '--listening-ip=127.0.0.1', '--relay-ip=127.0.0.1',
         `--listening-port=${TURN_PORT}`, '--lt-cred-mech', '--user=claw:claw', '--realm=claw', '--allow-loopback-peers',
-        '--min-port=49160', '--max-port=49200', '--log-file=stdout', '--simple-log'], { stdio: ['ignore', 'pipe', 'pipe'] });
-    turn.stdout.on('data', () => {}); turn.stderr.on('data', () => {});
+        // A wide relay-port range and no quotas, like a real TURN service. Each Trystero join pre-makes
+        // 20 offers, and each one holds a relay port; 41 ports ran out after a few rejoins and failed the test.
+        '--min-port=49152', '--max-port=49900', '--total-quota=0', '--user-quota=0', '--log-file=stdout', '--simple-log'],
+        { stdio: ['ignore', 'pipe', 'pipe'] });
+    const keep = d => String(d).split('\n').filter(l => /error|cannot|fail|quota|no available|exceed/i.test(l))
+        .forEach(l => { turnErrs.push(l.trim()); if (turnErrs.length > 40) turnErrs.shift(); });
+    turn.stdout.on('data', keep); turn.stderr.on('data', keep);
     return new Promise(r => setTimeout(r, 1500));
 }
 function stopTurn() { if (turn) { turn.kill('SIGKILL'); turn = null; } return new Promise(r => setTimeout(r, 300)); }
@@ -140,6 +145,7 @@ const RECORD = () => {
         }
         const refused = netlog.filter(l => /relay failure/.test(l)).length;
         console.log(`  NETLOG (${refused} relay refusals left out):\n    ` + netlog.filter(l => !/relay failure/.test(l)).slice(-150).join('\n    '));
+        if (turnErrs.length) console.log(`  TURN server errors (last ${turnErrs.length}):\n    ` + turnErrs.join("\n    "));
     }
     check(back && JSON.stringify(after) === JSON.stringify(before), `   relay back: guest rejoins by itself in ${Math.round((Date.now() - t1) / 1000)} s, same seat, totals ${JSON.stringify(after)}`);
     const types2 = [...await pathTypes(ann), ...await pathTypes(bob)];
