@@ -19,11 +19,11 @@ Before this work, Sumo was the only game the TV ran. Every other TV round was a 
 | Group | Games | On the TV |
 |---|---|---|
 | **Action games, upright (31)** | Sumo Spheres, Bumper Cars, Tag, Snowball Fight, Turf War, Lily Pad Leap, Light Cycles, Musical Chairs, Red Light Green Light, Block Party, Rooftop Run, Sack Race, Balloon Pump, Pancake Stack, Mini Golf, Loot Catch, Steady Hand, Odd One Out, Grid Recall, Snap Strike, Sweeper, Coin Rush, Sky Fall, Penalty, Hot Potato, High Noon, Boot Hill Barrage, The 4:15 to Perdition, Rift Dive, Go-Kart Grand Prix, Water Balloon Toss | **The TV runs them now** (PR 1), as it runs Sumo. Each seats what it seats on one phone (2 or 4); Sumo seats 12. Every seat reads upright in the sweep's pictures. |
-| **Action games, second player upside down (13)** | Mine Cart Mayhem, Vault Heist, Shape Snap, Speed Boat, Clear Out, Little Big City, Orb Deflect, Rhythm Forge, Bowling, Claw Pinball, Puck, Tree Climb, Chomp Champs | **Need a change** (PR 1b). At two players they draw the second player's half turned round for the far end of a phone: on the TV that half (or its score and words) is upside down, and in some the controls are mirrored too. The fix is in each game: on a TV, draw that half upright and take its touches the right way up (claw-core's screen mode, as Sumo has). |
+| **Action games, second player upside down (13)** | Mine Cart Mayhem, Vault Heist, Shape Snap, Speed Boat, Clear Out, Little Big City, Orb Deflect, Rhythm Forge, Bowling, Claw Pinball, Puck, Tree Climb, Chomp Champs | **The TV runs them** (PR 1b, with claw-core #51). At two players they drew the second player's half turned round for the far end of a phone; on a TV (screen mode) each now draws that half upright and takes its touches the right way up. |
 | **Board games (12)** | Yatzy, Shut the Box, Pig, Dots and Boxes, Mancala, Tide Lines, Big Grid, Hot Dice, Claw Race, Kelp Maze, Animal Stack, Brainrot Tower | **The TV runs them with a change** (PR 2). See below. |
-| **Board games, words upside down (2)** | Four in a Row, Memory Match | Same change as the board games, plus the second player's words drawn upright (claw-core, with PR 1b). |
+| **Board games, words upside down (2)** | Four in a Row, Memory Match | **The TV runs them** (PR 1b), the board-game way, with the second player's words upright (claw-core #51). |
 | **Two thumbs (1)** | Tank Clash | **Needs a change** (PR 3): a two-finger touchpad. |
-| **A pick that must stay hidden (1)** | Shell Game | **Can't as it is** (proof below). Other way: PR 3. |
+| **A pick that must stay hidden (1)** | Shell Game | **The TV runs it** (PR 1b, claw-core #51): on a TV a pick dims all three buttons until the reveal. Proof below of why it couldn't as it was. |
 | **Secrets (2)** | Liar's Dice, Code Breaker | **Can't** (proof below). Other way: PR 4. |
 | **Phone-only (4)** | Trivia, Higher or Lower, Stop the Clock, Sparkwright Sprint | **Can't through the touchpad** (proof below). Other way: PR 6. |
 
@@ -58,7 +58,7 @@ Trivia, Higher or Lower and Stop the Clock exist only as one-player rounds (`onl
 ## Order of work
 
 1. PR 1: the TV runs the 31 upright action games, dealt first on the TV's wheel. This survey and its CI job.
-   PR 1b: the 13 action games with an upside-down second player, upright on a TV (claw-core first).
+   PR 1b: the 13 action games with an upside-down second player, upright on a TV, plus Four in a Row, Memory Match and Shell Game (claw-core #51 first). It also fixes every player starting on the near side of the arena on a TV (Snowball Fight, Bumper Cars, Tag and others: `seatEdge` said 'bottom' for every seat).
 2. PR 2: board games (cursor, whole board for whoever's up, upright): 12 now, Four in a Row and Memory Match with PR 1b.
 3. PR 3: Tank Clash's two-finger pad, equal timing for the who-tapped-first games, Shell Game's hidden picks.
 4. PR 4: Liar's Dice and Code Breaker with private phones.
