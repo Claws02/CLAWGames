@@ -20,6 +20,12 @@ import { sfx, haptic } from '../claw-core/engine/AudioManager.js';
 import { registerMinigameCleanup, isBotSlot, extendWatchdog } from '../claw-core/minigames/MinigameManager.js';
 import * as Pieces from './board/Pieces.js';
 import * as Pause from '../arcade/Pause.js';
+import * as Layout from '../claw-core/config/MinigameLayout.js';
+
+// On a TV (claw-core screen mode, CLAWGames TvLive) everybody watches from the front:
+// player 2 is drawn upright too, and their touches are taken the right way up.
+const _tv = () => !!Layout.isScreen?.();
+
 
 // ── Rules ───────────────────────────────────────────────────────────────────
 export const GAME_TIME = 45, STUN = 2;
@@ -294,7 +300,7 @@ function _draw() {
     [0, 1].forEach(p => _drawGobbler(p));
     // Floating +1s.
     for (const f of _floats) {
-        c.save(); c.translate(f.x, f.y + _dir(f.p) * f.t * _R * 0.25); if (f.p === 1) c.rotate(Math.PI);
+        c.save(); c.translate(f.x, f.y + _dir(f.p) * f.t * _R * 0.25); if (f.p === 1 && !_tv()) c.rotate(Math.PI);
         c.globalAlpha = Math.max(0, 1 - f.t / 1.1);
         c.font = `bold ${_R * 0.16}px 'Bebas Neue', Impact, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
         c.lineWidth = 5; c.strokeStyle = '#1b1024'; c.strokeText(f.text, 0, 0); c.fillStyle = f.color; c.fillText(f.text, 0, 0);
@@ -305,7 +311,7 @@ function _draw() {
         c.save();
         // Clear of the arena and of the manager's status pill at the very edge.
         const edge = Math.max(_cy + _R * 1.04 + _headR() * 1.2, _h * 0.8);
-        c.translate(_cx, p ? _h - edge : edge); if (p === 1) c.rotate(Math.PI);
+        c.translate(_cx, p ? _h - edge : edge); if (p === 1 && !_tv()) c.rotate(Math.PI);
         c.textAlign = 'center'; c.textBaseline = 'middle';
         const big = Math.min(_w * 0.09, 40), small = Math.min(_w * 0.038, 17), fit = _w * 0.92;
         c.font = `bold ${big}px 'Bebas Neue', Impact, sans-serif`;
@@ -321,7 +327,7 @@ function _draw() {
     if (_over) {
         const [a, b] = _g.map(g => g.score), w = a === b ? -1 : a > b ? 0 : 1;
         [0, 1].forEach(p => {
-            c.save(); c.translate(_cx, _cy + (p ? -_R * 0.25 : _R * 0.25)); if (p === 1) c.rotate(Math.PI);
+            c.save(); c.translate(_cx, _cy + (p ? -_R * 0.25 : _R * 0.25)); if (p === 1 && !_tv()) c.rotate(Math.PI);
             c.font = `bold ${_R * 0.26}px 'Bebas Neue', Impact, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
             const t = w < 0 ? 'A DRAW!' : w === p ? 'YOU WIN!' : 'CHOMPED!';
             c.lineWidth = 8; c.strokeStyle = '#1b1024'; c.strokeText(t, 0, 0); c.fillStyle = w === p ? '#ffd200' : '#fff'; c.fillText(t, 0, 0);
@@ -343,7 +349,7 @@ function _drawGobbler(p) {
     const im = _faces[p];
     if (im && im.complete && im.naturalWidth) {
         c.save(); c.beginPath(); c.arc(h.x, h.y, hr * 0.92, 0, Math.PI * 2); c.clip();
-        if (p === 1) { c.translate(h.x, h.y); c.rotate(Math.PI); c.translate(-h.x, -h.y); }
+        if (p === 1 && !_tv()) { c.translate(h.x, h.y); c.rotate(Math.PI); c.translate(-h.x, -h.y); }
         c.drawImage(im, h.x - hr * 0.92, h.y - hr * 0.92, hr * 1.84, hr * 1.84); c.restore();
     }
     c.lineWidth = 4; c.strokeStyle = '#1b1024'; c.stroke();

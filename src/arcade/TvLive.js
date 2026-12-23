@@ -37,19 +37,11 @@ const $ = id => document.getElementById(id);
 // Everything else seats what it seats on one phone (at most four), upright
 // because claw-core's screen mode turns no seat round.
 export const SCREEN = { sumospheres: 12 };
-const UPSIDE = 'the second player\'s half is upside down on a TV (TV_GAMES.md)';
 export const NOT_YET = {
     sparksprint: 'one player at a time on the whole screen, with held buttons (TV_GAMES.md)',
     liarsdice: 'each player\'s dice are secret: the TV shows the table, the phone shows your dice (TV_GAMES.md)',
     codebreaker: 'each player\'s code is secret: the TV shows the guesses, the phone shows your code (TV_GAMES.md)',
-    shellgame: 'a pick lights up on the TV before the reveal (TV_GAMES.md)',
     tankclash: 'two thumbs a player: the touchpad sends one (TV_GAMES.md)',
-    // Their second player's half is drawn turned round, for the far end of a
-    // phone: upside down on a TV (the sweep's pictures, TV_GAMES.md).
-    minecart: UPSIDE, vaultheist: UPSIDE, sortrush: UPSIDE, speedboat: UPSIDE, clearout: UPSIDE, holecity: UPSIDE,
-    orbdeflect: UPSIDE, rhythmforge: UPSIDE, bowling: UPSIDE, pinball: UPSIDE, puck: UPSIDE, treeclimb: UPSIDE, chompchamps: UPSIDE,
-    // Board games whose second player's words are drawn upside down (claw-core's canvas).
-    fourinarow: UPSIDE, memorymatch: UPSIDE,
 };
 /** How many seats `type` has on the TV (0: the TV doesn't run it). */
 export function seatsOn(type) {

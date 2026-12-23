@@ -42,6 +42,12 @@
 import { state } from '../AppHost.js';
 import { sfx, haptic } from '../claw-core/engine/AudioManager.js';
 import { registerMinigameCleanup } from '../claw-core/minigames/MinigameManager.js';
+import * as Layout from '../claw-core/config/MinigameLayout.js';
+
+// On a TV (claw-core screen mode, CLAWGames TvLive) everybody watches from the front:
+// player 2 is drawn upright too, and their touches are taken the right way up.
+const _tv = () => !!Layout.isScreen?.();
+
 
 // ── Tunables ────────────────────────────────────────────────────────────────
 export const GAME_TIME = 120;
@@ -222,7 +228,7 @@ function _press(e) {
     const pid = y >= r.height / 2 ? 0 : 1;
     if (pid === 1 && _isBot) return;
     // P2 reads their half upside down, so their left is the screen's right.
-    const left = pid === 0 ? x < r.width / 2 : x >= r.width / 2;
+    const left = pid === 0 || _tv() ? x < r.width / 2 : x >= r.width / 2;
     const side = left ? 0 : 1;
     _ptrs.set(e.pointerId, { pid, side, sy: e.clientY, st: performance.now(), nudged: false });
     _tables[pid].press[side]++;
@@ -233,7 +239,7 @@ function _press(e) {
 function _move(e) {
     const p = _ptrs.get(e.pointerId);
     if (!p || p.nudged || _over) return;
-    const up = p.pid === 0 ? p.sy - e.clientY : e.clientY - p.sy;
+    const up = p.pid === 0 || _tv() ? p.sy - e.clientY : e.clientY - p.sy;
     if (up > NUDGE_PX && performance.now() - p.st < NUDGE_MS) { p.nudged = true; _nudge(_tables[p.pid]); }
 }
 
@@ -803,7 +809,7 @@ function _draw() {
     const L = _layout();
     [0, 1].forEach(pid => {
         ctx.save();
-        if (pid === 1) { ctx.translate(_W, _H); ctx.rotate(Math.PI); }   // P2 reads from their end
+        if (pid === 1) { if (_tv()) ctx.translate(0, -L.half); else { ctx.translate(_W, _H); ctx.rotate(Math.PI); } }   // P2 reads from their end (a TV: upright, the top half)
         ctx.beginPath(); ctx.rect(0, L.half, _W, L.half); ctx.clip();
         _drawHalf(_tables[pid], L);
         ctx.restore();
