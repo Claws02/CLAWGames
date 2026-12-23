@@ -39,7 +39,13 @@ function stopTurn() { if (turn) { turn.kill('SIGKILL'); turn = null; } return ne
 // Every RTCPeerConnection the page makes, so the test can read its stats.
 const RECORD = () => {
     const Real = window.RTCPeerConnection; window.__pcs = [];
-    window.RTCPeerConnection = function (...a) { const pc = new Real(...a); window.__pcs.push(pc); return pc; };
+    window.RTCPeerConnection = function (...a) {
+        const pc = new Real(...a), i = window.__pcs.push(pc) - 1;
+        const say = () => console.log(`[pc] #${i} ${pc.connectionState}/${pc.iceConnectionState} sig=${pc.signalingState}`);
+        pc.addEventListener('connectionstatechange', say);
+        pc.addEventListener('signalingstatechange', say);
+        return pc;
+    };
     window.RTCPeerConnection.prototype = Real.prototype;
     Object.setPrototypeOf(window.RTCPeerConnection, Real);
 };
@@ -58,8 +64,9 @@ const RECORD = () => {
     const open = async who => {
         const p = await ctx.newPage();
         p.on('pageerror', e => errs.push(`${who} PAGEERROR ${e.message}`));
-        p.on('console', m => { const t = m.text(); if (/Trystero|\[net\]|\[room\]|\[relay\]/.test(t)) netlog.push(`${((Date.now() - T0) / 1000).toFixed(1)}s ${who} ${t.slice(0, 220)}`); });
+        p.on('console', m => { const t = m.text(); if (/Trystero|\[net\]|\[room\]|\[relay\]|\[pc\]/.test(t)) netlog.push(`${((Date.now() - T0) / 1000).toFixed(1)}s ${who} ${t.slice(0, 220)}`); });
         await p.goto(BASE); await p.waitForFunction(() => !!window.__claw);
+        await p.evaluate(() => import('/src/claw-core/net/NetTransport.js').then(T => T.onError(e => console.log('[net] join error: ' + (e && (e.error || e.message || JSON.stringify(e)))))));
         await p.click('[data-go="together"]');
         await p.fill('#net-name', who);
         return p;
@@ -131,7 +138,8 @@ const RECORD = () => {
             }).catch(e => ({ err: e.message }));
             console.log(`  DIAG ${who} ${JSON.stringify(d)}`);
         }
-        console.log('  NETLOG:\n    ' + netlog.slice(-60).join('\n    '));
+        const refused = netlog.filter(l => /relay failure/.test(l)).length;
+        console.log(`  NETLOG (${refused} relay refusals left out):\n    ` + netlog.filter(l => !/relay failure/.test(l)).slice(-150).join('\n    '));
     }
     check(back && JSON.stringify(after) === JSON.stringify(before), `   relay back: guest rejoins by itself in ${Math.round((Date.now() - t1) / 1000)} s, same seat, totals ${JSON.stringify(after)}`);
     const types2 = [...await pathTypes(ann), ...await pathTypes(bob)];
