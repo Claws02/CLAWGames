@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-23 · Four more games seat 12 on the TV (`claude/tv-twelve`, on top of `claude/tv-upright`; claw-core #52)
+
+- **Did:** Caleb asked (Dec 23) for more games that can be 12-player. claw-core #52, in screen mode only (phones and HundredBlockDash unchanged): StageKit gains `seatSpan()` (each seat's own stretch of the arena's edge) and `maxSeats()`; Bumper Cars' rink grows past four seats; Tag and Musical Chairs seat up to 12; Snowball Fight copies its yard side by side, one copy per four players, each with its walls. `TvLive.SCREEN` lists the four at 12, and the sweep runs them with 12 phones (`[sweep:…]` in a commit message picks games). `play({ force })` now seats what the TV seats, so a probe can start them at 12.
+- **Verified (GitHub Actions run 51447530832):** all four start with 12 phones, every phone's touches reach the game (45 to 58 of 51 to 64 each), no page errors; Bumper Cars played to its end with 12 in 49 s. At 2 and 4 as before. The pictures show all 12 players in Musical Chairs and Snowball Fight; Bumper Cars and Tag were pictured during their title, so a rerun takes the picture 8 s into play (`qa/tvsweep.js`).
+- **Left:** merge claw-core #52 first. Block Party and Sack Race at 12. The arenas are portrait in the middle of a 16:9 TV, smaller per player at 12. Not tried with 12 real phones.
+
 ## 2026-12-23 · The second player upright on a TV, in 16 more games (`claude/tv-upright`, on top of PR #139; claw-core #51)
 
 - **Did:** the sweep's pictures showed 13 action games drawing the second player's half (or its words) upside down on a TV, Four in a Row and Memory Match the same for their words, and Shell Game lighting each pick before the reveal. claw-core #51 (screen mode only, so phones and HundredBlockDash are unchanged) draws them upright and takes P2's touches the right way up; this branch pins it. CLAWGames' own three: Chomp Champs (P2's words and face), Claw Pinball (P2's table drawn in the top half, not turned, and left/right and the nudge not mirrored) and Little Big City (P2's camera not turned, the stick not mirrored), each behind `Layout.isScreen()`. #51 also fixes `seatEdge` on a TV: it said 'bottom' for every seat, so every game that starts a seat on its own side (Snowball Fight, Bumper Cars, Tag, Turf War, Lily Pad, Red Light, Coin Rush, Sky Fall, Sweeper) put every player at the near end. `TvLive.NOT_YET` loses all of them.

@@ -48,6 +48,10 @@ Liar's Dice needs each player to see their own five dice and nobody else's. Code
 
 Trivia, Higher or Lower and Stop the Clock exist only as one-player rounds (`onlineOnly`: each phone plays the same questions alone for a score). There's no version of them where several people share one screen, so there's nothing for the touchpad to drive: on the TV the sweep could only start one player's solo round. Sparkwright Sprint is a relay: one player at a time runs the level on the whole screen with ◀ ▶ held and JUMP pressed together. **Other way:** for the three quiz games, the TV shows the question, the card or the clock, and each phone becomes big answer buttons (the Jackbox pattern); for Sparkwright, the runner plays on their phone and the TV shows their run and the race board.
 
+### Twelve players
+
+Caleb asked (Dec 23) for more games that seat twelve. Sumo Spheres did already. Four more do now (claw-core #52, screen mode only, so phones and HundredBlockDash keep their four): **Bumper Cars** (the rink grows with the room, past four seats), **Tag** (each player starts on their own stretch of the edge), **Musical Chairs** (one chair fewer than players, round after round) and **Snowball Fight** (the yard is copied side by side, one copy for every four players, each with its own walls). `TvLive.SCREEN` lists them; the TV seats up to 12 in each. Next, the same for Block Party and Sack Race.
+
 ## What every TV game still has to live with
 
 - **Who tapped first.** The TV judges a touch by when it arrives. A phone on cellular through the relay arrives later than one on the same Wi-Fi as the TV, so in Snap Strike, High Noon, Shape Snap, Grid Recall and Rhythm Forge it can lose a race it won. **Fix (PR 3):** phones stamp each touch with a clock synced to the TV's, and the TV holds every touch until the same fixed delay after the finger came down, so everyone has the same lag.
@@ -59,6 +63,7 @@ Trivia, Higher or Lower and Stop the Clock exist only as one-player rounds (`onl
 
 1. PR 1: the TV runs the 31 upright action games, dealt first on the TV's wheel. This survey and its CI job.
    PR 1b: the 13 action games with an upside-down second player, upright on a TV, plus Four in a Row, Memory Match and Shell Game (claw-core #51 first). It also fixes every player starting on the near side of the arena on a TV (Snowball Fight, Bumper Cars, Tag and others: `seatEdge` said 'bottom' for every seat).
+   PR 1c: Bumper Cars, Tag, Musical Chairs and Snowball Fight seat 12 on a TV (claw-core #52 first).
 2. PR 2: board games (cursor, whole board for whoever's up, upright): 12 now, Four in a Row and Memory Match with PR 1b.
 3. PR 3: Tank Clash's two-finger pad, equal timing for the who-tapped-first games, Shell Game's hidden picks.
 4. PR 4: Liar's Dice and Code Breaker with private phones.
