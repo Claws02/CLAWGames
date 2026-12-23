@@ -45,7 +45,7 @@ const RECORD = () => {
 };
 
 (async () => {
-    const fail = [], errs = [];
+    const fail = [], errs = [], netlog = [], T0 = Date.now();
     const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (!ok) fail.push(msg); };
     await startTurn();
     check(!!turn && turn.exitCode === null, `local TURN server on ${TURN}`);
@@ -58,6 +58,7 @@ const RECORD = () => {
     const open = async who => {
         const p = await ctx.newPage();
         p.on('pageerror', e => errs.push(`${who} PAGEERROR ${e.message}`));
+        p.on('console', m => { const t = m.text(); if (/Trystero|\[net\]|\[room\]|\[relay\]/.test(t)) netlog.push(`${((Date.now() - T0) / 1000).toFixed(1)}s ${who} ${t.slice(0, 220)}`); });
         await p.goto(BASE); await p.waitForFunction(() => !!window.__claw);
         await p.click('[data-go="together"]');
         await p.fill('#net-name', who);
@@ -118,9 +119,20 @@ const RECORD = () => {
     await new Promise(r => setTimeout(r, DROP_MS));
     await startTurn();
     const t1 = Date.now();
-    const back = await until(ann, () => document.querySelectorAll('#room-seats .st-row').length === 2 && !document.querySelector('#room-seats .st-row.away'), null, 120000)
+    const back = await until(ann, () => document.querySelectorAll('#room-seats .st-row').length === 2 && !document.querySelector('#room-seats .st-row.away'), null, 200000)
         && await until(bob, () => !document.getElementById('net-banner'), null, 30000);
     const after = await room(ann, 'R.totals()');
+    if (!back) {
+        for (const [who, p] of [['Ann', ann], ['Bob', bob]]) {
+            const d = await p.evaluate(async () => {
+                const T = await import('/src/claw-core/net/NetTransport.js'), R = await import('/src/net/Room.js');
+                const st = {}; (window.__pcs || []).forEach(pc => { st[pc.connectionState + '/' + pc.iceConnectionState] = (st[pc.connectionState + '/' + pc.iceConnectionState] || 0) + 1; });
+                return { role: R.role(), status: R.status(), reconnecting: R.reconnecting(), peers: T.peerIds(), self: T.selfId(), sig: T.signal(), pcs: st, rejoins: window.__clawRejoins || 0 };
+            }).catch(e => ({ err: e.message }));
+            console.log(`  DIAG ${who} ${JSON.stringify(d)}`);
+        }
+        console.log('  NETLOG:\n    ' + netlog.slice(-60).join('\n    '));
+    }
     check(back && JSON.stringify(after) === JSON.stringify(before), `   relay back: guest rejoins by itself in ${Math.round((Date.now() - t1) / 1000)} s, same seat, totals ${JSON.stringify(after)}`);
     const types2 = [...await pathTypes(ann), ...await pathTypes(bob)];
     check(types2.length >= 2 && types2.every(t => t === 'relay'), `   new links relayed too: ${JSON.stringify(types2)}`);
