@@ -52,6 +52,8 @@ const CAP_S = +(process.env.QA_CAP || 240);
     await tv.waitForFunction(() => document.querySelectorAll('#tv-seats .st-row').length === 2, null, { timeout: 15000 });
     await tv.waitForTimeout(400);
 
+    // What each phone's Room hands on as a secret (for the report if a check fails).
+    for (const p of phones) await p.evaluate(async () => { window.__privGot = []; (await import('./src/net/Room.js')).on('priv', (s, c) => window.__privGot.push([s, c.n, (c.items || []).length])); });
     const pool = await tv.evaluate(async () => (await import('./src/arcade/TvHost.js')).pool());
     check(pool.includes(GAME), `the TV's wheel offers ${GAME} on the TV`);
     await tv.evaluate(async g => {
@@ -118,6 +120,11 @@ const CAP_S = +(process.env.QA_CAP || 240);
             check(got.every((pads, i) => !pads[0].hidden && pads[0].items === st.want[i]),
                 `each phone shows its own player's secret (${got.map(p => p[0]?.items).join(' / ')} vs the game's ${st.want.join(' / ')})`);
             check(!st.shown, `the TV shows neither secret (phase ${st.phase})`);
+            if (got.some((pads, i) => pads[0]?.items !== st.want[i])) {
+                const kept = await tv.evaluate(async () => { const L = (await import('./src/net/Room.js')).live(); return L ? { n: L.n, seats: L.seats, priv: L.priv ? [...L.priv.entries()].map(([s, m]) => [s, m.v, m.n]) : null } : null; });
+                console.log(`  TV kept: ${JSON.stringify(kept)}`);
+                for (let i = 0; i < phones.length; i++) console.log(`  phone ${i}: got ${JSON.stringify(await phones[i].evaluate(() => window.__privGot))} pads ${JSON.stringify(got[i])} round ${await phones[i].evaluate(async () => (await import('./src/arcade/Pad.js')).round())}`);
+            }
         }
         if (!wrongTried) {
             // The other player taps the same spot: nothing may change.
