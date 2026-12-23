@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-23 · Guests always get back after the relay drops (`claude/online-12`)
+
+- **Did:** found why a 2-player guest sometimes never came back after the relay died for 15 s (netreal 2-3 of 5, and 12-player relay-only fell to 2 of 5 after the main merge). New link logs in `qa/netreal.js` (what each link gathers, TURN errors) showed the host answering with Trystero's ready-made offers from before the drop: ones under 57 s old pointed at TURN allocations that were gone, and older ones went through an ICE restart that never gathered a candidate. Patched both vendored Trystero bundles: the offer pool throws away offers older than 15 s and never reuses one (`vendor/README-trystero.md`); `qa/relay.mjs` fails if a rebuild drops the patch. The test TURN server now has a wide port range like netscale's (ruled out as the cause, kept as more realistic). CI also runs when the bundles change.
+- **Verified (GitHub Actions run 51373779864):** netreal 5 of 5, netscale direct 5/5, netscale relay-only 5/5, unit and relays pass.
+- **Left:** the same pool code is in Hundred Block Dash's and Elemental's Trystero copies if they vendor their own; worth the same patch. Real phones on two networks once the Worker is up.
+
 ## 2026-12-23 · 12-player rooms, proven and fixed (`claude/online-12`)
 
 - **Did:** Caleb asked (Dec 23) that rooms of up to 12 work every time before he sets up Cloudflare. New `qa/netscale.js` (CI job `netscale`, direct and relay-only, 5 attempts each): 12 browsers join one room over the real public relays, check every phone sees 12 seats and holds 11 live links, play two rounds, and survive a drop (two guests reload, or in relay mode the relay dies for 15 s for everyone). It found one real failure: when the whole room lost its links at once, phones gave up after 60 s while the public relays rate-limited their re-handshakes (damus banned, nos.lol "slow down"), and relay.nostr.place never carried anything (it asks for proof-of-work). Fixes in `src/net/Room.js`: a phone waits 3 minutes for its host, and re-signs in at a random 8–18 s, then every 15–35 s, so 11 phones don't hit the relays in the same second. `NOSTR_RELAYS`: dropped relay.nostr.place and the three that stopped answering (hol.is, koru.bitcointxoko.org, hornetstorage.net), added relay.binaryrobot.com, nostr-01.yakihonne.com and nostr.sathoarder.com from Trystero's list.
