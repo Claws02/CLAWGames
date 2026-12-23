@@ -9,6 +9,9 @@ compatibility_date = "2026-12-01"
 # Stop handing out relay credentials at this many GB of relay egress this month.
 # Cloudflare's free allowance is 1,000 GB a month; 900 leaves room for credentials already out.
 CAP_GB = "900"
+# Each game's share of that, in GB a month (Caleb, Dec 23: 450 each). A game asks with
+# ?game=<id>; no ?game counts as the first one listed.
+GAMES = "claw-games:450,hundred-block-dash:450"
 # How long a phone's credentials last, in seconds (6 hours covers a game night).
 TTL_S = "21600"
 # Pages that may ask for credentials (comma-separated): the website (CLAWGames and

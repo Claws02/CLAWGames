@@ -13,15 +13,20 @@
 // out carry before they expire. If usage can't be checked, it fails CLOSED (no
 // relay), because the point of the cap is that a broken check can't run up a bill.
 //
-// Vars (wrangler.toml): CAP_GB, TTL_S, ALLOWED_ORIGINS
+// Vars (wrangler.toml): CAP_GB, GAMES, TTL_S, ALLOWED_ORIGINS
 // Secrets (dashboard): ACCOUNT_ID, TURN_KEY_ID, TURN_KEY_API_TOKEN, ANALYTICS_TOKEN
 // One Worker serves every CLAW game on claws02.github.io (CLAWGames, HundredBlockDash).
+// Each game has its own share of the cap (GAMES, e.g. "claw-games:450,hundred-block-dash:450"):
+// a game asks with ?game=<id> (none = the first listed), its credentials carry that id as
+// Cloudflare's customIdentifier, and its month's use is read by that id. CAP_GB still holds
+// for all of them together. ?game is not a lock (a page can name the other game), so
+// a game's share can be borrowed by the other, but never past CAP_GB.
 // ============================================================
 
 const GRAPHQL = 'https://api.cloudflare.com/client/v4/graphql';
 const USAGE_CACHE_MS = 10 * 60 * 1000;   // look up the month's usage at most every 10 min per isolate
 
-let _usage = null;   // { month, bytes, at }
+const _usage = new Map();   // '' (all) or a game id → { month, bytes, at }
 
 export default {
     async fetch(request, env, ctx) {
@@ -45,18 +50,26 @@ export async function handle(request, env, fetchFn, now) {
     // fake it), but it keeps the relay from being picked up by other sites.
     if (!okOrigin) return json({ relay: 'error', iceServers: [], why: 'origin' }, 403);
 
+    const games = parseGames(env.GAMES);
+    const game = url.searchParams.get('game') || (games[0] && games[0].id) || '';
+    const share = games.find(g => g.id === game);
+    if (games.length && !share) return json({ relay: 'error', iceServers: [], why: 'game' }, 400);
+
     const capBytes = Number(env.CAP_GB || 900) * 1e9;
-    let used;
-    try { used = await monthEgressBytes(env, fetchFn, now); }
-    catch (e) { console.log('usage check failed:', e && e.message); return json({ relay: 'error', iceServers: [], why: 'usage' }); }
+    let used, gameUsed = 0;
+    try {
+        used = await monthEgressBytes(env, fetchFn, now);
+        if (share) gameUsed = await monthEgressBytes(env, fetchFn, now, game);
+    } catch (e) { console.log('usage check failed:', e && e.message); return json({ relay: 'error', iceServers: [], why: 'usage' }); }
     if (used >= capBytes) return json({ relay: 'cap', iceServers: [], usedGB: Math.round(used / 1e9) });
+    if (share && gameUsed >= share.gb * 1e9) return json({ relay: 'cap', iceServers: [], game, usedGB: Math.round(gameUsed / 1e9) });
 
     const ttl = Math.min(172800, Math.max(600, Number(env.TTL_S || 21600)));
     try {
         const r = await fetchFn(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
             method: 'POST',
             headers: { 'Authorization': `Bearer ${env.TURN_KEY_API_TOKEN}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ttl }),
+            body: JSON.stringify(share ? { ttl, customIdentifier: game } : { ttl }),
         });
         if (!r.ok) throw new Error(`generate-ice-servers ${r.status}`);
         const body = await r.json();
@@ -79,16 +92,33 @@ export function cleanServers(list) {
     }).filter(Boolean);
 }
 
+/** "claw-games:450,hundred-block-dash:450" → [{ id, gb }] (ids: letters, digits, '-'). */
+export function parseGames(s) {
+    return String(s || '').split(',').map(x => x.trim()).filter(Boolean).map(x => {
+        const [id, gb] = x.split(':').map(y => y.trim());
+        return /^[a-z0-9-]{1,40}$/.test(id) && Number(gb) >= 0 ? { id, gb: Number(gb) } : null;
+    }).filter(Boolean);
+}
+
 export function monthStart(now) {
     const d = new Date(now);
     return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01`;
 }
 export function today(now) { return new Date(now).toISOString().slice(0, 10); }
 
-export async function monthEgressBytes(env, fetchFn, now) {
+/** This month's relay egress: the whole account, or one game's (`ident`, its customIdentifier).
+ *  One identifier a query, as Cloudflare's TURN docs advise (adaptive sampling). */
+export async function monthEgressBytes(env, fetchFn, now, ident = '') {
     const month = monthStart(now);
-    if (_usage && _usage.month === month && now - _usage.at < USAGE_CACHE_MS) return _usage.bytes;
-    const query = `query($account: string!, $from: Date!, $to: Date!) {
+    const hit = _usage.get(ident);
+    if (hit && hit.month === month && now - hit.at < USAGE_CACHE_MS) return hit.bytes;
+    const query = ident
+        ? `query($account: string!, $from: Date!, $to: Date!, $ident: string!) {
+      viewer { accounts(filter: { accountTag: $account }) {
+        callsTurnUsageAdaptiveGroups(filter: { date_geq: $from, date_leq: $to, customIdentifier: $ident }, limit: 1) { sum { egressBytes } }
+      } }
+    }`
+        : `query($account: string!, $from: Date!, $to: Date!) {
       viewer { accounts(filter: { accountTag: $account }) {
         callsTurnUsageAdaptiveGroups(filter: { date_geq: $from, date_leq: $to }, limit: 1) { sum { egressBytes } }
       } }
@@ -96,7 +126,7 @@ export async function monthEgressBytes(env, fetchFn, now) {
     const r = await fetchFn(GRAPHQL, {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${env.ANALYTICS_TOKEN}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query, variables: { account: env.ACCOUNT_ID, from: month, to: today(now) } }),
+        body: JSON.stringify({ query, variables: { account: env.ACCOUNT_ID, from: month, to: today(now), ...(ident ? { ident } : {}) } }),
     });
     if (!r.ok) throw new Error(`analytics ${r.status}`);
     const body = await r.json();
@@ -106,9 +136,9 @@ export async function monthEgressBytes(env, fetchFn, now) {
     const groups = acct.callsTurnUsageAdaptiveGroups || [];
     // No relay use yet this month comes back as no groups: that's 0, not an error.
     const bytes = groups.reduce((n, g) => n + Number((g.sum && g.sum.egressBytes) || 0), 0);
-    _usage = { month, bytes, at: now };
+    _usage.set(ident, { month, bytes, at: now });
     return bytes;
 }
 
 /** For tests. */
-export function resetForTests() { _usage = null; }
+export function resetForTests() { _usage.clear(); }

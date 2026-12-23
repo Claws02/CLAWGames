@@ -22,13 +22,14 @@ const W = await import(pathToFileURL(join(repo, 'cloudflare/turn-worker/worker.j
 const env = { ACCOUNT_ID: 'acct', TURN_KEY_ID: 'key1', TURN_KEY_API_TOKEN: 'secret', ANALYTICS_TOKEN: 'atok', CAP_GB: '900', TTL_S: '21600',
     ALLOWED_ORIGINS: 'https://claws02.github.io,capacitor://localhost' };
 const GB = 1e9;
-function fakeCf({ usedBytes = 0, analyticsFails = false, groups, mintFails = false } = {}) {
+function fakeCf({ usedBytes = 0, analyticsFails = false, groups, mintFails = false, byIdent } = {}) {
     const calls = { analytics: 0, mint: 0, bodies: [] };
     const fn = async (url, init) => {
         if (url.includes('/graphql')) {
             calls.analytics++; calls.bodies.push(JSON.parse(init.body));
             if (analyticsFails) return new Response('nope', { status: 500 });
-            const g = groups ?? [{ sum: { egressBytes: usedBytes } }];
+            const id = JSON.parse(init.body).variables.ident || '';
+            const g = byIdent ? (id in byIdent ? [{ sum: { egressBytes: byIdent[id] } }] : []) : groups ?? [{ sum: { egressBytes: usedBytes } }];
             return Response.json({ data: { viewer: { accounts: [{ callsTurnUsageAdaptiveGroups: g }] } } });
         }
         if (url.includes('/generate-ice-servers')) {
@@ -99,6 +100,32 @@ check(res.status === 404, 'unknown path 404');
 res = await W.handle(req('https://claws02.github.io', '/ice', 'OPTIONS'), env, cf.fn, NOW);
 check(res.status === 204, 'CORS preflight answered');
 check(W.monthStart(Date.UTC(2027, 0, 1, 0, 5)) === '2027-01-01', 'a new month starts the count again');
+
+// Each game's share of the cap (GAMES), Caleb's Dec 23 split: 450 GB each, 900 together.
+const genv = { ...env, GAMES: 'claw-games:450,hundred-block-dash:450' };
+check(JSON.stringify(W.parseGames(genv.GAMES)) === '[{"id":"claw-games","gb":450},{"id":"hundred-block-dash","gb":450}]', 'GAMES parsed: two games, 450 GB each');
+const greq = (game, origin = 'https://claws02.github.io') => req(origin, game ? `/ice?game=${game}` : '/ice');
+W.resetForTests();
+cf = fakeCf({ byIdent: { '': 300 * GB, 'claw-games': 200 * GB, 'hundred-block-dash': 100 * GB } });
+body = await (await W.handle(greq('hundred-block-dash'), genv, cf.fn, NOW)).json();
+check(body.relay === 'on' && cf.calls.mintBody.customIdentifier === 'hundred-block-dash', 'a game under its share: relay on, credentials tagged with the game');
+check(cf.calls.bodies.some(b => b.variables.ident === 'hundred-block-dash' && /customIdentifier: \$ident/.test(b.query)), "the game's use is read by its own identifier");
+body = await (await W.handle(greq(''), genv, cf.fn, NOW)).json();
+check(body.relay === 'on' && cf.calls.mintBody.customIdentifier === 'claw-games', 'no ?game counts as the first game (CLAWGames builds already out)');
+W.resetForTests();
+cf = fakeCf({ byIdent: { '': 460 * GB, 'claw-games': 455 * GB, 'hundred-block-dash': 5 * GB } });
+body = await (await W.handle(greq('claw-games'), genv, cf.fn, NOW)).json();
+check(body.relay === 'cap' && body.game === 'claw-games' && cf.calls.mint === 0, 'a game at its 450 GB: that game stops');
+body = await (await W.handle(greq('hundred-block-dash'), genv, cf.fn, NOW)).json();
+check(body.relay === 'on', '...and the other game keeps its relay');
+W.resetForTests();
+cf = fakeCf({ byIdent: { '': 900 * GB, 'claw-games': 300 * GB, 'hundred-block-dash': 300 * GB } });
+body = await (await W.handle(greq('hundred-block-dash'), genv, cf.fn, NOW)).json();
+check(body.relay === 'cap' && cf.calls.mint === 0, 'all games together at CAP_GB (older untagged use too): everything stops');
+W.resetForTests();
+cf = fakeCf();
+res = await W.handle(greq('somebody-else'), genv, cf.fn, NOW);
+check(res.status === 400 && cf.calls.analytics === 0, 'a game not in GAMES is refused');
 
 // ---- 2. the page side (Relay.js) ---------------------------------------------------
 const root = mkdtempSync(join(tmpdir(), 'relay-'));

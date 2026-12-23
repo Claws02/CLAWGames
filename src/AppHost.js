@@ -85,5 +85,5 @@ export const NOSTR_RELAYS = [
 // (cloudflare/turn-worker/), not a key: the key stays in Cloudflare. The Worker
 // hands each phone credentials for a few hours and stops at the monthly cap.
 // Empty = no relay (direct links only). Steps: cloudflare/turn-worker/README.md.
-export const TURN_CREDENTIALS_URL = 'https://claw-turn.calebtlawson.workers.dev/ice';   // Caleb's Cloudflare Worker (cloudflare/turn-worker), live Dec 23
+export const TURN_CREDENTIALS_URL = 'https://claw-turn.calebtlawson.workers.dev/ice?game=claw-games';   // Caleb's Cloudflare Worker (cloudflare/turn-worker), live Dec 23
 export const RELEASE = { version: '0.1.0', turnServers: TURN_SERVERS, nostrRelays: NOSTR_RELAYS, turnCredentialsUrl: TURN_CREDENTIALS_URL };

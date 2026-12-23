@@ -21,6 +21,11 @@ Set up through the Cloudflare connector in Caleb's account (subdomain `calebtlaw
 - `https://claw-turn.calebtlawson.workers.dev/ice`: this Worker, with TURN key `claw-games`
   and the read-only account token `claw-usage` (Account Analytics Read) stored as its secrets.
   `src/AppHost.js` points `TURN_CREDENTIALS_URL` here.
+- **Cap split (Caleb, Dec 23):** 450 GB a month for CLAWGames (`?game=claw-games`) and 450 GB
+  for HundredBlockDash (`?game=hundred-block-dash`), 900 together (`GAMES` and `CAP_GB` in
+  `wrangler.toml`). Each game's credentials carry its name as Cloudflare's `customIdentifier`,
+  and the Worker reads each game's month by that name. When one game reaches its 450, only that
+  game's relay stops.
 - `https://elemental-online.calebtlawson.workers.dev`: ELEMENTAL's duels server, from
   `Claws02/Elemental` `server/` on branch `claude/elemental-game-design-os46tu`.
 
