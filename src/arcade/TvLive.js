@@ -18,13 +18,14 @@
 // ============================================================
 import * as Room from '../net/Room.js';
 import * as MinigameManager from '../claw-core/minigames/MinigameManager.js';
-import { MG_TYPES, MG_INFO, MG_PROFILE, orientationOf } from '../claw-core/config/MinigameRegistry.js';
+import { MG_TYPES, MG_INFO, MG_PROFILE, MG_PARALLEL, orientationOf } from '../claw-core/config/MinigameRegistry.js';
 import * as Layout from '../claw-core/config/MinigameLayout.js';
 import * as Together from './Together.js';
 import { state, setPlayerCount } from '../host/ArcadeState.js';
 import { BOARD, SECRET } from './TvModes.js';
 import * as Turn from '../games/board/Turn.js';
 import * as Secret from '../games/board/Secret.js';
+import * as Toast from './Toast.js';
 
 const $ = id => document.getElementById(id);
 
@@ -65,15 +66,46 @@ const FINGER2 = 20;              // a seat's second thumb: pointer PID0 + seat +
 
 let _on = null;                  // { type, n, done, targets: Map(seat → element), down: Map(seat → {x, y}) }
 
-/** Can the TV run `type` for this room now? */
+// ---- big rooms: taking turns -------------------------------------------------------
+// A room bigger than a game seats still gets it, and the players who've sat out
+// most play while the rest watch: as long as only one sits out, or the game
+// seats four or more (a two-player game for a room of eight is a long wait).
+// A game the phones can all play at once (MG_PARALLEL) goes to the phones
+// instead, where nobody waits.
+const _turns = new Map();   // player name → { played, last } on this TV
+let _deal = 0;
+/** Would `type` seat a turn of this room? (how many play; 0: it can't) */
+export function seatsFor(type, n = Room.seats().length) {
+    const min = MG_PROFILE[type]?.seats?.[0] || 2, cap = _maxOn(type);
+    if (!cap || n < min) return 0;
+    if (n <= cap) return n;
+    if (MG_PARALLEL.includes(type)) return 0;
+    return cap >= 4 || n === cap + 1 ? cap : 0;
+}
+/** Which room seats play `type` now: the k who've played least, longest ago first. */
+export function pickSeats(k, seats = Room.seats()) {
+    const idx = seats.map((_, i) => i);
+    if (k >= idx.length) return idx;
+    const rec = i => _turns.get(seats[i].name) || { played: 0, last: 0 };
+    const rnd = new Map(idx.map(i => [i, Math.random()]));
+    return idx.sort((a, b) => rec(a).played - rec(b).played || rec(a).last - rec(b).last || rnd.get(a) - rnd.get(b))
+        .slice(0, k).sort((a, b) => a - b);
+}
+function _played(sat, seats) {
+    _deal++;
+    sat.forEach(i => { const name = seats[i].name, r = _turns.get(name) || { played: 0, last: 0 }; _turns.set(name, { played: r.played + 1, last: _deal }); });
+}
+
+/** Can the TV run `type` for this room now (everyone, or by turns)? */
 export function fits(type, n = Room.seats().length) {
-    const seats = MG_PROFILE[type]?.seats || [2, 2];
     // A game with secrets needs every phone to show its player's (an older build can't).
-    return n >= seats[0] && n <= _maxOn(type) && !!Room.liveReady?.() && (!SECRET.has(type) || !!Room.privReady?.());
+    return seatsFor(type, n) >= 2 && !!Room.liveReady?.() && (!SECRET.has(type) || !!Room.privReady?.());
 }
 /** The live games this room could be dealt. */
 export const pool = () => (_roster(), GAMES.filter(t => fits(t)));
 export const playing = () => !!_on;
+/** The room seats in the game on now, by game player (probes). */
+export const seated = () => (_on ? _on.sat.slice() : []);
 
 /**
  * Run `type` on the TV for every seat. onDone(result) after Room has sent the
@@ -83,9 +115,14 @@ export function play(type, onDone, { force = false } = {}) {
     // Only a game the TV runs, for a room it seats (a wrong deal fails clean).
     // force (probes: qa/tvsweep.js surveys every game): any game, at what it seats on a phone.
     const cap = force ? (Layout.setScreen && SCREEN[type] ? SCREEN[type] : Math.min(MG_PROFILE[type]?.seats?.[1] || 2, 4)) : _maxOn(type);
-    const want = Room.seats().length;
-    if (_on || !(want >= 2 && want <= cap) || !Room.startLive?.(type)) { onDone?.(null); return false; }
-    const seats = Room.seats(), n = seats.length;
+    const room = Room.seats(), want = room.length;
+    // The whole room, or (a bigger room than the game seats) a turn of it.
+    const k = force ? (want <= cap ? want : 0) : seatsFor(type, want);
+    const sat = k >= 2 ? pickSeats(k, room) : null;
+    if (_on || !sat || !Room.startLive?.(type, sat.length < want ? sat : null)) { onDone?.(null); return false; }
+    _played(sat, room);
+    // Game player i is room seat sat[i].
+    const seats = sat.map(i => room[i]), n = seats.length, turn = n < want;
     // Every seat upright, and room for twelve (off again when the game ends).
     Layout.setScreen?.(true);
     setPlayerCount(n, cap);
@@ -94,16 +131,20 @@ export function play(type, onDone, { force = false } = {}) {
         const p = state.players[i];
         p.name = s.name; p.isBot = false;
         if (s.char) p.charType = s.char;
-        // Seats past the table's four take the room's colours, as on the TV's rows.
-        if (i >= 4 && colors[i]) { p.hex = colors[i]; p.color = parseInt(colors[i].slice(1), 16); }
+        // Each player in their room colour (their phone's pad is in it): the table's
+        // own colours are the room's first four, so only a turn or seats past four differ.
+        const c = colors[sat[i]];
+        if ((turn || i >= 4) && c) { p.hex = c; p.color = parseInt(c.slice(1), 16); }
     });
-    _on = { type, n, done: false, targets: new Map(), down: new Map(), onDone, launched: false, early: new Set(),
+    _on = { type, n, sat, done: false, targets: new Map(), down: new Map(), onDone, launched: false, early: new Set(),
             board: BOARD.has(type), drag: MG_PROFILE[type]?.control === 'thumb', last: new Map() };
     Turn.clear();
+    // A turn: say on the TV who's up (their phones turn into pads; the rest are told to watch).
+    if (turn) Toast.show?.(`${seats.map(s => s.name).join(', ')} play this one. Everyone else watches.`);
     // Secrets (a player's dice, their code) go to that player's phone only.
-    if (SECRET.has(type)) Secret.attach((seat, card) => Room.sendPriv?.(seat, card));
+    if (SECRET.has(type)) Secret.attach((g, card) => Room.sendPriv?.(sat[g], card));
     document.body.classList.add('tv-live');
-    if (_on.board) _cursors(seats, colors);
+    if (_on.board) _cursors(seats);
     $('arcade').hidden = true;
     MinigameManager.triggerStandalone(type, false, n, {
         bots: seats.map(() => false),
@@ -165,7 +206,7 @@ function _tidy() {
 }
 
 // ---- board games: a cursor per player, the whole board for whoever is up ----------
-function _cursors(seats, colors) {
+function _cursors(seats) {
     document.getElementById('tv-cursors')?.remove();
     const box = document.createElement('div');
     box.id = 'tv-cursors';
@@ -173,7 +214,7 @@ function _cursors(seats, colors) {
         const c = document.createElement('div');
         c.className = 'tv-cur';
         c.dataset.seat = i;
-        c.style.setProperty('--c', state.players[i]?.hex || colors[i] || '#fff');
+        c.style.setProperty('--c', state.players[i]?.hex || '#fff');
         c.innerHTML = `<i></i><b>${String(s.name || 'P' + (i + 1)).replace(/[&<>"]/g, '')}</b>`;
         box.appendChild(c);
     });
@@ -286,15 +327,19 @@ export function holdFor(seat) {
     const on = _on;
     if (!on || !FAIR.has(on.type)) return 0;
     const lag = s => Math.min(FAIR_MAX_MS, Math.max(0, fairness.oneWay(s) ?? 0));
+    // seat is a game player; the lag is its phone's (room seat on.sat[...]).
     let worst = 0;
-    for (let s = 0; s < on.n; s++) worst = Math.max(worst, lag(s));
-    return Math.max(0, worst - lag(seat));
+    for (let s = 0; s < on.n; s++) worst = Math.max(worst, lag(on.sat[s]));
+    return Math.max(0, worst - lag(on.sat[seat]));
 }
 
-/** A PAD message from a seat's phone (Room 'pad'); f is the finger (1: a two-thumb game's second thumb). */
-export function pad(seat, k, x, y, a, f = 0) {
+/** A PAD message from a room seat's phone (Room 'pad'); f is the finger (1: a two-thumb game's second thumb). */
+export function pad(roomSeat, k, x, y, a, f = 0) {
     const on = _on;
-    if (!on || on.done || seat >= on.n) return;
+    if (!on || on.done) return;
+    // From here on, seat is the game's player (a turn seats only some of the room).
+    const seat = on.sat.indexOf(roomSeat);
+    if (seat < 0) return;
     if (k !== 'ready') {
         const hold = holdFor(seat);
         if (hold >= 2) { setTimeout(() => { if (_on === on && !on.done) _deliver(on, seat, k, x, y, a, f); }, hold); return; }

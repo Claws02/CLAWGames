@@ -38,6 +38,16 @@ export function open(live, names, colors) {
     _wrap = document.createElement('div');
     _wrap.className = 'pad-wrap';
     _wrap.id = 'pad-wrap';
+    // Not in this one (a game seating fewer than the room): who's playing, and watch.
+    if (!live.seats.length) {
+        const who = (live.watch || []).map(i => names[i] || 'Player');
+        _wrap.classList.add('watch');
+        _wrap.innerHTML = `<div class="pad-top bfont">${info.icon} ${esc(info.title)} <small>· look at the TV</small></div>` +
+            `<div class="pad-watch"><div class="pad-watch-eyes">👀</div><div class="bfont">YOU'RE WATCHING THIS ONE</div>` +
+            `<p>${esc(who.join(', '))} ${who.length === 1 ? 'plays' : 'play'}. You're in one of the next games.</p></div>`;
+        document.body.appendChild(_wrap);
+        return;
+    }
     _wrap.innerHTML = `<div class="pad-top bfont">${info.icon} ${esc(info.title)} <small>· look at the TV</small></div>` +
         live.seats.map(seat => `<div class="pad" data-seat="${seat}" style="--c:${colors[seat] || '#fff'}">` +
             `<div class="pad-name bfont">${esc(names[seat] || 'Player')}</div>` +

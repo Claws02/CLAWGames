@@ -1301,6 +1301,10 @@ body.tv .tv-screen .st-place:empty { display: none; }
 .pad-dot { position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; border-radius: 50%; background: var(--c); opacity: 0;
     box-shadow: 0 0 24px var(--c); pointer-events: none; transition: opacity .12s; }
 .pad.down .pad-dot { opacity: .85; }
+.pad-watch { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; color: #fff; padding: 0 24px; }
+.pad-watch .bfont { font-size: 30px; }
+.pad-watch p { font-weight: 800; opacity: .75; font-size: 16px; margin: 0; }
+.pad-watch-eyes { font-size: 64px; }
 .pad-priv { position: absolute; top: 48px; left: 12px; right: 12px; padding: 10px 12px 12px; border-radius: 16px; background: rgba(0,0,0,.45);
     border: 2px solid var(--c); text-align: center; color: #fff; pointer-events: none; }
 .pad-priv-title { font-size: 18px; color: var(--c); }

@@ -307,7 +307,7 @@ function _paintResult(r) {
     $('tvx-title').textContent = r.winner < 0 ? 'A TIE!' : `${r.names[r.winner]} WINS!`;
     const d = r.drinks;
     _rows($('tvx-rows'), r.names, {
-        place: _places(r.scores).map(p => MEDALS[p] || p + 1),
+        place: _places(r.scores).map((p, i) => (r.sat && !r.sat.includes(i) ? '👀' : MEDALS[p] || p + 1)),
         pts: r.totals.map((t, i) => `${t}<small>${r.live ? '' : `${r.scores[i]} pts · `}+${r.pay[i]}${d ? ` · 🍺 ${d.sips[i]}` : ''}</small>`),
     });
     const box = $('tvx-drinks');

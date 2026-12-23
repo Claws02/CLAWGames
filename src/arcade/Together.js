@@ -548,7 +548,8 @@ function _showResult(r) {
     const top = Math.max(1, ...r.totals);
     const d = r.drinks;
     _rows($('nr-rows'), r.names, {
-        place: place.map(p => MEDALS[p] || p + 1),
+        // A live game that seated fewer than the room: the rest watched it (👀, no points).
+        place: place.map((p, i) => (r.sat && !r.sat.includes(i) ? '👀' : MEDALS[p] || p + 1)),
         bar: r.totals.map(t => (t / top) * 100),
         pts: r.totals.map((t, i) => `${t}<small>${r.live ? '' : `${r.scores[i]} pts · `}+${r.pay[i]}${d ? ` · 🍺 ${d.sips[i]}` : ''}</small>`),
     });

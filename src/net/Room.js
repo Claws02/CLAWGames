@@ -24,7 +24,8 @@
 //   captain → TV    CMD    {}                    "spin / play it / next" from the couch
 //   any    → TV     REACT  {e}                   an emoji, floated up the TV from the sender's row
 //   TV     → all    LIVE   {n, type, seats}      the TV is running this game itself (DESIGN §13):
-//                                                phones whose seats are listed become touchpads;
+//                                                phones whose seats are listed become touchpads
+//                                                (the rest watch: a game seating fewer than the room);
 //                                                repeated each tick until the RESULT
 //   TV     → phone  PING   {i, t0}              while the TV runs a game, every second; the phone answers
 //   phone  → TV     PONG   {i, t0}              at once (TvLive holds who-tapped-first games to one lag)
@@ -556,14 +557,22 @@ function _finishRound() {
 }
 
 function _result(r, scores, winner, extra = {}) {
-    const pay = _scorer ? _scorer(winner, scores, scores.length) : scores.map(() => 0);
+    // extra.sat: only these seats played (a live game seating fewer than the room).
+    // Points and drinks are worked out among them, as if the room were just them.
+    const sat = Array.isArray(extra.sat) ? extra.sat : scores.map((_, i) => i);
+    const sub = sat.map(i => scores[i]), subWin = sat.indexOf(winner);
+    const subPay = _scorer ? _scorer(subWin, sub, sub.length) : sub.map(() => 0);
+    const pay = scores.map(() => 0);
+    sat.forEach((seat, i) => { pay[seat] = subPay[i] || 0; });
     pay.forEach((p, i) => { _totals[i] = (_totals[i] || 0) + p; });
     const names = _seats.map(s => s.name);
     let drinks = null;
-    if (_mode === 'drinking' && scores.length >= 2) {
-        drinks = Drinks.sips(scores);
-        const rule = Drinks.drawRule(scores, _rules.map(x => x.rule));
-        if (rule) { drinks.rule = { name: names[rule.seat], rule: rule.rule }; _rules.push(drinks.rule); }
+    if (_mode === 'drinking' && sub.length >= 2) {
+        const d = Drinks.sips(sub);
+        drinks = { ...d, sips: scores.map(() => 0), give: d.give >= 0 ? sat[d.give] : -1 };
+        sat.forEach((seat, i) => { drinks.sips[seat] = d.sips[i] || 0; });
+        const rule = Drinks.drawRule(sub, _rules.map(x => x.rule));
+        if (rule) { drinks.rule = { name: names[sat[rule.seat]], rule: rule.rule }; _rules.push(drinks.rule); }
     }
     const result = { type: r.type, n: r.n, scores, pay, totals: _totals.slice(), winner, names, drinks, rules: _rules.slice(), mode: _mode, ...extra };
     _last = result;
@@ -583,11 +592,18 @@ export const privReady = () => _seats.length > 0 && _seats.every(s => s.peer ===
 /** Host: the live round on, or null. */
 export const live = () => (_tvGame ? { ..._tvGame, seats: _tvGame.seats.slice() } : null);
 
-/** TV: start a game the TV runs itself, for every seat (the TV checks the game seats this many). */
-export function startLive(type) {
+/**
+ * TV: start a game the TV runs itself, for every seat, or for `sat` (room seats,
+ * at least two) when the game seats fewer than the room: the rest watch this one.
+ * The game's players are `sat` in order (game player i is room seat sat[i]).
+ */
+export function startLive(type, sat = null) {
     if (!isHost() || !_tv || _round || _tvGame || _seats.length < 2 || !liveReady()) return false;
+    const all = _seats.map((_, i) => i);
+    const seats = Array.isArray(sat) ? [...new Set(sat)].filter(i => Number.isInteger(i) && i >= 0 && i < _seats.length) : all;
+    if (seats.length < 2) return false;
     _n++;
-    _tvGame = { type, n: _n, seats: _seats.map((_, i) => i) };
+    _tvGame = { type, n: _n, seats };
     _send(MSG.LIVE, _liveMsg());
     _broadcastRoster();
     _pingStart();
@@ -667,15 +683,20 @@ export function endLive(winner, standings) {
     if (!isHost() || !L) return null;
     _tvGame = null;
     _pingStop();
-    const k = _seats.length;
+    // winner and standings are by game player; game player i is room seat L.seats[i].
+    const sat = L.seats, k = sat.length;
     const ok = Array.isArray(standings) && standings.length >= k && standings.slice(0, k).every(v => Number.isFinite(Number(v)));
     // A game's standings can be anything ordered (survival times, a huge
     // number for "never fell"): keep only the order, as places. The best
     // standing scores k-1, the worst 0, ties share.
-    const raw = ok ? standings.slice(0, k).map(Number) : _seats.map((_, i) => (i === winner ? 1 : 0));
-    const scores = raw.map(v => raw.filter(x => x < v).length);
-    const w = Number.isInteger(winner) && winner >= 0 && winner < k ? winner : -1;
-    _result(L, scores, w, { live: true });
+    const raw = ok ? standings.slice(0, k).map(Number) : sat.map((_, i) => (i === winner ? 1 : 0));
+    const sub = raw.map(v => raw.filter(x => x < v).length);
+    const w = Number.isInteger(winner) && winner >= 0 && winner < k ? sat[winner] : -1;
+    if (k === _seats.length) { _result(L, sub, w, { live: true }); return _last; }
+    // Some watched: they score nothing this round and sit below every player.
+    const scores = _seats.map(() => -1);
+    sat.forEach((seat, i) => { scores[seat] = sub[i]; });
+    _result(L, scores, w, { live: true, sat: sat.slice() });
     return _last;
 }
 
@@ -892,8 +913,9 @@ function _onMsg(m, peer) {
         if (m.n <= _resN || (_tvGame && _tvGame.n === m.n)) return;
         _tvGame = { n: m.n, type: m.type, seats: Array.isArray(m.seats) ? m.seats : [] };
         _privSeen.clear();
+        // This phone's players in it, or none: then it watches this one (watch: who plays).
         const mine = mySeats().filter(i => _tvGame.seats.includes(i));
-        if (mine.length) _emit('live', { n: m.n, type: m.type, seats: mine });
+        _emit('live', { n: m.n, type: m.type, seats: mine, ...(mine.length ? {} : { watch: _tvGame.seats.slice() }) });
         return;
     }
     if (m.t === MSG.PRIV) {
