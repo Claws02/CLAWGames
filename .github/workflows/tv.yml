@@ -7,6 +7,8 @@
 # - board:   board games on the TV: whoever is up taps the whole board through
 #            a cursor, nobody else can, the board stays upright; a game with
 #            secrets shows each player's on their own phone only (qa/tvboard.js)
+# - quiz:    Trivia, Higher or Lower, Stop the Clock on the TV, the phones as
+#            answer buttons (qa/tvquiz.js)
 # - sweep:   every multiplayer game on the TV at 2 seats (and 4 where it seats
 #            four), random touches from every phone (qa/tvsweep.js). A survey:
 #            the report and a TV picture of each game are uploaded as the
@@ -26,6 +28,9 @@ on:
       - 'src/arcade/Pad.js'
       - 'src/net/Room.js'
       - 'src/games/board/**'
+      - 'src/games/Trivia.js'
+      - 'src/games/HigherLower.js'
+      - 'src/games/StopClock.js'
       - 'src/claw-core'
       - 'qa/tv*.js'
       - '.github/workflows/tv.yml'
@@ -131,3 +136,31 @@ jobs:
           QA_GAME: ${{ matrix.game }}
           QA_CAP: 420
         run: node qa/tvboard.js
+
+  quiz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [trivia, higherlower, stopclock]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Static server
+        run: |
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+      - name: ${{ matrix.game }} on the TV
+        env:
+          QA_GAME: ${{ matrix.game }}
+          QA_CAP: 360
+        run: node qa/tvquiz.js

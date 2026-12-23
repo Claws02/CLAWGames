@@ -32,6 +32,8 @@
 //   TV     → phone  PRIV   {n, s, ver, title, items, note} what only seat s may see (its dice, its
 //                                                code), shown on its phone's pad; ver counts up (not v,
 //                                                the envelope's), newest wins; repeated each tick
+//                                                ask: {id, choices} puts answer buttons on it
+//   phone  → TV     ANS    {n, s, id, a}        seat s's answer a (a button's index) to ask id
 //   any    → TV     PAD    {n, s, k, x, y, a, f} a touchpad touch for seat s (finger f, 0 unless a second thumb): k down|move|up|ready,
 //                                                x/y 0–1 across the pad, a = the pad's width/height
 // A live round ends with the same RESULT as any other. HELLO's caps say what a
@@ -79,9 +81,9 @@ const REACT_GAP_MS = 600;     // per phone: a held-down thumb can't flood the TV
 const MSG = {
     HELLO: 'hello', REFUSE: 'refuse', WAIT: 'wait', ROSTER: 'roster', ROUND: 'round', READY: 'ready', GO: 'go',
     SCORE: 'score', SYNC: 'sync', RESULT: 'result', BYE: 'bye', CMD: 'cmd', GHOST: 'ghost', PICK: 'pick', CALL: 'call',
-    REACT: 'react', LIVE: 'live', PAD: 'pad', PING: 'ping', PONG: 'pong', PRIV: 'priv',
+    REACT: 'react', LIVE: 'live', PAD: 'pad', PING: 'ping', PONG: 'pong', PRIV: 'priv', ANS: 'ans',
 };
-const CAPS = ['live', 'priv'];
+const CAPS = ['live', 'priv', 'ask'];
 const SELF = 'self';
 const TICK_MS = 3000;         // how often lagging phones are caught up
 const AWAY_GRACE_MS = 20000;  // how long a round waits for a phone that dropped off mid-game
@@ -589,6 +591,8 @@ const _liveMsg = () => ({ n: _tvGame.n, type: _tvGame.type, seats: _tvGame.seats
 export const liveReady = () => _seats.length > 0 && _seats.every(s => s.peer === SELF || (s.caps || []).includes('live'));
 /** Can every seated phone show what only its player may see (PRIV)? */
 export const privReady = () => _seats.length > 0 && _seats.every(s => s.peer === SELF || (s.caps || []).includes('priv'));
+/** Can every seated phone answer the TV's questions (PRIV ask, ANS)? */
+export const askReady = () => _seats.length > 0 && _seats.every(s => s.peer === SELF || (s.caps || []).includes('ask'));
 /** Host: the live round on, or null. */
 export const live = () => (_tvGame ? { ..._tvGame, seats: _tvGame.seats.slice() } : null);
 
@@ -657,6 +661,10 @@ export function sendPriv(seat, card) {
     if (!isHost() || !L || !L.seats.includes(seat) || !_seats[seat]) return false;
     const items = Array.isArray(card?.items) ? card.items.slice(0, PRIV_ITEMS).map(i => ({ t: String(i?.t ?? '').slice(0, 4), c: String(i?.c ?? '').slice(0, 9) })) : [];
     const m = { n: L.n, s: seat, ver: ++_privV, title: String(card?.title ?? '').slice(0, 60), items, note: String(card?.note ?? '').slice(0, 140) };
+    // Answer buttons (a quiz on the TV): up to four, short.
+    const ask = card?.ask;
+    if (ask && Number.isInteger(ask.id) && Array.isArray(ask.choices) && ask.choices.length)
+        m.ask = { id: ask.id, choices: ask.choices.slice(0, 4).map(c => String(c ?? '').slice(0, 60)) };
     (L.priv || (L.priv = new Map())).set(seat, m);
     const peer = _seats[seat].peer;
     if (peer === SELF) _emit('priv', seat, m);
@@ -705,6 +713,18 @@ export function sendPad(s, k, x, y, a, f = 0) {
     if (_role !== 'client' || !_hostPeer || !_tvGame) return;
     // f: which finger (0, or 1 for a two-thumb game's second thumb); left out when 0, as older builds send.
     _send(MSG.PAD, { n: _tvGame.n, s, k, x: +(+x).toFixed(4), y: +(+y).toFixed(4), a: +(+a).toFixed(3), ...(f ? { f: 1 } : {}) }, _hostPeer);
+}
+
+/** Phone: seat s's answer (a button's index) to the TV's question `id`. */
+export function sendAns(s, id, a) {
+    if (_role !== 'client' || !_hostPeer || !_tvGame) return;
+    _send(MSG.ANS, { n: _tvGame.n, s, id, a }, _hostPeer);
+}
+function _hostAns(peer, m) {
+    const L = _tvGame;
+    if (!L || m.n !== L.n || !L.seats.includes(m.s) || !_seats[m.s] || _seats[m.s].peer !== peer) return;
+    if (!Number.isInteger(m.id) || !Number.isInteger(m.a) || m.a < 0 || m.a > 3) return;
+    _emit('ans', m.s, m.id, m.a);
 }
 
 function _hostPad(peer, m) {
@@ -923,7 +943,8 @@ function _onMsg(m, peer) {
         if (!_tvGame || m.n !== _tvGame.n || !mySeats().includes(m.s)) return;
         if ((_privSeen.get(m.s) || 0) >= m.ver) return;
         _privSeen.set(m.s, m.ver);
-        _emit('priv', m.s, { n: m.n, title: m.title, items: Array.isArray(m.items) ? m.items : [], note: m.note });
+        const ask = m.ask && Number.isInteger(m.ask.id) && Array.isArray(m.ask.choices) ? { id: m.ask.id, choices: m.ask.choices.slice(0, 4).map(String) } : null;
+        _emit('priv', m.s, { n: m.n, title: m.title, items: Array.isArray(m.items) ? m.items : [], note: m.note, ask });
         return;
     }
     if (m.t === MSG.ROUND) {
@@ -970,6 +991,7 @@ function _hostMsg(m, peer) {
         _seatsChanged();
     } else if (m.t === MSG.CMD && _tv && _seats[0] && !_seats[0].away && _seats[0].peer === peer) _emit('cmd');
     else if (m.t === MSG.PAD) _hostPad(peer, m);
+    else if (m.t === MSG.ANS) _hostAns(peer, m);
     else if (m.t === MSG.PONG) _hostPong(peer, m);
     else if (m.t === MSG.REACT && _tv && REACTIONS.includes(m.e)) {
         const seat = _seats.findIndex(s => s.peer === peer && !s.away);

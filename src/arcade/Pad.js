@@ -12,7 +12,7 @@
 // ============================================================
 import * as Room from '../net/Room.js';
 import { MG_INFO, MG_PROFILE } from '../claw-core/config/MinigameRegistry.js';
-import { BOARD, SECRET } from './TvModes.js';
+import { BOARD, SECRET, QUIZ } from './TvModes.js';
 
 const MOVE_MS = 33;
 let _wrap = null, _n = 0;
@@ -30,7 +30,9 @@ export function open(live, names, colors) {
     _n = live.n;
     const info = MG_INFO[live.type] || { icon: '🎮', title: 'GAME' };
     // A board game (TvModes): the whole board, on your go only.
-    const hint = SECRET.has(live.type) ? 'Only you can see what\'s up here. Watch your ring on the TV: slide to aim, lift to tap, on your go.'
+    const quiz = QUIZ.has(live.type);
+    const hint = quiz ? 'The question is on the TV. Answer here when the buttons light up.'
+        : SECRET.has(live.type) ? 'Only you can see what\'s up here. Watch your ring on the TV: slide to aim, lift to tap, on your go.'
         : MG_PROFILE[live.type]?.control === 'dual' ? 'Your area on the TV. Two thumbs, like it\'s the game: move on the left, fire on the right.'
         : !BOARD.has(live.type) ? 'Your area on the TV. Touch and drag like it\'s the game.'
         : MG_PROFILE[live.type]?.control === 'thumb' ? 'On your go, the whole board is yours: drag like it\'s the game.'
@@ -49,7 +51,7 @@ export function open(live, names, colors) {
         return;
     }
     _wrap.innerHTML = `<div class="pad-top bfont">${info.icon} ${esc(info.title)} <small>· look at the TV</small></div>` +
-        live.seats.map(seat => `<div class="pad" data-seat="${seat}" style="--c:${colors[seat] || '#fff'}">` +
+        live.seats.map(seat => `<div class="pad${quiz ? ' quiz' : ''}" data-seat="${seat}" style="--c:${colors[seat] || '#fff'}">` +
             `<div class="pad-name bfont">${esc(names[seat] || 'Player')}</div>` +
             `<div class="pad-dot"></div>` +
             `<div class="pad-priv" hidden></div>` +
@@ -91,6 +93,29 @@ function _paint(seat, card) {
     });
     box.append(title, row);
     if (card.note) { const n = document.createElement('div'); n.className = 'pad-priv-note'; n.textContent = card.note; box.appendChild(n); }
+    // A question from the TV: one big button per answer. The first press is the answer.
+    if (card.ask) {
+        const list = document.createElement('div');
+        list.className = 'pad-ask';
+        const btns = card.ask.choices.map((label, i) => {
+            const b = document.createElement('button');
+            b.className = 'pad-ask-btn bfont';
+            b.dataset.i = i;
+            b.textContent = String(label);
+            b.addEventListener('pointerdown', e => {
+                e.preventDefault(); e.stopPropagation();
+                if (list.dataset.done) return;
+                list.dataset.done = '1';
+                btns.forEach(x => x.classList.toggle('picked', x === b));
+                list.classList.add('done');
+                Room.sendAns?.(seat, card.ask.id, i);
+                try { navigator.vibrate?.(15); } catch (err) {}
+            });
+            list.appendChild(b);
+            return b;
+        });
+        box.appendChild(list);
+    }
     box.hidden = false;
     try { navigator.vibrate?.(15); } catch (err) {}
 }

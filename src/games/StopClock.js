@@ -6,13 +6,17 @@
 // has come round. Every 0.002 s off costs a point from 1000 a round, so 0.25 s
 // off scores 875 and two seconds scores nothing.
 //
-// Online only (SoloArena): every phone gets the same five targets and the same
-// moment the clock goes dark, from the round's seed.
+// Online (SoloArena): every phone gets the same five targets and the same
+// moment the clock goes dark, from the round's seed. On the TV (board/TvQuiz.js)
+// the target and the clock are on the screen and every phone is a STOP button;
+// a press is timed from when the clock started, less that phone's lag.
 // ============================================================
 import * as Solo from '../claw-core/minigames/SoloArena.js';
 import { registerMinigameCleanup } from '../claw-core/minigames/MinigameManager.js';
 import { sfx, haptic } from '../claw-core/engine/AudioManager.js';
 import { mount, button, neutral, finishSolo, notSolo } from './PhoneGame.js';
+import * as Secret from './board/Secret.js';
+import { quiz } from './board/TvQuiz.js';
 
 const ROUNDS = 5;
 const READY_MS = 1300, LATE_MS = 3000, RESULT_MS = 1600;
@@ -25,6 +29,7 @@ let _clock = null, _big = null, _sub = null, _stop = null, _head = null;
 export function soloScore() { return _total; }
 
 export function start(isBot, onWin) {
+    if (Secret.on()) return _startTv(onWin);
     if (notSolo(onWin)) return;
     _done = false; _round = 0; _total = 0; _timers = [];
     registerMinigameCleanup(_destroy);
@@ -107,3 +112,56 @@ function _end() {
 }
 
 export function _debugState() { return { round: _round, phase: _phase, target: _target, dark: _dark, total: _total }; }
+
+// ── On the TV ─────────────────────────────────────────────────────────────────
+const TV_READY_MS = 2600, TV_RESULT_MS = 3400;
+let _tv = null;   // the TV's round now (probes)
+/** Probes: the round's target and when its clock started (performance.now()). */
+export function _tvState() { return _tv; }
+
+async function _startTv(onWin) {
+    const Q = quiz({ bg: 'radial-gradient(circle at 50% 35%, #3a1d5c, #160a26)', onWin });
+    const all = [...Array(Q.n).keys()], total = Array(Q.n).fill(0);
+    const big = Q.el('font-size:52px;font-family:"Bebas Neue",sans-serif;letter-spacing:2px;', Q.main);
+    const clock = Q.el('font-size:min(22vw,220px);line-height:1;font-variant-numeric:tabular-nums;color:#ffd23f;text-shadow:0 8px 0 #2b1240;font-family:"Bebas Neue",sans-serif;', Q.main);
+    const sub = Q.el('font-size:28px;min-height:1.3em;', Q.main);
+    all.forEach(g => Q.chip(g, { line: '0' }));
+    for (let round = 1; round <= ROUNDS; round++) {
+        const target = 3 + Math.floor(Math.random() * 70) / 10, dark = 0.9 + Math.random() * 0.9;
+        Q.head(`ROUND ${round} OF ${ROUNDS}`); Q.bar(null);
+        big.textContent = `STOP AT ${target.toFixed(1)}s`;
+        clock.textContent = '0.00';
+        sub.textContent = 'Get ready…';
+        all.forEach(g => Q.tell(g, { title: `STOP AT ${target.toFixed(1)}s`, items: [], note: 'Your STOP button comes up when the clock starts.' }));
+        sfx('countdown');
+        await Q.wait(TV_READY_MS);
+        if (Q.done) return;
+        const t0 = performance.now();
+        _tv = { round, target, t0 };
+        sub.textContent = 'The clock goes dark soon. Keep counting!';
+        sfx('go');
+        let ticking = true;
+        const tick = () => { if (!ticking || Q.done) return; const t = (performance.now() - t0) / 1000; clock.textContent = t < dark ? t.toFixed(2) : '?.??'; requestAnimationFrame(tick); };
+        requestAnimationFrame(tick);
+        const got = await Q.ask({ id: round, t0, ms: (target * 1000) + LATE_MS, who: all, title: `STOP AT ${target.toFixed(1)}s`, note: 'Tap STOP when you think the time has come.',
+            choices: ['STOP'], mark: '⏱', quiet: true });
+        ticking = false;
+        if (Q.done) return;
+        Q.bar(null);
+        let best = -1, bestOff = Infinity;
+        all.forEach(g => {
+            const ans = got.get(g), t = ans ? ans.ms / 1000 : target + LATE_MS / 1000, off = Math.abs(t - target);
+            const pts = Math.max(0, 1000 - Math.round(off * 500));
+            total[g] += pts;
+            if (off < bestOff) { bestOff = off; best = g; }
+            Q.chip(g, { line: `${ans ? t.toFixed(2) + 's' : 'no stop'} · +${pts}` });
+            Q.tell(g, { title: ans ? `${t.toFixed(2)}s · OFF BY ${off.toFixed(2)}s` : 'NO STOP', items: [], note: `+${pts} · ${total[g]} points` });
+        });
+        clock.textContent = target.toFixed(2);
+        sub.textContent = best >= 0 ? `Closest: ${Q.players[best].name}, off by ${bestOff.toFixed(2)}s` : '';
+        sfx('land_good');
+        await Q.wait(TV_RESULT_MS);
+        if (Q.done) return;
+    }
+    Q.finish(total, v => `${v} PTS`);
+}

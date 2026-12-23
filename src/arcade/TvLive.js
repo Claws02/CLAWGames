@@ -22,7 +22,7 @@ import { MG_TYPES, MG_INFO, MG_PROFILE, MG_PARALLEL, orientationOf } from '../cl
 import * as Layout from '../claw-core/config/MinigameLayout.js';
 import * as Together from './Together.js';
 import { state, setPlayerCount } from '../host/ArcadeState.js';
-import { BOARD, SECRET } from './TvModes.js';
+import { BOARD, SECRET, QUIZ } from './TvModes.js';
 import * as Turn from '../games/board/Turn.js';
 import * as Secret from '../games/board/Secret.js';
 import * as Toast from './Toast.js';
@@ -44,7 +44,10 @@ export const NOT_YET = {
 };
 /** How many seats `type` has on the TV (0: the TV doesn't run it). */
 export function seatsOn(type) {
-    if (NOT_YET[type] || !MG_INFO[type] || MG_INFO[type].onlineOnly) return 0;
+    if (NOT_YET[type] || !MG_INFO[type]) return 0;
+    // A quiz (otherwise one player per phone) seats the whole room: answers are on the phones.
+    if (QUIZ.has(type)) return 12;
+    if (MG_INFO[type].onlineOnly) return 0;
     const max = MG_PROFILE[type]?.seats?.[1] || 2;
     // A claw-core without screen mode (an older pin) seats four, upright or not.
     return Layout.setScreen && SCREEN[type] ? SCREEN[type] : Math.min(max, 4);
@@ -99,7 +102,8 @@ function _played(sat, seats) {
 /** Can the TV run `type` for this room now (everyone, or by turns)? */
 export function fits(type, n = Room.seats().length) {
     // A game with secrets needs every phone to show its player's (an older build can't).
-    return seatsFor(type, n) >= 2 && !!Room.liveReady?.() && (!SECRET.has(type) || !!Room.privReady?.());
+    // A quiz needs every phone to show its answer buttons.
+    return seatsFor(type, n) >= 2 && !!Room.liveReady?.() && (!SECRET.has(type) || !!Room.privReady?.()) && (!QUIZ.has(type) || !!Room.askReady?.());
 }
 /** The live games this room could be dealt. */
 export const pool = () => (_roster(), GAMES.filter(t => fits(t)));
@@ -114,7 +118,7 @@ export const seated = () => (_on ? _on.sat.slice() : []);
 export function play(type, onDone, { force = false } = {}) {
     // Only a game the TV runs, for a room it seats (a wrong deal fails clean).
     // force (probes: qa/tvsweep.js surveys every game): any game, at what it seats on a phone.
-    const cap = force ? (Layout.setScreen && SCREEN[type] ? SCREEN[type] : Math.min(MG_PROFILE[type]?.seats?.[1] || 2, 4)) : _maxOn(type);
+    const cap = force ? (QUIZ.has(type) ? 12 : Layout.setScreen && SCREEN[type] ? SCREEN[type] : Math.min(MG_PROFILE[type]?.seats?.[1] || 2, 4)) : _maxOn(type);
     const room = Room.seats(), want = room.length;
     // The whole room, or (a bigger room than the game seats) a turn of it.
     const k = force ? (want <= cap ? want : 0) : seatsFor(type, want);
@@ -137,12 +141,12 @@ export function play(type, onDone, { force = false } = {}) {
         if ((turn || i >= 4) && c) { p.hex = c; p.color = parseInt(c.slice(1), 16); }
     });
     _on = { type, n, sat, done: false, targets: new Map(), down: new Map(), onDone, launched: false, early: new Set(),
-            board: BOARD.has(type), drag: MG_PROFILE[type]?.control === 'thumb', last: new Map() };
+            board: BOARD.has(type), quiz: QUIZ.has(type), drag: MG_PROFILE[type]?.control === 'thumb', last: new Map() };
     Turn.clear();
     // A turn: say on the TV who's up (their phones turn into pads; the rest are told to watch).
     if (turn) Toast.show?.(`${seats.map(s => s.name).join(', ')} play this one. Everyone else watches.`);
     // Secrets (a player's dice, their code) go to that player's phone only.
-    if (SECRET.has(type)) Secret.attach((g, card) => Room.sendPriv?.(sat[g], card));
+    if (SECRET.has(type) || QUIZ.has(type)) Secret.attach((g, card) => Room.sendPriv?.(sat[g], card), g => fairness.oneWay(sat[g]));
     document.body.classList.add('tv-live');
     if (_on.board) _cursors(seats);
     $('arcade').hidden = true;
@@ -340,6 +344,8 @@ export function pad(roomSeat, k, x, y, a, f = 0) {
     // From here on, seat is the game's player (a turn seats only some of the room).
     const seat = on.sat.indexOf(roomSeat);
     if (seat < 0) return;
+    // A quiz is answered with the phone's buttons (ANS), never by touching the TV.
+    if (on.quiz && k !== 'ready') return;
     if (k !== 'ready') {
         const hold = holdFor(seat);
         if (hold >= 2) { setTimeout(() => { if (_on === on && !on.done) _deliver(on, seat, k, x, y, a, f); }, hold); return; }
@@ -376,5 +382,7 @@ function _deliver(on, seat, k, x, y, a, f) {
 
 export function init() {
     Room.on('pad', (seat, k, x, y, a, f) => pad(seat, k, x, y, a, f));
+    // A quiz's answer from a room seat's phone, to the game's player.
+    Room.on('ans', (roomSeat, id, a) => { const g = _on && !_on.done ? _on.sat.indexOf(roomSeat) : -1; if (g >= 0) Secret.answered(g, id, a); });
     Room.on('closed', () => abort());
 }

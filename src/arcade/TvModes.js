@@ -16,3 +16,6 @@ export const BOARD = new Set([
 // Games with a secret per player (board/Secret.js): the TV shows the table, each
 // phone shows only its own player's secret. They need every phone to show it.
 export const SECRET = new Set(['liarsdice', 'codebreaker']);
+// Quizzes (otherwise played alone on each phone): on the TV the question is on
+// the screen and every phone is its player's answer buttons (board/TvQuiz.js).
+export const QUIZ = new Set(['trivia', 'higherlower', 'stopclock']);
