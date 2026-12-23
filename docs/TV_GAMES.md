@@ -25,7 +25,7 @@ Before this work, Sumo was the only game the TV ran. Every other TV round was a 
 | **Two thumbs (1)** | Tank Clash | **The TV runs it** (PR 3): the phone's pad takes two fingers, each its own pointer on the TV (move on the left, fire on the right). |
 | **A pick that must stay hidden (1)** | Shell Game | **The TV runs it** (PR 1b, claw-core #51): on a TV a pick dims all three buttons until the reveal. Proof below of why it couldn't as it was. |
 | **Secrets (2)** | Liar's Dice, Code Breaker | **Can't** as one screen (proof below). **Other way, done (PR 4):** the TV shows the table, each phone shows only its own dice or code. |
-| **Phone-only (4)** | Trivia, Higher or Lower, Stop the Clock, Sparkwright Sprint | **Can't through the touchpad** (proof below). Other way: PR 6. |
+| **Phone-only (4)** | Trivia, Higher or Lower, Stop the Clock, Sparkwright Sprint | **Can't through the touchpad** (proof below). **Other way, done (PR 6):** the question, card, clock or run is on the TV; each phone is answer buttons, a STOP button or a controller. |
 
 ### Board games: why the touchpad alone fails, and the change
 
@@ -48,6 +48,8 @@ Liar's Dice needs each player to see their own five dice and nobody else's. Code
 
 Trivia, Higher or Lower and Stop the Clock exist only as one-player rounds (`onlineOnly`: each phone plays the same questions alone for a score). There's no version of them where several people share one screen, so there's nothing for the touchpad to drive: on the TV the sweep could only start one player's solo round. Sparkwright Sprint is a relay: one player at a time runs the level on the whole screen with ◀ ▶ held and JUMP pressed together. **Other way:** for the three quiz games, the TV shows the question, the card or the clock, and each phone becomes big answer buttons (the Jackbox pattern); for Sparkwright, the runner plays on their phone and the TV shows their run and the race board.
 
+**Done (PR 6):** the quizzes: the TV shows the question and four answers (Trivia), the card (Higher or Lower) or the target and the clock (Stop the Clock), with a strip of every player along the bottom (✓ once they've answered, never what); each phone shows its player's buttons, sent from the TV in the same private card as the secrets (`PRIV` with `ask`), and the press comes back as new Room message `ANS`. The scoring is each game's own, timed from when the buttons light, less each phone's lag. Stop the Clock hides the countdown bar and the ✓s, which would give the time away. Sparkwright Sprint: the run is on the TV, and whoever is up drives it with their phone as a controller (◀ ▶ JUMP TOOL, and 1-6 and ✕ for the parts tray), each button a key pressed on the TV through new Room message `KEY`, only for the player whose go it is. The other phones are told whose shift it is. A phone on an older build can't do these, so the TV deals them only when every phone can.
+
 ### Twelve players
 
 Caleb asked (Dec 23) for more games that seat twelve. Sumo Spheres did already. Four more do now (claw-core #52, screen mode only, so phones and HundredBlockDash keep their four): **Bumper Cars** (the rink grows with the room, past four seats), **Tag** (each player starts on their own stretch of the edge), **Musical Chairs** (one chair fewer than players, round after round), **Snowball Fight** (the yard is copied side by side, one copy for every four players, each with its own walls), **Block Party** (a line of twelve smaller dancers, the camera further back) and **Sack Race** (twelve narrower lanes, the camera higher). `TvLive.SCREEN` lists them; the TV seats up to 12 in each. Side-on games give each player a strip of the screen's width, so at twelve a phone's pad maps to a twelfth of the TV.
@@ -68,4 +70,4 @@ Caleb asked (Dec 23) for more games that seat twelve. Sumo Spheres did already. 
 3. PR 3: Tank Clash's two-finger pad and equal timing for the who-tapped-first games (`claude/tv-two-thumbs`). Shell Game's hidden picks came in PR 1b.
 4. PR 4: Liar's Dice and Code Breaker with private phones (`claude/tv-secrets`).
 5. PR 5: big rooms take turns in 2- and 4-seat games (`claude/tv-turns`).
-6. PR 6: Trivia, Higher or Lower, Stop the Clock on the TV; Sparkwright's TV race board.
+6. PR 6: Trivia, Higher or Lower, Stop the Clock on the TV; Sparkwright Sprint on the TV with the phone as a controller (`claude/tv-quiz`). With it, every multiplayer game runs on the TV.
