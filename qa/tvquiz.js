@@ -69,6 +69,11 @@ const CAP_S = +(process.env.QA_CAP || 360);
     const open = p => p.evaluate(() => { const l = document.querySelector('#pad-wrap .pad-ask:not(.done)'); return l ? [...l.querySelectorAll('.pad-ask-btn')].map(b => b.textContent) : null; });
     const press = (p, i) => p.evaluate(i => document.querySelector(`#pad-wrap .pad-ask:not(.done) .pad-ask-btn[data-i="${i}"]`)?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })), i);
 
+    // Check Ann's lock right after her own press: once every phone has answered, the TV
+    // moves on and the next card replaces the locked one.
+    const locked = () => phones[0].evaluate(() => !!document.querySelector('#pad-wrap .pad-ask.done .pad-ask-btn.picked'));
+    const pressAnn = async i => { await press(phones[0], i); if (!sawLock) sawLock = await locked(); };
+
     const t0 = Date.now();
     let asked = 0, sawLock = false, sawQuestion = false, onlyOwn = true;
     const seen = new Set();
@@ -89,22 +94,21 @@ const CAP_S = +(process.env.QA_CAP || 360);
         }
         if (GAME === 'trivia') {
             const wrong = (st.rightAt + 1) % 4;
-            await press(phones[0], st.rightAt); await press(phones[1], wrong); await press(phones[2], wrong);
+            await pressAnn(st.rightAt); await press(phones[1], wrong); await press(phones[2], wrong);
         } else if (GAME === 'higherlower') {
             // Ann right for three calls then wrong; Bob wrong at once; Cy right once, then silent.
             const hiRight = st.next.r >= st.cur.r ? 0 : 1, wrong = 1 - hiRight;
-            if (opens[0]) await press(phones[0], asked <= 3 || st.next.r === st.cur.r ? hiRight : wrong);
+            if (opens[0]) await pressAnn(asked <= 3 || st.next.r === st.cur.r ? hiRight : wrong);
             if (opens[1]) await press(phones[1], st.next.r === st.cur.r ? hiRight : wrong);
             if (opens[2] && asked === 1) await press(phones[2], hiRight);
         } else {
             // Cy straight away, Ann on the target, Bob a second after it (times on the TV's clock).
             await press(phones[2], 0);
             await tv.waitForFunction(t => performance.now() >= t, st.t0 + st.target * 1000, { timeout: 20000, polling: 'raf' });
-            await press(phones[0], 0);
+            await pressAnn(0);
             await tv.waitForFunction(t => performance.now() >= t, st.t0 + st.target * 1000 + 1000, { timeout: 20000, polling: 'raf' });
             await press(phones[1], 0);
         }
-        if (!sawLock) sawLock = await phones[0].evaluate(() => !!document.querySelector('#pad-wrap .pad-ask.done .pad-ask-btn.picked'));
     }
     check(onlyOwn, 'each phone has its own pad only');
     check(sawQuestion, GAME === 'trivia' ? 'the phones\' four answers are the four on the TV' : 'the phones show their buttons');

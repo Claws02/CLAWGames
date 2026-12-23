@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-23 · Quiz probe: check the lock right after the press (`claude/tv-all`)
+
+- **Did:** All TV work is now one PR (`claude/tv-all`, Caleb asked for one); claw-core's is one too. `qa/tvquiz.js` checked that Ann's buttons were locked only after every phone had answered, but once all three answer the TV can move on and the next card replaces the locked one, so Stop the Clock failed on one run and passed on another on the same commit. The probe now checks right after Ann's own press.
+- **Verified:** see the PR's checks (quiz jobs).
+- **Left:** nothing new.
+
 ## 2026-12-23 · The quizzes and Sparkwright Sprint on the TV: every multiplayer game now runs there (`claude/tv-quiz`, on top of `claude/tv-turns`)
 
 - **Did:** PR 6 of [`TV_GAMES.md`](TV_GAMES.md). Trivia, Higher or Lower and Stop the Clock were one-player rounds on each phone; on the TV (`TvModes.QUIZ`, up to 12) the question, card or clock is on the screen and each phone is its player's buttons. Room: `PRIV` cards can carry `ask { id, choices }` (up to four), answered by new phone→TV message `ANS`; HELLO caps `ask`. New `src/games/board/TvQuiz.js`: the TV frame (header, countdown bar, a strip of every player, `ask()` that resolves when everyone has answered or time is up, lag-corrected times, the final table, a watchdog extension per question). `board/Secret.js` gains `onAnswer`/`answered` and the lag. Each quiz's `start()` runs its TV version when `Secret.on()`, with its own scoring; Stop the Clock asks quietly (no bar, no ✓). `Pad.js` draws the buttons, and the first press locks them. Sparkwright Sprint (`TvModes.RELAY`): new phone→TV message `KEY` (a fixed list of keys, caps `keys`); `Pad.js` shows a controller; `TvLive.key()` presses the key on the TV only for whoever's go it is (`Turn.set` per shift in `Sparkwright.js`) and lets go of held keys when the go passes; the intro card goes by itself on the TV and the result names the players. `NOT_YET` is empty.
