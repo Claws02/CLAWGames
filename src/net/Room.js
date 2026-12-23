@@ -28,6 +28,9 @@
 //                                                repeated each tick until the RESULT
 //   TV     → phone  PING   {i, t0}              while the TV runs a game, every second; the phone answers
 //   phone  → TV     PONG   {i, t0}              at once (TvLive holds who-tapped-first games to one lag)
+//   TV     → phone  PRIV   {n, s, v, title, items, note}  what only seat s may see (its dice, its
+//                                                code), shown on its phone's pad; v counts up, the
+//                                                newest wins; repeated each tick until the RESULT
 //   any    → TV     PAD    {n, s, k, x, y, a, f} a touchpad touch for seat s (finger f, 0 unless a second thumb): k down|move|up|ready,
 //                                                x/y 0–1 across the pad, a = the pad's width/height
 // A live round ends with the same RESULT as any other. HELLO's caps say what a
@@ -75,9 +78,9 @@ const REACT_GAP_MS = 600;     // per phone: a held-down thumb can't flood the TV
 const MSG = {
     HELLO: 'hello', REFUSE: 'refuse', WAIT: 'wait', ROSTER: 'roster', ROUND: 'round', READY: 'ready', GO: 'go',
     SCORE: 'score', SYNC: 'sync', RESULT: 'result', BYE: 'bye', CMD: 'cmd', GHOST: 'ghost', PICK: 'pick', CALL: 'call',
-    REACT: 'react', LIVE: 'live', PAD: 'pad', PING: 'ping', PONG: 'pong',
+    REACT: 'react', LIVE: 'live', PAD: 'pad', PING: 'ping', PONG: 'pong', PRIV: 'priv',
 };
-const CAPS = ['live'];
+const CAPS = ['live', 'priv'];
 const SELF = 'self';
 const TICK_MS = 3000;         // how often lagging phones are caught up
 const AWAY_GRACE_MS = 20000;  // how long a round waits for a phone that dropped off mid-game
@@ -99,6 +102,7 @@ let _name = ['Player'];
 let _chars = [];            // this phone's players' characters, beside _name
 let _reactAt = new Map();   // host: peer → when it last reacted
 let _tvGame = null;           // host: { type, n, seats: [seat index…] } while the TV runs a game; client: the last LIVE
+const _privSeen = new Map();    // client: the newest PRIV version seen per seat
 let _hostPeer = null;       // client: who the host is
 let _rid = null;            // this room's id: a host that reloads keeps it, another room on the same code doesn't
 let _seats = [];            // host: [{ peer, pid, name, away, awayAt, bye }]; client: [{ peer, name, away }] from ROSTER
@@ -392,7 +396,7 @@ function _seatsChanged() {
 
 // A phone that just came back: whatever round is on.
 function _catchUp(peer) {
-    if (_tvGame) _send(MSG.LIVE, _liveMsg(), peer);
+    if (_tvGame) { _send(MSG.LIVE, _liveMsg(), peer); _privTo(peer); }
     const r = _round;
     if (!r) return;
     _send(MSG.ROUND, _roundMsg(r), peer);
@@ -401,7 +405,7 @@ function _catchUp(peer) {
 
 // Every few seconds: a phone that hasn't answered the round gets it again.
 function _hostTick() {
-    if (_tvGame) _send(MSG.LIVE, _liveMsg());
+    if (_tvGame) { _send(MSG.LIVE, _liveMsg()); _privTo(); }
     const r = _round;
     if (!r) return;
     for (const p of _livePeers()) {
@@ -574,6 +578,8 @@ const _liveMsg = () => ({ n: _tvGame.n, type: _tvGame.type, seats: _tvGame.seats
 
 /** Does every seated phone understand live rounds? (An older build would sit there.) */
 export const liveReady = () => _seats.length > 0 && _seats.every(s => s.peer === SELF || (s.caps || []).includes('live'));
+/** Can every seated phone show what only its player may see (PRIV)? */
+export const privReady = () => _seats.length > 0 && _seats.every(s => s.peer === SELF || (s.caps || []).includes('priv'));
 /** Host: the live round on, or null. */
 export const live = () => (_tvGame ? { ..._tvGame, seats: _tvGame.seats.slice() } : null);
 
@@ -621,6 +627,35 @@ export function oneWay(seat) {
     if (s.peer === SELF) return 0;
     const list = _rtts.get(s.peer);
     return list && list.length ? Math.min(...list) / 2 : null;
+}
+
+// ---- TV: what only one player may see (PRIV) -----------------------------------
+// A game with secrets (Liar's Dice's dice, Code Breaker's code) shows the table
+// on the TV and each player's secret on their own phone only. The newest card
+// per seat is kept and sent again each tick, so a phone that blinked off gets it.
+const PRIV_ITEMS = 8;
+let _privV = 0;
+/** TV: show `card` ({ title, items: [{ t, c }], note }) on seat's phone only. */
+export function sendPriv(seat, card) {
+    const L = _tvGame;
+    if (!isHost() || !L || !L.seats.includes(seat) || !_seats[seat]) return false;
+    const items = Array.isArray(card?.items) ? card.items.slice(0, PRIV_ITEMS).map(i => ({ t: String(i?.t ?? '').slice(0, 4), c: String(i?.c ?? '').slice(0, 9) })) : [];
+    const m = { n: L.n, s: seat, v: ++_privV, title: String(card?.title ?? '').slice(0, 60), items, note: String(card?.note ?? '').slice(0, 140) };
+    (L.priv || (L.priv = new Map())).set(seat, m);
+    const peer = _seats[seat].peer;
+    if (peer === SELF) _emit('priv', seat, m);
+    else _send(MSG.PRIV, m, peer);
+    return true;
+}
+// Every kept card again, to one peer or to each card's own phone.
+function _privTo(only) {
+    const L = _tvGame;
+    if (!L || !L.priv) return;
+    L.priv.forEach((m, seat) => {
+        const peer = _seats[seat]?.peer;
+        if (!peer || peer === SELF || (only && peer !== only)) return;
+        _send(MSG.PRIV, m, peer);
+    });
 }
 
 /**
@@ -856,8 +891,17 @@ function _onMsg(m, peer) {
     if (m.t === MSG.LIVE) {
         if (m.n <= _resN || (_tvGame && _tvGame.n === m.n)) return;
         _tvGame = { n: m.n, type: m.type, seats: Array.isArray(m.seats) ? m.seats : [] };
+        _privSeen.clear();
         const mine = mySeats().filter(i => _tvGame.seats.includes(i));
         if (mine.length) _emit('live', { n: m.n, type: m.type, seats: mine });
+        return;
+    }
+    if (m.t === MSG.PRIV) {
+        // Only this round's, only for a seat on this phone, only newer than the last.
+        if (!_tvGame || m.n !== _tvGame.n || !mySeats().includes(m.s)) return;
+        if ((_privSeen.get(m.s) || 0) >= m.v) return;
+        _privSeen.set(m.s, m.v);
+        _emit('priv', m.s, { n: m.n, title: m.title, items: Array.isArray(m.items) ? m.items : [], note: m.note });
         return;
     }
     if (m.t === MSG.ROUND) {

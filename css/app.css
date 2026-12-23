@@ -1301,6 +1301,12 @@ body.tv .tv-screen .st-place:empty { display: none; }
 .pad-dot { position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; border-radius: 50%; background: var(--c); opacity: 0;
     box-shadow: 0 0 24px var(--c); pointer-events: none; transition: opacity .12s; }
 .pad.down .pad-dot { opacity: .85; }
+.pad-priv { position: absolute; top: 48px; left: 12px; right: 12px; padding: 10px 12px 12px; border-radius: 16px; background: rgba(0,0,0,.45);
+    border: 2px solid var(--c); text-align: center; color: #fff; pointer-events: none; }
+.pad-priv-title { font-size: 18px; color: var(--c); }
+.pad-priv-row { display: flex; justify-content: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.pad-priv-item { font-size: 44px; line-height: 1; color: var(--pc, #fff); text-shadow: 0 2px 0 rgba(0,0,0,.5); }
+.pad-priv-note { margin-top: 6px; font-size: 13px; font-weight: 800; opacity: .75; }
 
 /* ---------- mixes: what kind of games a party (or the TV) deals (Mix.js) ---------- */
 .mix-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }

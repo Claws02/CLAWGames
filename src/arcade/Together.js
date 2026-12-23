@@ -147,6 +147,7 @@ export function init(show, goHome) {
     Room.on('result', r => { if (!_tvHere()) { Pad.close?.(); _force(null); _showResult(r); } });
     // The TV runs this one itself: this phone is a touchpad for its players (DESIGN §13).
     Room.on('live', L => { if (_tvHere()) return; _abortGame(); Pad.open?.(L, Room.seats().map(s => s.name), Room.seats().map((_, i) => color(i))); });
+    Room.on('priv', (seat, card) => { if (!_tvHere()) Pad.secret?.(seat, card); });
     // The room is over (the host closed it): a reload mustn't go looking for it.
     Room.on('closed', msg => { _forgetInvite(); HomeScreenTip.hideArrow(); Pad.close?.(); _banner(null); Toast.show(msg); _abortGame(); _home(); });
     Room.on('reconnecting', () => _banner('📡 Lost the host. Reconnecting… keep this screen on'));

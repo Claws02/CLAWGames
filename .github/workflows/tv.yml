@@ -4,7 +4,8 @@
 #            side-on games at 3-4 touch their own strip (qa/tvsides.js);
 #            fair timing and Tank Clash's two thumbs (qa/tvfair.js)
 # - board:   board games on the TV: whoever is up taps the whole board through
-#            a cursor, nobody else can, the board stays upright (qa/tvboard.js)
+#            a cursor, nobody else can, the board stays upright; a game with
+#            secrets shows each player's on their own phone only (qa/tvboard.js)
 # - sweep:   every multiplayer game on the TV at 2 seats (and 4 where it seats
 #            four), random touches from every phone (qa/tvsweep.js). A survey:
 #            the report and a TV picture of each game are uploaded as the
@@ -107,7 +108,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: [pig, mancala, dotsboxes, shutbox, biggrid, kelpmaze]
+        game: [pig, mancala, dotsboxes, shutbox, biggrid, kelpmaze, liarsdice, codebreaker]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -126,4 +127,5 @@ jobs:
       - name: ${{ matrix.game }} on the TV
         env:
           QA_GAME: ${{ matrix.game }}
+          QA_CAP: 420
         run: node qa/tvboard.js

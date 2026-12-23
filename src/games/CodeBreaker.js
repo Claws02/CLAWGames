@@ -10,11 +10,13 @@
 //
 // On the shared board-game base (board/Tabletop.js). Bot: guesses only codes
 // that fit every mark so far (about five guesses to crack one); lower skill
-// sometimes guesses carelessly.
+// sometimes guesses carelessly. On the TV (board/Secret.js) both codes are
+// dealt at random and each sits on its owner's phone, never on the screen.
 // ============================================================
 import { sfx, haptic } from '../claw-core/engine/AudioManager.js';
 import { extendWatchdog } from '../claw-core/minigames/MinigameManager.js';
 import { tabletop } from './board/Tabletop.js';
+import * as Secret from './board/Secret.js';
 import { IDLE_MS } from '../arcade/NoClock.js';
 
 // ── Rules ───────────────────────────────────────────────────────────────────
@@ -126,6 +128,18 @@ export function start(isBot, onWin, botSkill = 0.55) {
     pk.addEventListener('pointerdown', on); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => pk.addEventListener(t, off));
     // Against the bot, its code is set already.
     if (T.isBot) _codes[1] = randomCode();
+    // On the TV everyone sees the screen, so nobody can set a code there: both
+    // codes are dealt at random, each shown only on its owner's phone, and the
+    // cracking starts at once.
+    if (Secret.on()) {
+        _codes = [randomCode(), randomCode()];
+        _phase = 'guess'; _note = 'CODES DEALT · YOURS IS ON YOUR PHONE';
+        [0, 1].forEach(q => Secret.show(q, {
+            title: 'YOUR SECRET CODE',
+            items: _codes[q].map(k => ({ t: PALETTE[k].sym, c: PALETTE[k].hex })),
+            note: `${T.name(1 - q)} is cracking this one. You crack theirs on the TV.`,
+        }));
+    }
     if (T.isBot && _turn === 1) _turn = 0;     // the human sets theirs first
     T.face(_turn, true);
     _render();
@@ -202,7 +216,9 @@ function _render() {
     T.q('.cb-vault .lbl').textContent = far ? `${T.name(owner)}: YOUR CODE` : 'YOUR CODE';
     T.q('.cb-vault .code').innerHTML = mine ? mine.map(k => (_peek ? peg(k) : '<span class="cb-peg hide">?</span>')).join('') : '<span style="opacity:.6">not set yet</span>';
     T.q('.cb-vault').classList.toggle('far', far);
+    // On the TV the codes are on the phones, never on the screen.
     T.q('.cb-vault').style.visibility = set ? 'hidden' : 'visible';
+    T.q('.cb-vault').style.display = Secret.on() ? 'none' : '';
     // Words for whoever holds the phone: against the bot that's always the person, even on the bot's go.
     const them = _rows[1 - p], best = them.reduce((b, r) => Math.max(b, r.exact), 0);
     const plural = n => `${n} guess${n === 1 ? '' : 'es'}`;

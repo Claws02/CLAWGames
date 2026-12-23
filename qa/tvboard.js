@@ -9,6 +9,8 @@
 //   - the board never turns upside down on the TV
 //   - a tap from the player whose go it ISN'T changes nothing
 //   - the game plays to its end, the result reaches every phone, the pads come down
+//   - a game with secrets (Liar's Dice, Code Breaker): each phone shows its own
+//     player's secret, matching the game, and the TV shows neither
 //
 // usage: node qa/tvboard.js        (static server on :8140)
 //        QA_GAME=mancala node qa/tvboard.js
@@ -84,13 +86,39 @@ const CAP_S = +(process.env.QA_CAP || 240);
     });
 
     const t0 = Date.now();
-    let taps = 0, flipped = false, wrongTried = false, wrongOk = true, sawCursor = false;
+    let taps = 0, flipped = false, wrongTried = false, wrongOk = true, sawCursor = false, secretDone = false;
+    const SECRET = { liarsdice: 'LiarsDice', codebreaker: 'CodeBreaker' }[GAME];
+    // Each phone's secret card against the game's own state; the TV mustn't show it.
+    const secrets = async () => {
+        const st = await tv.evaluate(async m => {
+            const g = await import(`./src/games/${m}.js`), s = g._debugState();
+            const faces = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+            const want = m === 'LiarsDice' ? s.dice.map(d => d.slice().sort((a, b) => a - b).map(v => faces[v]).join(''))
+                : s.codes.map(c => c.map(k => g.PALETTE[k].sym).join(''));
+            const shown = m === 'LiarsDice' ? s.phase !== 'bid' || document.querySelectorAll('#minigame-layer .ld-row .bd-die').length > 0
+                : getComputedStyle(document.querySelector('#minigame-layer .cb-vault')).display !== 'none';
+            return { want, shown, phase: s.phase };
+        }, SECRET);
+        const got = await Promise.all(phones.map(p => p.evaluate(() => [...document.querySelectorAll('#pad-wrap .pad')].map(el => ({
+            seat: +el.dataset.seat, hidden: el.querySelector('.pad-priv').hidden,
+            items: [...el.querySelectorAll('.pad-priv-item')].map(i => i.textContent).join('') })))));
+        return { st, got };
+    };
     while (Date.now() - t0 < CAP_S * 1000) {
         const s = await look();
         if (s.done) break;
         if (s.flipped) flipped = true;
         // Not until the game is under way (past the rules, READY and the countdown).
         if (!s.active || !s.sel || s.up < 0) { await tv.waitForTimeout(250); continue; }
+        if (SECRET && !secretDone) {
+            secretDone = true;
+            await tv.waitForTimeout(1200);   // a resend tick, at worst, behind
+            const { st, got } = await secrets();
+            check(got.every((pads, i) => pads.length === 1 && pads[0].seat === i), 'each phone has its own pad only');
+            check(got.every((pads, i) => !pads[0].hidden && pads[0].items === st.want[i]),
+                `each phone shows its own player's secret (${got.map(p => p[0]?.items).join(' / ')} vs the game's ${st.want.join(' / ')})`);
+            check(!st.shown, `the TV shows neither secret (phase ${st.phase})`);
+        }
         if (!wrongTried) {
             // The other player taps the same spot: nothing may change.
             // Let the board settle first (a turn can still be animating in), then compare

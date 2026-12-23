@@ -12,10 +12,11 @@
 // ============================================================
 import * as Room from '../net/Room.js';
 import { MG_INFO, MG_PROFILE } from '../claw-core/config/MinigameRegistry.js';
-import { BOARD } from './TvModes.js';
+import { BOARD, SECRET } from './TvModes.js';
 
 const MOVE_MS = 33;
 let _wrap = null, _n = 0;
+const _secrets = new Map();   // seat → the newest secret card (Room 'priv'), kept for a pad not up yet
 
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const isOpen = () => !!_wrap;
@@ -29,7 +30,8 @@ export function open(live, names, colors) {
     _n = live.n;
     const info = MG_INFO[live.type] || { icon: '🎮', title: 'GAME' };
     // A board game (TvModes): the whole board, on your go only.
-    const hint = MG_PROFILE[live.type]?.control === 'dual' ? 'Your area on the TV. Two thumbs, like it\'s the game: move on the left, fire on the right.'
+    const hint = SECRET.has(live.type) ? 'Only you can see what\'s up here. Watch your ring on the TV: slide to aim, lift to tap, on your go.'
+        : MG_PROFILE[live.type]?.control === 'dual' ? 'Your area on the TV. Two thumbs, like it\'s the game: move on the left, fire on the right.'
         : !BOARD.has(live.type) ? 'Your area on the TV. Touch and drag like it\'s the game.'
         : MG_PROFILE[live.type]?.control === 'thumb' ? 'On your go, the whole board is yours: drag like it\'s the game.'
         : 'Watch your ring on the TV. Slide to aim, lift to tap. Only on your go.';
@@ -40,15 +42,51 @@ export function open(live, names, colors) {
         live.seats.map(seat => `<div class="pad" data-seat="${seat}" style="--c:${colors[seat] || '#fff'}">` +
             `<div class="pad-name bfont">${esc(names[seat] || 'Player')}</div>` +
             `<div class="pad-dot"></div>` +
+            `<div class="pad-priv" hidden></div>` +
             `<button class="pad-ready bfont">I'M READY</button>` +
             `<div class="pad-hint">${esc(hint)}</div></div>`).join('');
     document.body.appendChild(_wrap);
     // Two-thumb games (control 'dual') take a second finger on the same pad.
     const fingers = MG_PROFILE[live.type]?.control === 'dual' ? 2 : 1;
     _wrap.querySelectorAll('.pad').forEach(el => _wire(el, fingers));
+    // Secrets that came before the pad did (this round's only).
+    _secrets.forEach((card, seat) => { if (card.n === _n) _paint(seat, card); });
+}
+
+/**
+ * What only this seat's player may see (Room 'priv'): their dice, their code.
+ * Drawn from data, never as HTML: a symbol and a colour per item, and words.
+ */
+export function secret(seat, card) {
+    if (!card) return;
+    _secrets.set(seat, card);
+    if (_wrap && card.n === _n) _paint(seat, card);
+}
+const HEX = /^#[0-9a-f]{3,8}$/i;
+function _paint(seat, card) {
+    const box = _wrap?.querySelector(`.pad[data-seat="${seat}"] .pad-priv`);
+    if (!box) return;
+    box.textContent = '';
+    const title = document.createElement('div');
+    title.className = 'pad-priv-title bfont';
+    title.textContent = card.title || 'ONLY YOU CAN SEE THIS';
+    const row = document.createElement('div');
+    row.className = 'pad-priv-row';
+    (card.items || []).forEach(it => {
+        const i = document.createElement('span');
+        i.className = 'pad-priv-item';
+        i.textContent = String(it?.t ?? '');
+        if (HEX.test(String(it?.c ?? ''))) i.style.setProperty('--pc', it.c);
+        row.appendChild(i);
+    });
+    box.append(title, row);
+    if (card.note) { const n = document.createElement('div'); n.className = 'pad-priv-note'; n.textContent = card.note; box.appendChild(n); }
+    box.hidden = false;
+    try { navigator.vibrate?.(15); } catch (err) {}
 }
 
 export function close() {
+    _secrets.clear();
     if (!_wrap) return;
     _wrap.querySelectorAll('.pad').forEach(p => p._flush?.());
     _wrap.remove();

@@ -22,8 +22,9 @@ import { MG_TYPES, MG_INFO, MG_PROFILE, orientationOf } from '../claw-core/confi
 import * as Layout from '../claw-core/config/MinigameLayout.js';
 import * as Together from './Together.js';
 import { state, setPlayerCount } from '../host/ArcadeState.js';
-import { BOARD } from './TvModes.js';
+import { BOARD, SECRET } from './TvModes.js';
 import * as Turn from '../games/board/Turn.js';
+import * as Secret from '../games/board/Secret.js';
 
 const $ = id => document.getElementById(id);
 
@@ -39,8 +40,6 @@ const $ = id => document.getElementById(id);
 export const SCREEN = { sumospheres: 12, bumpercars: 12, tag: 12, musicalchairs: 12, snowball: 12, blockparty: 12, sackrace: 12 };
 export const NOT_YET = {
     sparksprint: 'one player at a time on the whole screen, with held buttons (TV_GAMES.md)',
-    liarsdice: 'each player\'s dice are secret: the TV shows the table, the phone shows your dice (TV_GAMES.md)',
-    codebreaker: 'each player\'s code is secret: the TV shows the guesses, the phone shows your code (TV_GAMES.md)',
 };
 /** How many seats `type` has on the TV (0: the TV doesn't run it). */
 export function seatsOn(type) {
@@ -69,7 +68,8 @@ let _on = null;                  // { type, n, done, targets: Map(seat → eleme
 /** Can the TV run `type` for this room now? */
 export function fits(type, n = Room.seats().length) {
     const seats = MG_PROFILE[type]?.seats || [2, 2];
-    return n >= seats[0] && n <= _maxOn(type) && !!Room.liveReady?.();
+    // A game with secrets needs every phone to show its player's (an older build can't).
+    return n >= seats[0] && n <= _maxOn(type) && !!Room.liveReady?.() && (!SECRET.has(type) || !!Room.privReady?.());
 }
 /** The live games this room could be dealt. */
 export const pool = () => (_roster(), GAMES.filter(t => fits(t)));
@@ -100,6 +100,8 @@ export function play(type, onDone, { force = false } = {}) {
     _on = { type, n, done: false, targets: new Map(), down: new Map(), onDone, launched: false, early: new Set(),
             board: BOARD.has(type), drag: MG_PROFILE[type]?.control === 'thumb', last: new Map() };
     Turn.clear();
+    // Secrets (a player's dice, their code) go to that player's phone only.
+    if (SECRET.has(type)) Secret.attach((seat, card) => Room.sendPriv?.(seat, card));
     document.body.classList.add('tv-live');
     if (_on.board) _cursors(seats, colors);
     $('arcade').hidden = true;
@@ -159,6 +161,7 @@ function _tidy() {
     document.body.classList.remove('tv-live');
     document.getElementById('tv-cursors')?.remove();
     Turn.clear();
+    Secret.attach(null);
 }
 
 // ---- board games: a cursor per player, the whole board for whoever is up ----------

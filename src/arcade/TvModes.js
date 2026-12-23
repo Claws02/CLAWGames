@@ -11,4 +11,8 @@
 export const BOARD = new Set([
     'yatzy', 'shutbox', 'pig', 'dotsboxes', 'mancala', 'tidelines', 'biggrid', 'hotdice',
     'clawrace', 'kelpmaze', 'animalstack', 'memorymatch', 'fourinarow', 'brainrot',
+    'liarsdice', 'codebreaker',
 ]);
+// Games with a secret per player (board/Secret.js): the TV shows the table, each
+// phone shows only its own player's secret. They need every phone to show it.
+export const SECRET = new Set(['liarsdice', 'codebreaker']);
