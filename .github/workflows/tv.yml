@@ -1,0 +1,88 @@
+# TV mode: does every game run on the TV, with the phones as touchpads?
+#
+# - tvlive:  Sumo Spheres end to end on the TV (qa/tvlive.js, qa/tvlive-12.js)
+# - sweep:   every multiplayer game on the TV at 2 seats (and 4 where it seats
+#            four), random touches from every phone (qa/tvsweep.js). A survey:
+#            the report and a TV picture of each game are uploaded as the
+#            "tvsweep-N" artifacts. It reports; it doesn't fail the run.
+#
+# Runs on PRs that touch TV code, on pushes to claude/tv-* branches, and by
+# hand from the Actions tab.
+name: TV mode
+
+on:
+  pull_request:
+    paths:
+      - 'src/arcade/TvLive.js'
+      - 'src/arcade/TvHost.js'
+      - 'src/arcade/Pad.js'
+      - 'src/net/Room.js'
+      - 'src/games/board/**'
+      - 'src/claw-core'
+      - 'qa/tv*.js'
+      - '.github/workflows/tv.yml'
+  push:
+    branches: ['claude/tv-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Static server
+        run: |
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+      - name: Every game on the TV (shard ${{ matrix.shard }} of 6)
+        env:
+          QA_SHARD: ${{ matrix.shard }}/6
+          QA_OUT: tvsweep-out
+          QA_CAP: '60'
+        run: node qa/tvsweep.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tvsweep-${{ matrix.shard }}
+          path: tvsweep-out
+          retention-days: 14
+
+  tvlive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Static server
+        run: |
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+      - name: Sumo Spheres on the TV, 2 phones and 12
+        run: |
+          node qa/tvlive.js
+          node qa/tvlive-12.js
