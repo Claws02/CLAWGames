@@ -24,7 +24,7 @@ Before this work, Sumo was the only game the TV ran. Every other TV round was a 
 | **Board games, words upside down (2)** | Four in a Row, Memory Match | **The TV runs them** (PR 1b), the board-game way, with the second player's words upright (claw-core #51). |
 | **Two thumbs (1)** | Tank Clash | **The TV runs it** (PR 3): the phone's pad takes two fingers, each its own pointer on the TV (move on the left, fire on the right). |
 | **A pick that must stay hidden (1)** | Shell Game | **The TV runs it** (PR 1b, claw-core #51): on a TV a pick dims all three buttons until the reveal. Proof below of why it couldn't as it was. |
-| **Secrets (2)** | Liar's Dice, Code Breaker | **Can't** (proof below). Other way: PR 4. |
+| **Secrets (2)** | Liar's Dice, Code Breaker | **Can't** as one screen (proof below). **Other way, done (PR 4):** the TV shows the table, each phone shows only its own dice or code. |
 | **Phone-only (4)** | Trivia, Higher or Lower, Stop the Clock, Sparkwright Sprint | **Can't through the touchpad** (proof below). Other way: PR 6. |
 
 ### Board games: why the touchpad alone fails, and the change
@@ -42,7 +42,7 @@ Every player picks a cup at the same moment, and "your pick is secret until you 
 
 ### Liar's Dice and Code Breaker: proof, and the other way
 
-Liar's Dice needs each player to see their own five dice and nobody else's. Code Breaker needs each player to set and keep a code the other can't see. A TV is one picture the whole room sees: any pixel that shows your dice or your code shows it to everyone, so no layout on the TV keeps the secret. (On one phone the games manage with HOLD TO PEEK while the other looks away; on a TV the other player can't look away from their own screen.) **Other way, same outcome:** the TV shows the table (cups, bids, the reveal; the guess rows and their marks), and each phone shows only its owner's dice or code plus the buttons for their go. That needs a private message from the TV to one phone, which Room doesn't have yet.
+Liar's Dice needs each player to see their own five dice and nobody else's. Code Breaker needs each player to set and keep a code the other can't see. A TV is one picture the whole room sees: any pixel that shows your dice or your code shows it to everyone, so no layout on the TV keeps the secret. (On one phone the games manage with HOLD TO PEEK while the other looks away; on a TV the other player can't look away from their own screen.) **Other way, same outcome:** the TV shows the table (cups, bids, the reveal; the guess rows and their marks), and each phone shows only its owner's dice or code plus the buttons for their go. **Done (PR 4):** Room `PRIV` sends a card from the TV to one phone only (kept and sent again every tick, so a phone that blinks off gets it back), drawn on that player's pad from data, never as HTML (`board/Secret.js` is how a game asks). Liar's Dice on the TV: both cups stay shut, no HOLD TO PEEK, each player's dice go to their phone every round, bids through the board-game cursor. Code Breaker on the TV: nobody can set a code where everyone can see it, so both codes are dealt at random, each shown only on its owner's phone, and the guessing starts at once (my default; on one phone you still set your own). A phone on an older build can't show a secret, so the TV doesn't deal these two to a room with one.
 
 ### Phone-only games: proof, and the other way
 
@@ -66,6 +66,6 @@ Caleb asked (Dec 23) for more games that seat twelve. Sumo Spheres did already. 
    PR 1c: Bumper Cars, Tag, Musical Chairs, Snowball Fight, Block Party and Sack Race seat 12 on a TV (claw-core #52 first).
 2. PR 2: board games (cursor, whole board for whoever's up, upright): 12 now, Four in a Row and Memory Match with PR 1b.
 3. PR 3: Tank Clash's two-finger pad and equal timing for the who-tapped-first games (`claude/tv-two-thumbs`). Shell Game's hidden picks came in PR 1b.
-4. PR 4: Liar's Dice and Code Breaker with private phones.
+4. PR 4: Liar's Dice and Code Breaker with private phones (`claude/tv-secrets`).
 5. PR 5: big rooms take turns in 2- and 4-seat games.
 6. PR 6: Trivia, Higher or Lower, Stop the Clock on the TV; Sparkwright's TV race board.
