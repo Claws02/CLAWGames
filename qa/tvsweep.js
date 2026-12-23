@@ -61,7 +61,7 @@ const NAMES = ['Ann', 'Bob', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo
     for (const run of mine) {
         const r = await one(browser, run).catch(e => ({ ...run, fatal: String(e.message || e).slice(0, 300) }));
         report.push(r);
-        console.log(`${r.type.padEnd(14)} n=${r.n} started=${!!r.started} relayed=${r.relayed || '-'} ended=${r.ended || '-'} ` +
+        console.log(`${r.type.padEnd(14)} n=${r.n} started=${!!r.started} relayed=${r.relayed || '-'} playing=${r.playing || "-"} ended=${r.ended || "-"} ` +
             `errors=${(r.errors || []).length}${r.fatal ? ' FATAL ' + r.fatal : ''}`);
         fs.writeFileSync(path.join(OUT, `report-${SHARD}.json`), JSON.stringify(report, null, 1));
     }
@@ -115,13 +115,18 @@ async function one(browser, run) {
 
         // Random touches on every pad until the game ends or the cap.
         const t0 = Date.now();
-        let shotTaken = false, k = 0;
+        // The picture: 8 s into play (past the rules, the READYs and the countdown,
+        // which take longer with twelve phones), or at 30 s whatever is up.
+        let shotTaken = false, k = 0, playAt = 0;
         while (Date.now() - t0 < CAP_S * 1000) {
-            if (await tv.evaluate(() => window.__liveDone !== undefined)) break;
+            const st = await tv.evaluate(() => ({ done: window.__liveDone !== undefined, on: !!window.__claw.state.mgActive }));
+            if (st.done) break;
+            if (st.on && !playAt) playAt = Date.now();
             await Promise.all(phones.map((p, i) => touch(p, (k + i) % 3)));
             k++;
-            if (!shotTaken && Date.now() - t0 > 12000) { shotTaken = true; await picture(tv, run); }
+            if (!shotTaken && ((playAt && Date.now() - playAt > 8000) || Date.now() - t0 > 30000)) { shotTaken = true; await picture(tv, run); }
         }
+        res.playing = playAt ? `${Math.round((playAt - t0) / 1000)}s` : 'never';
         const secs = Math.round((Date.now() - t0) / 1000);
         const done = await tv.evaluate(() => window.__liveDone);
         res.ended = done !== undefined ? `${secs}s${done ? '' : ' (no result)'}` : `no (cap ${CAP_S}s)`;
