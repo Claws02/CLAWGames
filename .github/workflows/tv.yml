@@ -1,6 +1,7 @@
 # TV mode: does every game run on the TV, with the phones as touchpads?
 #
-# - tvlive:  Sumo Spheres end to end on the TV (qa/tvlive.js, qa/tvlive-12.js)
+# - tvlive:  Sumo Spheres end to end on the TV (qa/tvlive.js, qa/tvlive-12.js);
+#            side-on games at 3-4 touch their own strip (qa/tvsides.js)
 # - sweep:   every multiplayer game on the TV at 2 seats (and 4 where it seats
 #            four), random touches from every phone (qa/tvsweep.js). A survey:
 #            the report and a TV picture of each game are uploaded as the
@@ -94,3 +95,4 @@ jobs:
         run: |
           node qa/tvlive.js
           node qa/tvlive-12.js
+          node qa/tvsides.js

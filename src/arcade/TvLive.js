@@ -157,13 +157,15 @@ export function abort() {
 }
 
 // ---- the touch relay ---------------------------------------------------------------
-// The seat's area on the TV: its zone, or for a two-player game held on its
-// side, its half (slot 0 on the right), as StageKit.touch reads it.
+// The seat's area on the TV: its zone, or for a game held on its side, its
+// strip of the width (slot 0 on the right), as StageKit.touch reads it.
 function _area(seat) {
     const L = $('minigame-layer').getBoundingClientRect();
-    if (_on.n === 2 && orientationOf(_on.type) === 'sideon') {
-        const w = L.width / 2;
-        return { x: L.left + (seat === 0 ? w : 0), y: L.top, w, h: L.height };
+    // A side-on game (Block Party, Sack Race…) gives each seat a strip of the
+    // width, slot 0 on the right (StageKit.touch's split 'x'): a half each at two.
+    if (orientationOf(_on.type) === 'sideon') {
+        const w = L.width / _on.n;
+        return { x: L.left + (_on.n - 1 - seat) * w, y: L.top, w, h: L.height };
     }
     const z = Layout.zonesFor(_on.n, L.width, L.height)[seat];
     return z ? { x: L.left + z.rect.x, y: L.top + z.rect.y, w: z.rect.w, h: z.rect.h } : { x: L.left, y: L.top, w: L.width, h: L.height };
