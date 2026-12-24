@@ -163,6 +163,7 @@ export const seats = () => _seats.map(s => ({ name: s.name, char: s.char || null
 export const mySeat = () => seats().findIndex(s => s.me);
 export const mySeats = () => seats().map((s, i) => (s.me ? i : -1)).filter(i => i >= 0);
 const _live = () => _seats.filter(s => !s.away);
+const _meAway = () => _seats.some(s => _isMe(s) && s.away);
 /** The seats on the same phone as seat i (itself included). */
 export const phoneOf = i => (_seats[i] ? _seats.map((s, k) => (s.peer === _seats[i].peer ? k : -1)).filter(k => k >= 0) : []);
 /** Does some phone carry more than one player (pass the phone)? */
@@ -775,6 +776,8 @@ function _clientTick() {
         if (!(_status === 'refused' && _refusal !== 'full')) _hello(_hostPeer || undefined);
         return;
     }
+    // Seated, but the host still shows this phone away (the hello above was lost): again.
+    if (_hostPeer && _meAway()) _hello(_hostPeer);
     // Scored, and no result yet: ask (sending the scores again, in case they were lost).
     if (_hostPeer && _phase() === 'scored') _send(MSG.SYNC, { n: _cur.n, scores: _sent }, _hostPeer);
 }
@@ -826,6 +829,10 @@ function _onRoster(m, peer) {
     const seated = mySeat() >= 0;
     if (seated) _status = 'seated';
     else if (_status === 'seated') { _status = 'seeking'; _hello(_hostPeer); }
+    // The host shows this phone away, yet this phone never lost the host: only the host's side
+    // of the link dropped and came back under the same id (WebRTC can do that after a relay
+    // outage), so nothing here said hello again. Say it now, or the seat stays away for good.
+    if (seated && _meAway()) _hello(_hostPeer);
     // The round this phone was in is gone (the host reloaded mid-round): back to the room.
     if (_cur && m.round !== undefined && ['card', 'ready', 'playing', 'scored'].includes(_phase())
         && m.round !== _cur.n && (m.last || 0) < _cur.n) {
