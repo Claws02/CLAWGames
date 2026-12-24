@@ -9,6 +9,10 @@
 //   start(isBot, onWin, botSkill)   contract: onWin(winner, payouts?, standings) once
 //   soloScore()                     banked score for SoloArena (higher = better)
 //
+// On the TV (board/Secret.js on): the run is on the big screen and whoever is
+// up drives it with their phone as a controller (TvLive relays its keys, only
+// for the player whose go it is: board/Turn.js); each phone is told whose go it is.
+//
 // Score = round((CAP − seconds) × 10), 0 for a run that never finishes.
 // Bots replay the solver's tape for the level (levels/tapes.js) and are
 // handicapped by skill: reported time × (1 + (1 − skill) × 0.8).
@@ -22,6 +26,8 @@ import * as Solo from '../../claw-core/minigames/SoloArena.js';
 import { LEVELS } from './levels/index.js';
 import { TAPES } from './levels/tapes.js';
 import { createGame } from './Game.js';
+import * as Turn from '../board/Turn.js';
+import * as Secret from '../board/Secret.js';
 
 const CAP_S = 60;               // a run slower than this scores 0
 const TURN_WALL_MS = 75000;     // wall-clock backstop per turn (pauses, a phone left down)
@@ -86,14 +92,27 @@ function _turn(i) {
     const slot = _slots[i];
     const bot = !_solo && MM.isBotSlot(slot);
     MM.extendWatchdog?.(TURN_WALL_MS + 30000);
-    const who = _solo ? 'YOUR SHIFT' : `P${slot + 1}${bot ? ' · BOT' : ''}`;
+    const tv = Secret.on();
+    const name = _name(slot);
+    const who = _solo ? 'YOUR SHIFT' : tv ? `${name}'S SHIFT` : `P${slot + 1}${bot ? ' · BOT' : ''}`;
+    // On the TV: this player's phone is the controller now; everyone else watches.
+    if (tv) {
+        Turn.set(slot);
+        _slots.forEach(s => Secret.show(s, s === slot
+            ? { title: 'YOUR SHIFT!', items: [], note: 'Your buttons drive your engineer on the TV. ◀ ▶ to run, JUMP, TOOL at a bench.' }
+            : { title: `${name} IS RUNNING`, items: [], note: 'Watch the TV. Your go comes.' }));
+    }
     const col = SEAT_COLOR[slot] || '#d8ecff';
     const intro = `<div style="color:${col};font-size:28px;letter-spacing:.14em;font-weight:700">${who}</div>
         <div style="margin-top:10px;color:#ffcf3d;letter-spacing:.1em">${_level.name.toUpperCase()}</div>
         <div style="margin-top:8px;font-size:13px;line-height:1.5;color:#9fbad3">${_level.brief}</div>
         <div style="margin-top:8px;font-size:12px;color:#6f8fae">Par ${_level.par.seconds}s · fastest to the exit wins</div>`;
-    _card(intro, bot ? null : (_solo || i === 0 ? 'START' : `PASS TO P${slot + 1} · START`), () => _run(i, slot, bot), bot ? 1400 : null);
+    // On the TV nobody can tap the card: it goes by itself.
+    _card(intro, bot || tv ? null : (_solo || i === 0 ? 'START' : `PASS TO P${slot + 1} · START`), () => _run(i, slot, bot), bot ? 1400 : tv ? 4000 : null);
 }
+
+// A seat's name on the TV (where every seat is a person with a phone), P1… elsewhere.
+const _name = slot => (Secret.on() ? String(state.players?.[MM.seatFor?.(slot) ?? slot]?.name || `P${slot + 1}`).toUpperCase().replace(/[&<>"']/g, '') : `P${slot + 1}`);
 
 function _run(i, slot, bot) {
     if (_done) return;
@@ -137,16 +156,17 @@ function _finish() {
     const winners = _slots.filter((s, k) => scores[k] === top);
     const winner = top === 0 || winners.length > 1 ? -1 : winners[0];
     state.mgActive = false;
-    const rows = _slots.map(s => `<div style="color:${SEAT_COLOR[s]}">P${s + 1}  ${_times[s] == null ? 'DNF' : _times[s].toFixed(2) + ' s'}</div>`).join('');
-    _card(`<div style="font-size:22px;letter-spacing:.12em;color:#3dffa2">${winner < 0 ? 'DRAW' : `P${winner + 1} WINS`}</div><div style="margin-top:10px;line-height:1.7">${rows}</div>`, null, () => {}, null);
+    const rows = _slots.map(s => `<div style="color:${SEAT_COLOR[s] || '#d8ecff'}">${_name(s)}  ${_times[s] == null ? 'DNF' : _times[s].toFixed(2) + ' s'}</div>`).join('');
+    _card(`<div style="font-size:22px;letter-spacing:.12em;color:#3dffa2">${winner < 0 ? 'DRAW' : `${_name(winner)} WINS`}</div><div style="margin-top:10px;line-height:1.7">${rows}</div>`, null, () => {}, null);
     const n = document.getElementById('mg-neutral');
-    if (n) n.textContent = winner < 0 ? 'DRAW!' : `P${winner + 1} WINS!`;
+    if (n) n.textContent = winner < 0 ? 'DRAW!' : `${_name(winner)} WINS!`;
     try { Audio.sfx(winner < 0 ? 'land_bad' : 'mg_win'); } catch (e) {}
     _after(() => { _destroy(); _onWin(winner, undefined, scores); }, 1800);
 }
 
 function _destroy() {
     _done = true;
+    Turn.clear();
     _timers.forEach(clearTimeout); _timers.length = 0;
     try { _game?.destroy(); } catch (e) {}
     _game = null;

@@ -219,7 +219,11 @@ function _paint() {
 // The TV's mix (Mix.js): which kind of games its wheel deals, kept on this device.
 const _mix = Mix.create('tv');
 // Every game the room could be dealt now: phone games, plus the games the TV runs itself when the room fits them (§13).
-const _base = () => [...(Together.fairPool ? Together.fairPool(GAMES) : GAMES.slice()), ...(TvLive.pool ? TvLive.pool() : [])];
+// TV first: a game the TV can run for this room is dealt on the TV, and the
+// phones play their own copy only of the games the TV doesn't run (yet).
+const _onTv = type => (TvLive.fits ? TvLive.fits(type) : false);
+const _base = () => [...(TvLive.pool ? TvLive.pool() : []),
+    ...(Together.fairPool ? Together.fairPool(GAMES) : GAMES.slice()).filter(t => !_onTv(t))];
 function _pool() {
     const games = _mix.filter(_base());
     const left = games.filter(t => !_played.includes(t));
@@ -234,9 +238,9 @@ function spin(auto = false) {
     if (Room.seats().length < 2) return Toast.show('Need at least 2 players to spin.');
     _show('wheel', false);
     Wheel.open(type => {
-        if (_played.length >= GAMES.length) _played = [];
+        if (_played.length >= _base().length) _played = [];
         // A game the TV runs: on the big screen, the phones are touchpads. Room's RESULT paints the result.
-        if (TvLive.GAMES?.includes(type)) {
+        if (_onTv(type)) {
             _played.push(type);
             return TvLive.play(type, r => { if (!r) { Toast.show('Couldn\'t start that one. Spin again!'); _show('tvroom', false); _paint(); } });
         }
@@ -303,7 +307,7 @@ function _paintResult(r) {
     $('tvx-title').textContent = r.winner < 0 ? 'A TIE!' : `${r.names[r.winner]} WINS!`;
     const d = r.drinks;
     _rows($('tvx-rows'), r.names, {
-        place: _places(r.scores).map(p => MEDALS[p] || p + 1),
+        place: _places(r.scores).map((p, i) => (r.sat && !r.sat.includes(i) ? '👀' : MEDALS[p] || p + 1)),
         pts: r.totals.map((t, i) => `${t}<small>${r.live ? '' : `${r.scores[i]} pts · `}+${r.pay[i]}${d ? ` · 🍺 ${d.sips[i]}` : ''}</small>`),
     });
     const box = $('tvx-drinks');

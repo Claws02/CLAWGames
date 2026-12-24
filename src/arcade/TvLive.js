@@ -18,51 +18,136 @@
 // ============================================================
 import * as Room from '../net/Room.js';
 import * as MinigameManager from '../claw-core/minigames/MinigameManager.js';
-import { MG_PROFILE, orientationOf } from '../claw-core/config/MinigameRegistry.js';
+import { MG_TYPES, MG_INFO, MG_PROFILE, MG_PARALLEL, orientationOf } from '../claw-core/config/MinigameRegistry.js';
 import * as Layout from '../claw-core/config/MinigameLayout.js';
 import * as Together from './Together.js';
 import { state, setPlayerCount } from '../host/ArcadeState.js';
+import { BOARD, SECRET, QUIZ, RELAY } from './TvModes.js';
+import * as Turn from '../games/board/Turn.js';
+import * as Secret from '../games/board/Secret.js';
+import * as Toast from './Toast.js';
 
 const $ = id => document.getElementById(id);
 
-/** The games the TV can run, and how many each seats on the TV (claw-core's screen mode). */
-export const TV_SEATS = { sumospheres: 12 };
-export const GAMES = Object.keys(TV_SEATS);
-// A claw-core without screen mode (an older pin) seats four, upright or not.
-const _maxOn = type => (Layout.setScreen ? TV_SEATS[type] || 4 : 4);
+// ---- which games the TV runs (docs/TV_GAMES.md has the table and the reasons) ----
+//
+// Every game that plays on one shared screen runs on the TV the same way: the
+// game never knows its touches come from phones. Three kinds don't run here yet,
+// each for a reason a relayed touch can't fix:
+//   SCREEN   built for claw-core's screen mode: upright at any count, up to 12.
+//   NOT_YET  not on the TV yet, each with why (docs/TV_GAMES.md says what comes).
+// Everything else seats what it seats on one phone (at most four), upright
+// because claw-core's screen mode turns no seat round.
+export const SCREEN = { sumospheres: 12, bumpercars: 12, tag: 12, musicalchairs: 12, snowball: 12, blockparty: 12, sackrace: 12 };
+export const NOT_YET = {
+};
+/** How many seats `type` has on the TV (0: the TV doesn't run it). */
+export function seatsOn(type) {
+    if (NOT_YET[type] || !MG_INFO[type]) return 0;
+    // A quiz (otherwise one player per phone) seats the whole room: answers are on the phones.
+    if (QUIZ.has(type)) return 12;
+    if (MG_INFO[type].onlineOnly) return 0;
+    const max = MG_PROFILE[type]?.seats?.[1] || 2;
+    // A claw-core without screen mode (an older pin) seats four, upright or not.
+    return Layout.setScreen && SCREEN[type] ? SCREEN[type] : Math.min(max, 4);
+}
+/** The games the TV can run, and how many each seats on the TV. Filled on first
+ *  use, once CLAWGames' own games have joined the roster (src/games/index.js). */
+export const TV_SEATS = {};
+export const GAMES = [];
+function _roster() {
+    if (GAMES.length) return;
+    MG_TYPES.forEach(t => { const n = seatsOn(t); if (n) { TV_SEATS[t] = n; GAMES.push(t); } });
+}
+/** Does the TV run `type` (at some seat count)? */
+export const runs = type => (_roster(), !!TV_SEATS[type]);
+const _maxOn = type => (_roster(), TV_SEATS[type] || 0);
 const RULES_MS = 4500;           // the rules card, read on the TV
-const PID0 = 7100;               // synthetic pointer ids: one per seat
+const PID0 = 7100;               // synthetic pointer ids: one per seat (and finger)
+const FINGER2 = 20;              // a seat's second thumb: pointer PID0 + seat + 20
 
 let _on = null;                  // { type, n, done, targets: Map(seat → element), down: Map(seat → {x, y}) }
 
-/** Can the TV run `type` for this room now? */
+// ---- big rooms: taking turns -------------------------------------------------------
+// A room bigger than a game seats still gets it, and the players who've sat out
+// most play while the rest watch: as long as only one sits out, or the game
+// seats four or more (a two-player game for a room of eight is a long wait).
+// A game the phones can all play at once (MG_PARALLEL) goes to the phones
+// instead, where nobody waits.
+const _turns = new Map();   // player name → { played, last } on this TV
+let _deal = 0;
+/** Would `type` seat a turn of this room? (how many play; 0: it can't) */
+export function seatsFor(type, n = Room.seats().length) {
+    const min = MG_PROFILE[type]?.seats?.[0] || 2, cap = _maxOn(type);
+    if (!cap || n < min) return 0;
+    if (n <= cap) return n;
+    if (MG_PARALLEL.includes(type)) return 0;
+    return cap >= 4 || n === cap + 1 ? cap : 0;
+}
+/** Which room seats play `type` now: the k who've played least, longest ago first. */
+export function pickSeats(k, seats = Room.seats()) {
+    const idx = seats.map((_, i) => i);
+    if (k >= idx.length) return idx;
+    const rec = i => _turns.get(seats[i].name) || { played: 0, last: 0 };
+    const rnd = new Map(idx.map(i => [i, Math.random()]));
+    return idx.sort((a, b) => rec(a).played - rec(b).played || rec(a).last - rec(b).last || rnd.get(a) - rnd.get(b))
+        .slice(0, k).sort((a, b) => a - b);
+}
+function _played(sat, seats) {
+    _deal++;
+    sat.forEach(i => { const name = seats[i].name, r = _turns.get(name) || { played: 0, last: 0 }; _turns.set(name, { played: r.played + 1, last: _deal }); });
+}
+
+/** Can the TV run `type` for this room now (everyone, or by turns)? */
 export function fits(type, n = Room.seats().length) {
-    const seats = MG_PROFILE[type]?.seats || [2, 2];
-    return GAMES.includes(type) && n >= seats[0] && n <= _maxOn(type) && !!Room.liveReady?.();
+    // A game with secrets needs every phone to show its player's (an older build can't).
+    // A quiz needs every phone to show its answer buttons.
+    return seatsFor(type, n) >= 2 && !!Room.liveReady?.() && (!SECRET.has(type) || !!Room.privReady?.()) && (!QUIZ.has(type) || !!Room.askReady?.()) && (!RELAY.has(type) || !!Room.keysReady?.());
 }
 /** The live games this room could be dealt. */
-export const pool = () => GAMES.filter(t => fits(t));
+export const pool = () => (_roster(), GAMES.filter(t => fits(t)));
 export const playing = () => !!_on;
+/** The room seats in the game on now, by game player (probes). */
+export const seated = () => (_on ? _on.sat.slice() : []);
 
 /**
  * Run `type` on the TV for every seat. onDone(result) after Room has sent the
  * RESULT (or with null if it could not start).
  */
-export function play(type, onDone) {
-    if (_on || !Room.startLive?.(type)) { onDone?.(null); return false; }
-    const seats = Room.seats(), n = seats.length;
+export function play(type, onDone, { force = false } = {}) {
+    // Only a game the TV runs, for a room it seats (a wrong deal fails clean).
+    // force (probes: qa/tvsweep.js surveys every game): any game, at what it seats on a phone.
+    const cap = force ? (QUIZ.has(type) ? 12 : Layout.setScreen && SCREEN[type] ? SCREEN[type] : Math.min(MG_PROFILE[type]?.seats?.[1] || 2, 4)) : _maxOn(type);
+    const room = Room.seats(), want = room.length;
+    // The whole room, or (a bigger room than the game seats) a turn of it.
+    const k = force ? (want <= cap ? want : 0) : seatsFor(type, want);
+    const sat = k >= 2 ? pickSeats(k, room) : null;
+    if (_on || !sat || !Room.startLive?.(type, sat.length < want ? sat : null)) { onDone?.(null); return false; }
+    _played(sat, room);
+    // Game player i is room seat sat[i].
+    const seats = sat.map(i => room[i]), n = seats.length, turn = n < want;
     // Every seat upright, and room for twelve (off again when the game ends).
     Layout.setScreen?.(true);
-    setPlayerCount(n, _maxOn(type));
+    setPlayerCount(n, cap);
     const colors = Together.NET_COLORS || [];
     seats.forEach((s, i) => {
         const p = state.players[i];
         p.name = s.name; p.isBot = false;
         if (s.char) p.charType = s.char;
-        // Seats past the table's four take the room's colours, as on the TV's rows.
-        if (i >= 4 && colors[i]) { p.hex = colors[i]; p.color = parseInt(colors[i].slice(1), 16); }
+        // Each player in their room colour (their phone's pad is in it): the table's
+        // own colours are the room's first four, so only a turn or seats past four differ.
+        const c = colors[sat[i]];
+        if ((turn || i >= 4) && c) { p.hex = c; p.color = parseInt(c.slice(1), 16); }
     });
-    _on = { type, n, done: false, targets: new Map(), down: new Map(), onDone, launched: false, early: new Set() };
+    _on = { type, n, sat, done: false, targets: new Map(), down: new Map(), onDone, launched: false, early: new Set(),
+            board: BOARD.has(type), quiz: QUIZ.has(type), relay: RELAY.has(type), keys: new Map(), drag: MG_PROFILE[type]?.control === 'thumb', last: new Map() };
+    Turn.clear();
+    // A turn: say on the TV who's up (their phones turn into pads; the rest are told to watch).
+    if (turn) Toast.show?.(`${seats.map(s => s.name).join(', ')} play this one. Everyone else watches.`);
+    // Secrets (a player's dice, their code) go to that player's phone only.
+    if (SECRET.has(type) || QUIZ.has(type) || RELAY.has(type)) Secret.attach((g, card) => Room.sendPriv?.(sat[g], card), g => fairness.oneWay(sat[g]));
+    document.body.classList.add('tv-live');
+    if (_on.board) _cursors(seats);
     $('arcade').hidden = true;
     MinigameManager.triggerStandalone(type, false, n, {
         bots: seats.map(() => false),
@@ -95,10 +180,11 @@ function _end(winnerId, standings) {
     const on = _on;
     if (!on || on.done) return;
     on.done = true;
-    // Let go of anything still held, so no stale pointer outlives the game.
+    // Let go of anything still held, so no stale pointer or key outlives the game.
     on.targets.forEach((el, seat) => _fire(el, 'pointerup', seat, on.down.get(seat) || { x: 0, y: 0 }));
+    _keysFor(on, -2);
     _on = null;
-    Layout.setScreen?.(false);
+    _tidy();
     $('arcade').hidden = false;
     const r = Room.endLive?.(winnerId, standings) || null;
     on.onDone?.(r);
@@ -107,21 +193,98 @@ function _end(winnerId, standings) {
 /** Abandon the game (the room closed): no result. */
 export function abort() {
     if (!_on) return;
+    _keysFor(_on, -2);
     _on.done = true;
     _on = null;
     try { MinigameManager.forceEndMinigame(); } catch (e) {}
-    Layout.setScreen?.(false);
+    _tidy();
     $('arcade').hidden = false;
 }
 
+// Screen mode off, the cursors down, the turn forgotten.
+function _tidy() {
+    Layout.setScreen?.(false);
+    document.body.classList.remove('tv-live');
+    document.getElementById('tv-cursors')?.remove();
+    Turn.clear();
+    Secret.attach(null);
+}
+
+// ---- board games: a cursor per player, the whole board for whoever is up ----------
+function _cursors(seats) {
+    document.getElementById('tv-cursors')?.remove();
+    const box = document.createElement('div');
+    box.id = 'tv-cursors';
+    seats.forEach((s, i) => {
+        const c = document.createElement('div');
+        c.className = 'tv-cur';
+        c.dataset.seat = i;
+        c.style.setProperty('--c', state.players[i]?.hex || '#fff');
+        c.innerHTML = `<i></i><b>${String(s.name || 'P' + (i + 1)).replace(/[&<>"]/g, '')}</b>`;
+        box.appendChild(c);
+    });
+    document.body.appendChild(box);
+}
+function _cursor(seat, p, how) {
+    const c = document.querySelector(`#tv-cursors .tv-cur[data-seat="${seat}"]`);
+    if (!c) return;
+    clearTimeout(c._hide);
+    c.style.transform = `translate(${p.x}px, ${p.y}px)`;
+    c.classList.toggle('on', how !== 'gone');
+    c.classList.toggle('down', how === 'down');
+    c.classList.toggle('wait', !_mayAct(seat));
+    if (how === 'up') c._hide = setTimeout(() => c.classList.remove('on'), 1400);
+}
+/** May `seat` play now? Whoever's go it is (board/Turn.js); anyone when nobody's is set. */
+function _mayAct(seat) {
+    const up = Turn.seat();
+    return up < 0 || up === seat;
+}
+/** A tap where the finger lifted: what a thumb on one phone would do there. */
+function _tapAt(seat, p) {
+    const el = document.elementFromPoint(p.x, p.y);
+    if (!el) return;
+    _fire(el, 'pointerdown', seat, p);
+    _fire(el, 'pointerup', seat, p);
+    try { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y })); } catch (e) {}
+}
+function _boardPad(on, seat, k, p) {
+    on.last.set(seat, p);
+    if (!on.drag) {
+        // Tap games: aim with the finger down, tap where it lifts.
+        _cursor(seat, p, k === 'up' ? 'up' : 'down');
+        if (k === 'up' && _mayAct(seat)) _tapAt(seat, p);
+        return;
+    }
+    // Drag games: the drag goes straight through for whoever is up.
+    _cursor(seat, p, k === 'up' ? 'up' : 'down');
+    if (k === 'down') {
+        if (!_mayAct(seat)) return;
+        const el = document.elementFromPoint(p.x, p.y);
+        if (!el) return;
+        on.targets.set(seat, el); on.down.set(seat, p);
+        _fire(el, 'pointerdown', seat, p);
+    } else {
+        const el = on.targets.get(seat);
+        if (!el) return;
+        on.down.set(seat, p);
+        _fire(el, k === 'up' ? 'pointerup' : 'pointermove', seat, p);
+        if (k === 'up') on.targets.delete(seat);
+    }
+}
+
 // ---- the touch relay ---------------------------------------------------------------
-// The seat's area on the TV: its zone, or for a two-player game held on its
-// side, its half (slot 0 on the right), as StageKit.touch reads it.
+// The seat's area on the TV: its zone, or for a game held on its side, its
+// strip of the width (slot 0 on the right), as StageKit.touch reads it.
 function _area(seat) {
     const L = $('minigame-layer').getBoundingClientRect();
-    if (_on.n === 2 && orientationOf(_on.type) === 'sideon') {
-        const w = L.width / 2;
-        return { x: L.left + (seat === 0 ? w : 0), y: L.top, w, h: L.height };
+    // A board game: the whole board is everybody's (only whoever is up can tap).
+    if (_on.board) return { x: L.left, y: L.top, w: L.width, h: L.height };
+    // A side-on game (Block Party, Sack Race…) gives each seat a strip of the
+    // width, slot 0 on the right (StageKit.touch's split 'x'): a half each at two.
+    if (orientationOf(_on.type) === 'sideon') {
+        const w = L.width / _on.n;
+        return { x: L.left + (_on.n - 1 - seat) * w, y: L.top, w, h: L.height };
     }
     const z = Layout.zonesFor(_on.n, L.width, L.height)[seat];
     return z ? { x: L.left + z.rect.x, y: L.top + z.rect.y, w: z.rect.w, h: z.rect.h } : { x: L.left, y: L.top, w: L.width, h: L.height };
@@ -137,6 +300,14 @@ export function map(seat, x, y, a) {
     return { x: ox + x * w, y: oy + y * h };
 }
 
+/** The pad point (0–1) that lands on TV point (px, py) for `seat` (probes). */
+export function unmap(seat, px, py, a) {
+    const r = _area(seat);
+    let w = r.w, h = r.w / a;
+    if (h > r.h) { h = r.h; w = r.h * a; }
+    return { x: (px - (r.x + (r.w - w) / 2)) / w, y: (py - (r.y + (r.h - h) / 2)) / h };
+}
+
 function _fire(el, type, seat, p) {
     try {
         el.dispatchEvent(new PointerEvent(type, {
@@ -146,34 +317,98 @@ function _fire(el, type, seat, p) {
     } catch (e) { /* the game came down under us */ }
 }
 
-/** A PAD message from a seat's phone (Room 'pad'). */
-export function pad(seat, k, x, y, a) {
+// ---- fair timing: who-tapped-first games ----------------------------------------
+// The TV judges a touch by when it arrives, and a phone on cellular through the
+// relay arrives later than one on the TV's Wi-Fi. In these games every touch is
+// held until the same lag after the finger came down: the slowest phone's (as
+// Room measures it, half the round trip), capped. Everyone plays with that lag
+// and nobody gets the faster network's head start.
+export const FAIR = new Set(['snapstrike', 'highnoon', 'sortrush', 'gridrecall', 'rhythmforge']);
+const FAIR_MAX_MS = 200;
+/** Where the lag comes from (Room's measure; a probe can swap in its own). */
+export const fairness = { oneWay: seat => Room.oneWay?.(seat) ?? null };
+/** How long to hold a touch from `seat` before it goes to the game (ms). */
+export function holdFor(seat) {
     const on = _on;
-    if (!on || on.done || seat >= on.n) return;
+    if (!on || !FAIR.has(on.type)) return 0;
+    const lag = s => Math.min(FAIR_MAX_MS, Math.max(0, fairness.oneWay(s) ?? 0));
+    // seat is a game player; the lag is its phone's (room seat on.sat[...]).
+    let worst = 0;
+    for (let s = 0; s < on.n; s++) worst = Math.max(worst, lag(on.sat[s]));
+    return Math.max(0, worst - lag(on.sat[seat]));
+}
+
+/** A PAD message from a room seat's phone (Room 'pad'); f is the finger (1: a two-thumb game's second thumb). */
+export function pad(roomSeat, k, x, y, a, f = 0) {
+    const on = _on;
+    if (!on || on.done) return;
+    // From here on, seat is the game's player (a turn seats only some of the room).
+    const seat = on.sat.indexOf(roomSeat);
+    if (seat < 0) return;
+    // A quiz is answered with the phone's buttons (ANS), a relay driven by its controller (KEY), never by touching the TV.
+    if ((on.quiz || on.relay) && k !== 'ready') return;
+    if (k !== 'ready') {
+        const hold = holdFor(seat);
+        if (hold >= 2) { setTimeout(() => { if (_on === on && !on.done) _deliver(on, seat, k, x, y, a, f); }, hold); return; }
+    }
+    _deliver(on, seat, k, x, y, a, f);
+}
+
+// ---- relays: whoever is up drives the game with their phone's controller ----------
+// A key from a room seat's phone is pressed on the TV as the keyboard would, but
+// only for the player whose go it is (board/Turn.js). A key still held when the
+// go passes on (or the game ends) is let go.
+export function key(roomSeat, code, down) {
+    const on = _on;
+    if (!on || on.done || !on.relay) return;
+    const g = on.sat.indexOf(roomSeat);
+    if (g < 0) return;
+    _keysFor(on, Turn.seat());
+    if (down && !_mayAct(g)) return;
+    const held = on.keys.get(g) || new Set();
+    if (down) held.add(code); else if (!held.delete(code)) return;
+    on.keys.set(g, held);
+    _press(code, down);
+}
+function _press(code, down) {
+    try { window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true })); } catch (e) {}
+}
+// Let go of every key held by anyone but `up`.
+function _keysFor(on, up) {
+    on.keys.forEach((held, g) => { if (g !== up) { held.forEach(c => _press(c, false)); held.clear(); } });
+}
+
+function _deliver(on, seat, k, x, y, a, f) {
     if (k === 'ready') {
         if (!on.launched) on.early.add(seat);
         else try { MinigameManager.setReady(seat); } catch (e) {}
         return;
     }
     const p = map(seat, x, y, a);
+    if (on.board) return _boardPad(on, seat, k, p);
+    // Each finger is its own pointer on the TV (a two-thumb game takes two).
+    const key = seat + (f ? FINGER2 : 0);
     if (k === 'down') {
         // A down while one is held (a lost up): finish the old touch first.
-        if (on.targets.has(seat)) _fire(on.targets.get(seat), 'pointerup', seat, on.down.get(seat));
+        if (on.targets.has(key)) _fire(on.targets.get(key), 'pointerup', key, on.down.get(key));
         const el = document.elementFromPoint(p.x, p.y);
         if (!el) return;
-        on.targets.set(seat, el);
-        on.down.set(seat, p);
-        _fire(el, 'pointerdown', seat, p);
+        on.targets.set(key, el);
+        on.down.set(key, p);
+        _fire(el, 'pointerdown', key, p);
     } else {
-        const el = on.targets.get(seat);
+        const el = on.targets.get(key);
         if (!el) return;
-        on.down.set(seat, p);
-        _fire(el, k === 'up' ? 'pointerup' : 'pointermove', seat, p);
-        if (k === 'up') on.targets.delete(seat);
+        on.down.set(key, p);
+        _fire(el, k === 'up' ? 'pointerup' : 'pointermove', key, p);
+        if (k === 'up') on.targets.delete(key);
     }
 }
 
 export function init() {
-    Room.on('pad', (seat, k, x, y, a) => pad(seat, k, x, y, a));
+    Room.on('pad', (seat, k, x, y, a, f) => pad(seat, k, x, y, a, f));
+    // A quiz's answer from a room seat's phone, to the game's player.
+    Room.on('key', (roomSeat, k, down) => key(roomSeat, k, down));
+    Room.on('ans', (roomSeat, id, a) => { const g = _on && !_on.done ? _on.sat.indexOf(roomSeat) : -1; if (g >= 0) Secret.answered(g, id, a); });
     Room.on('closed', () => abort());
 }

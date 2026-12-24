@@ -11,7 +11,9 @@
 //
 // On one phone your dice stay hidden under the cup: HOLD it to peek while the
 // other player looks away. Against a bot your dice are always showing (the
-// bot never looks). Bot: knows the odds of every bid from its own dice
+// bot never looks). On the TV (board/Secret.js) nobody peeks: the TV shows the
+// table with both cups shut, and each player's dice are on their own phone.
+// Bot: knows the odds of every bid from its own dice
 // (binomial over the dice it can't see), calls LIAR when a bid is unlikely,
 // and otherwise raises to the likeliest bid; lower skill misjudges more.
 // ============================================================
@@ -19,6 +21,7 @@ import { sfx, haptic } from '../claw-core/engine/AudioManager.js';
 import { extendWatchdog } from '../claw-core/minigames/MinigameManager.js';
 import { tabletop } from './board/Tabletop.js';
 import * as Dice from './board/Dice.js';
+import * as Secret from './board/Secret.js';
 
 // ── Rules ───────────────────────────────────────────────────────────────────
 export const DICE = 5;
@@ -112,11 +115,13 @@ export function start(isBot, onWin, botSkill = 0.55) {
     _newRound();
 }
 
-const _me = () => (T.isBot ? 0 : _turn);   // whose dice sit at the near end
+// Whose dice sit at the near end: the person's against the bot, whoever is up on
+// one phone, and on the TV the first player's always (nobody moves seats there).
+const _me = () => (T.isBot || Secret.on() ? 0 : _turn);
 const _total = () => _dice[0].length + _dice[1].length;
 
 function onAct(act, el) {
-    if (act === 'peek') { if (_phase === 'bid' && !T.isBot) { _peek = true; _render(); } return; }
+    if (act === 'peek') { if (_phase === 'bid' && !T.isBot && !Secret.on()) { _peek = true; _render(); } return; }
     if (T.botTurn(_turn) || _phase !== 'bid') return;
     if (act === 'minus') _pick.n = Math.max(1, _pick.n - 1);
     else if (act === 'plus') _pick.n = Math.min(_total(), _pick.n + 1);
@@ -132,6 +137,7 @@ function _newRound() {
     sfx('dice_throw');
     T.qa('.ld-cup').forEach(c => c.classList.add('shake'));
     _dice = _dice.map(d => d.map(() => 1 + Math.floor(Math.random() * 6)));
+    _tellDice();
     _render(true);
     T.after(() => {
         sfx('dice_land');
@@ -140,6 +146,16 @@ function _newRound() {
         _render();
         if (T.botTurn(_turn)) T.after(_botStep, 1100);
     }, 750);
+}
+
+// On the TV: each player's new dice, to their phone only.
+function _tellDice() {
+    if (!Secret.on()) return;
+    [0, 1].forEach(q => Secret.show(q, {
+        title: 'YOUR DICE',
+        items: _dice[q].slice().sort((a, b) => a - b).map(v => ({ t: FACES[v], c: '#ffffff' })),
+        note: `${_dice[1 - q].length} more under ${T.name(1 - q)}'s cup. Bid on the TV when it's your go.`,
+    }));
 }
 
 function _minRaise() {
@@ -194,15 +210,16 @@ function _end(w) {
 function _render(shaking = false) {
     if (!T || T.done) return;
     const p = _turn, bot = T.botTurn(p), me = _me(), them = 1 - me, show = !!_reveal;
-    T.head(p, `${T.name(p)}'S BID`, _note || (bot ? 'THINKING…' : _phase !== 'bid' ? '' : T.isBot ? (_bid ? 'RAISE THE BID, OR CALL LIAR!' : 'MAKE THE FIRST BID') : 'HOLD YOUR CUP TO PEEK · THEN BID OR CALL LIAR!'));
+    T.head(p, `${T.name(p)}'S BID`, _note || (bot ? 'THINKING…' : _phase !== 'bid' ? '' : T.isBot ? (_bid ? 'RAISE THE BID, OR CALL LIAR!' : 'MAKE THE FIRST BID')
+        : Secret.on() ? 'YOUR DICE ARE ON YOUR PHONE · BID OR CALL LIAR!' : 'HOLD YOUR CUP TO PEEK · THEN BID OR CALL LIAR!'));
     const row = (q, visible) => _dice[q].map(v => `<div class="bd-die${show && _bid && v === _bid.f ? ' hit' : ''}">${visible ? Dice.dieHtml(v) : ''}</div>`).join('');
     const cup = (q, peekable) => `<div class="ld-cup${shaking ? ' shake' : ''}"${peekable ? ' data-act="peek"' : ''}>${peekable ? 'HOLD TO PEEK' : `${_dice[q].length} DICE`}</div>`;
-    const mineVisible = show || T.isBot || _peek;
+    const mineVisible = show || (T.isBot && !Secret.on()) || _peek;
     for (const [where, q] of [['them', them], ['me', me]]) {
         const s = T.q(`.ld-side[data-side="${where}"]`);
         s.querySelector('.ld-who').innerHTML = `${T.name(q)}<b style="color:${T.hex(q)}">${'●'.repeat(_dice[q].length)}${'○'.repeat(DICE - _dice[q].length)}</b>`;
         const visible = where === 'me' ? mineVisible : show;
-        s.querySelector('.ld-row').innerHTML = visible ? row(q, true) : cup(q, where === 'me' && !T.isBot && q === p);
+        s.querySelector('.ld-row').innerHTML = visible ? row(q, true) : cup(q, where === 'me' && !T.isBot && !Secret.on() && q === p);
     }
     const bd = T.q('.ld-bid');
     bd.querySelector('small').textContent = _bid ? `${T.name(_bidder)} BIDS` : 'NO BID YET';

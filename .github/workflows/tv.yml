@@ -1,0 +1,169 @@
+# TV mode: does every game run on the TV, with the phones as touchpads?
+#
+# - tvlive:  Sumo Spheres end to end on the TV (qa/tvlive.js, qa/tvlive-12.js);
+#            side-on games at 3-4 touch their own strip (qa/tvsides.js);
+#            fair timing and Tank Clash's two thumbs (qa/tvfair.js); a big room
+#            taking turns at a two-seat game (qa/tvturns.js); Sparkwright Sprint
+#            with the phone as a controller (qa/tvrelay.js)
+# - board:   board games on the TV: whoever is up taps the whole board through
+#            a cursor, nobody else can, the board stays upright; a game with
+#            secrets shows each player's on their own phone only (qa/tvboard.js)
+# - quiz:    Trivia, Higher or Lower, Stop the Clock on the TV, the phones as
+#            answer buttons (qa/tvquiz.js)
+# - sweep:   every multiplayer game on the TV at 2 seats (and 4 where it seats
+#            four), random touches from every phone (qa/tvsweep.js). A survey:
+#            the report and a TV picture of each game are uploaded as the
+#            "tvsweep-N" artifacts. It reports; it doesn't fail the run. It takes
+#            about 25 minutes on six runners, so it runs by hand (Actions tab) or on
+#            a push whose commit message says [sweep] ([sweep:a,b] for some games).
+#
+# Runs on PRs that touch TV code, on pushes to claude/tv-* branches, and by
+# hand from the Actions tab.
+name: TV mode
+
+on:
+  pull_request:
+    paths:
+      - 'src/arcade/TvLive.js'
+      - 'src/arcade/TvHost.js'
+      - 'src/arcade/Pad.js'
+      - 'src/net/Room.js'
+      - 'src/games/board/**'
+      - 'src/games/Trivia.js'
+      - 'src/games/HigherLower.js'
+      - 'src/games/StopClock.js'
+      - 'src/games/sparkwright/Sparkwright.js'
+      - 'src/claw-core'
+      - 'qa/tv*.js'
+      - '.github/workflows/tv.yml'
+  push:
+    branches: ['claude/tv-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[sweep'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Static server
+        run: |
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+      - name: Every game on the TV (shard ${{ matrix.shard }} of 6)
+        env:
+          # [sweep:a,b,c] in the commit message sweeps only those games.
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+          QA_SHARD: ${{ matrix.shard }}/6
+          QA_OUT: tvsweep-out
+          QA_CAP: '60'
+          QA_LOG_PICS: '1'
+        run: |
+          export QA_ONLY=$(printf '%s' "$HEAD_MSG" | grep -o '\[sweep:[a-z0-9,]*\]' | head -1 | sed 's/\[sweep:\(.*\)\]/\1/')
+          node qa/tvsweep.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tvsweep-${{ matrix.shard }}
+          path: tvsweep-out
+          retention-days: 14
+
+  tvlive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Static server
+        run: |
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+      - name: Sumo Spheres on the TV (2 phones and 12), fair timing, two thumbs, turns
+        run: |
+          node qa/tvlive.js
+          node qa/tvlive-12.js
+          node qa/tvsides.js
+          node qa/tvfair.js
+          node qa/tvturns.js
+          node qa/tvrelay.js
+
+  board:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [pig, mancala, dotsboxes, shutbox, biggrid, kelpmaze, liarsdice, codebreaker]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Static server
+        run: |
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+      - name: ${{ matrix.game }} on the TV
+        env:
+          QA_GAME: ${{ matrix.game }}
+          QA_CAP: 420
+        run: node qa/tvboard.js
+
+  quiz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [trivia, higherlower, stopclock]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Static server
+        run: |
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+      - name: ${{ matrix.game }} on the TV
+        env:
+          QA_GAME: ${{ matrix.game }}
+          QA_CAP: 360
+        run: node qa/tvquiz.js

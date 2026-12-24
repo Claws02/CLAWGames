@@ -22,6 +22,7 @@
 import { state } from '../../AppHost.js';
 import { sfx, haptic } from '../../claw-core/engine/AudioManager.js';
 import { registerMinigameCleanup } from '../../claw-core/minigames/MinigameManager.js';
+import * as Turn from './Turn.js';
 
 export const TURN_MS = 450;   // the frame turning round to the next player
 
@@ -68,6 +69,7 @@ export function tabletop({ isBot, onWin, cls = '', css = '', html, cols = 7.5, r
         botTurn: p => isBot && p === 1,
         /** Turn the frame round to face player p (the human's end, against a bot). */
         face(p, first = false) {
+            Turn.set(p);
             const f = isBot ? 0 : p;
             if (f === facing && !first) return;
             facing = f; t.frame.classList.toggle('flip', f === 1);
@@ -75,6 +77,7 @@ export function tabletop({ isBot, onWin, cls = '', css = '', html, cols = 7.5, r
         },
         /** The head: whose go it is (the chip and the table turn their colour) and the hint line. */
         head(p, title, hint = '') {
+            Turn.set(p);
             const tu = t.q('.bt-turn'), hi = t.q('.bt-hint');
             if (tu) { tu.textContent = title; tu.style.background = t.hex(p); }
             if (hi) hi.textContent = hint;
@@ -88,6 +91,7 @@ export function tabletop({ isBot, onWin, cls = '', css = '', html, cols = 7.5, r
         end({ winner, standings, head, html: body = '' }) {
             if (ended) return;
             ended = { winner, standings };
+            Turn.clear();
             lockUntil = Infinity;
             sfx(winner < 0 ? 'land_bad' : 'mg_win'); haptic('heavy');
             const box = `<div class="bt-endbox"><h2>${head}</h2>${body}<p>TAP TO FINISH</p></div>`;
@@ -109,6 +113,7 @@ export function tabletop({ isBot, onWin, cls = '', css = '', html, cols = 7.5, r
     }
     function destroy() {
         t.done = true;
+        Turn.clear();
         timers.forEach(clearTimeout); timers.length = 0;
         cleanups.forEach(f => { try { f(); } catch (e) {} }); cleanups.length = 0;
         if (t.el) { t.el.remove(); t.el = null; }

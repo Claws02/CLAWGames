@@ -18,6 +18,12 @@
 // WASD (and the arrows, alone) or P1 WASD / P2 arrows in a split.
 // ============================================================
 import * as City from './City.js';
+import * as Layout from '../../claw-core/config/MinigameLayout.js';
+
+// On a TV (claw-core screen mode, CLAWGames TvLive) everybody watches from the front:
+// player 2 is drawn upright too, and their touches are taken the right way up.
+const _tv = () => !!Layout.isScreen?.();
+
 
 export function createPlay(root, opts = {}) {
     const seconds = opts.seconds ?? 60;
@@ -35,7 +41,7 @@ export function createPlay(root, opts = {}) {
     const keys = new Set();
 
     const views = () => opts.split
-        ? [{ x: 0, y: H / 2, w: W, h: H / 2 }, { x: 0, y: 0, w: W, h: H / 2, flip: true }]
+        ? [{ x: 0, y: H / 2, w: W, h: H / 2 }, { x: 0, y: 0, w: W, h: H / 2, flip: !_tv() }]
         : [{ x: 0, y: 0, w: W, h: H }];
 
     function resize() {
