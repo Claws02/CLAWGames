@@ -3,6 +3,13 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-24 · Every phone gets its seat back after a relay drop (`claude/relay-rejoin`)
+
+- **Did:** Caleb asked (Dec 24) for a fix to the slow rejoin in `netscale (relay)`: on main, 23 of 137 whole-room relay drops in CI never fully came back within the check's 200 s. New diagnostics in `qa/netscale.js` showed the cause: one guest the host still showed as away, while that guest's own page said it was seated, with no reconnect running. Two ways in. (1) Only the host's side of the link dropped and came back under the same peer id, so the guest never heard a leave or a join, never said hello, and the host kept the seat away for good. (2) The link went one-way: the host vanished from the guest's peer list without a leave, so the guest's hellos went nowhere and the host's rosters stopped arriving. Fix in `src/net/Room.js` (client tick): a guest that sees its own seat away says hello again, and if it is still away after 10 s (`STUCK_MS`), or the host is missing from its peer list, it handles it as a lost host (fresh sign-in, same seat and points). New `qa/rejoin.js` case 6: only the host sees a guest's link drop and come back.
+- **Real players:** yes. Real phones hit the same thing after a relay outage or a Wi-Fi blip on one side, and before this the seat never came back by itself (the 200 s was only the test's limit); that player sat out rounds while their own screen looked fine. The slower-but-successful recoveries (30 to 114 s) came from public signaling relays rate-limiting 12 browsers on one CI address (damus "banned", nos.lol "slow down"), which real phones on their own addresses don't share.
+- **Verified (GitHub Actions):** before the fix on this branch, relay drops recovered 16 of 20 (4 stuck at 200 s), and the new rejoin case 6 failed (seat still away after 15 s). After: 8 runs, relay drops 40 of 40, median 14 s, 90% within 15 s, slowest 31 s; direct 40 of 40 (1 s); netreal 5/5 in every run; rejoin case 6 passes.
+- **Left:** a phone game night still owes the Wi-Fi plus cellular check.
+
 ## 2026-12-23 · Quiz probe: check the lock right after the press (`claude/tv-all`)
 
 - **Did:** All TV work is now one PR (`claude/tv-all`, Caleb asked for one); claw-core's is one too. `qa/tvquiz.js` checked that Ann's buttons were locked only after every phone had answered, but once all three answer the TV can move on and the next card replaces the locked one, so Stop the Clock failed on one run and passed on another on the same commit. The probe now checks right after Ann's own press.

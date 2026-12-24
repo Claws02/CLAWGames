@@ -99,6 +99,9 @@ const RECONNECT_MS = 180000;
 // Gap between fresh sign-ins while reconnecting, with a random spread per phone,
 // so a dozen phones that lost the host together don't all hit the relays at once.
 const REJOIN_FIRST_MS = [8000, 18000], REJOIN_EVERY_MS = [15000, 35000];
+// A seated phone the host still shows away, after this long of saying hello, signs in afresh.
+const STUCK_MS = 10000;
+let _meAwaySince = 0;
 const _spread = ([a, b]) => a + Math.random() * (b - a);
 let _rejoinGap = _spread(REJOIN_FIRST_MS);
 const SNAP_KEY = 'claw.room', PID_KEY = 'claw.pid', SNAP_MAX_AGE = 6 * 3600e3;
@@ -163,6 +166,7 @@ export const seats = () => _seats.map(s => ({ name: s.name, char: s.char || null
 export const mySeat = () => seats().findIndex(s => s.me);
 export const mySeats = () => seats().map((s, i) => (s.me ? i : -1)).filter(i => i >= 0);
 const _live = () => _seats.filter(s => !s.away);
+const _meAway = () => _seats.some(s => _isMe(s) && s.away);
 /** The seats on the same phone as seat i (itself included). */
 export const phoneOf = i => (_seats[i] ? _seats.map((s, k) => (s.peer === _seats[i].peer ? k : -1)).filter(k => k >= 0) : []);
 /** Does some phone carry more than one player (pass the phone)? */
@@ -289,7 +293,7 @@ async function _teardown(forget) {
     if (_reconnect) clearTimeout(_reconnect);
     _pingStop(); _rtts.clear();
     if (forget && _role === 'host') forgetResumable();
-    _tick = null; _reconnect = null; _kicked = 0;
+    _tick = null; _reconnect = null; _kicked = 0; _meAwaySince = 0;
     _round = null; _last = null; _role = null; _hostPeer = null; _rid = null; _seats = []; _totals = []; _tv = false; _rules = [];
     _waiting = new Map(); _reactAt = new Map(); _tvGame = null; _status = null; _refusal = null; _cur = null; _readyN = _goN = _scoredN = _resN = 0; _sent = []; _collided = false;
     _ghosts.clear(); _ghostN = 0; _raceReset(0);
@@ -775,6 +779,17 @@ function _clientTick() {
         if (!(_status === 'refused' && _refusal !== 'full')) _hello(_hostPeer || undefined);
         return;
     }
+    // Seated, but the link to the host is gone from this side without a leave (seen after a
+    // relay outage: the host's link went from this phone's list and its rosters stopped):
+    // treat it as losing the host, which signs in afresh if it doesn't come back.
+    if (_hostPeer && !T.peerIds().includes(_hostPeer)) { _meAwaySince = 0; _lostHost(); return; }
+    // Seated, but the host still shows this phone away: say hello again. If that doesn't
+    // seat it within STUCK_MS, the link is one-way: sign in afresh as if the host were lost.
+    if (_hostPeer && _meAway()) {
+        _meAwaySince ||= _now();
+        if (_now() - _meAwaySince > STUCK_MS) { _meAwaySince = 0; _lostHost(); return; }
+        _hello(_hostPeer);
+    } else _meAwaySince = 0;
     // Scored, and no result yet: ask (sending the scores again, in case they were lost).
     if (_hostPeer && _phase() === 'scored') _send(MSG.SYNC, { n: _cur.n, scores: _sent }, _hostPeer);
 }
@@ -826,6 +841,10 @@ function _onRoster(m, peer) {
     const seated = mySeat() >= 0;
     if (seated) _status = 'seated';
     else if (_status === 'seated') { _status = 'seeking'; _hello(_hostPeer); }
+    // The host shows this phone away, yet this phone never lost the host: only the host's side
+    // of the link dropped and came back under the same id (WebRTC can do that after a relay
+    // outage), so nothing here said hello again. Say it now, or the seat stays away for good.
+    if (seated && _meAway()) _hello(_hostPeer);
     // The round this phone was in is gone (the host reloaded mid-round): back to the room.
     if (_cur && m.round !== undefined && ['card', 'ready', 'playing', 'scored'].includes(_phase())
         && m.round !== _cur.n && (m.last || 0) < _cur.n) {

@@ -152,7 +152,7 @@ async function attempt(browser, k) {
                 const d = await p.evaluate(async () => {
                     const T = await import('/src/claw-core/net/NetTransport.js'), R = await import('/src/net/Room.js');
                     const st = {}; (window.__pcs || []).forEach(pc => { st[pc.connectionState] = (st[pc.connectionState] || 0) + 1; });
-                    return { role: R.role(), status: R.status(), reconnecting: R.reconnecting(), peers: T.peerIds().length, sig: T.signal(), pcs: st, rejoins: window.__clawRejoins || 0 };
+                    const ss = R.seats(); return { role: R.role(), status: R.status(), reconnecting: R.reconnecting(), peers: T.peerIds().length, sig: T.signal(), pcs: st, rejoins: window.__clawRejoins || 0, away: ss.filter(x => x.away).map(x => x.name), meAway: ss.some(x => x.me && x.away), self: T.selfId() };
                 }).catch(e => ({ err: e.message }));
                 return `${NAMES[i]} ${JSON.stringify(d)}`;
             }));

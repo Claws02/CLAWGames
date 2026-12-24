@@ -7,7 +7,9 @@
 //   3. a guest reloads: it joins again into its own seat and points
 //   4. the host's links die: nobody is sent home, the next round plays
 //   5. the host reloads: REOPEN ROOM brings everyone back, points intact
-//   6. a guest leaves on purpose: its seat goes
+//   6. only the host sees a guest's link drop and come back (the guest never
+//      noticed, as WebRTC can do after a relay outage): the guest gets its seat back
+//   7. a guest leaves on purpose: its seat goes
 //
 // usage: node qa/rejoin.js        (static server on :8140)
 // ============================================================
@@ -153,10 +155,25 @@ const BLOCK = () => {
     await round([1, 2, 3]);
     check(true, '   and a round plays');
 
-    // 6. Cat leaves on purpose
+    // 6. Only the host sees Bob's link go and come back; Bob's page never hears a leave or a
+    //    join, so nothing on his side says hello again. The host is sent the same peer id.
+    const [annId, bobId] = [await id(ann), await id(bob)];
+    const post = m => bob.evaluate(([m, c]) => { const ch = new BroadcastChannel('hbd-loopback:claw-games-' + c); ch.postMessage(m); ch.close(); }, [m, code]);
+    // The host may show Bob away for only a moment now, so watch for it rather than poll.
+    await ann.evaluate(() => { window.__sawAway = false; const el = document.getElementById('room-seats');
+        new MutationObserver(() => { if (el.querySelector('.st-row.away')) window.__sawAway = true; }).observe(el, { subtree: true, childList: true, attributes: true }); });
+    await post({ k: 'bye', from: bobId, to: annId });
+    const marked = await until(ann, () => window.__sawAway, null, 5000);
+    await post({ k: 'hello', from: bobId, to: annId });
+    const t6 = Date.now();
+    const seatBack = await until(ann, () => document.querySelectorAll('#room-seats .st-row.away').length === 0, null, 15000);
+    check(marked && seatBack && JSON.stringify(await seatsOf(ann)) === '["Ann","Bob","Cat"]' && await room(bob, 'R.status()') === 'seated',
+        `6. only the host saw Bob's link drop: he's back in his seat in ${((Date.now() - t6) / 1000).toFixed(1)} s ${JSON.stringify(await seatsOf(ann))}`);
+
+    // 7. Cat leaves on purpose
     await cat.click('.screen:not([hidden]) [data-back]');
     await until(ann, () => document.querySelectorAll('#room-seats .st-row').length === 2, null, 10000);
-    check(JSON.stringify(await seatsOf(ann)) === '["Ann","Bob"]' && await screen(cat) === 'home', `6. Cat leaves: ${JSON.stringify(await seatsOf(ann))}`);
+    check(JSON.stringify(await seatsOf(ann)) === '["Ann","Bob"]' && await screen(cat) === 'home', `7. Cat leaves: ${JSON.stringify(await seatsOf(ann))}`);
 
     check(!errs.length, `no page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`);
     await browser.close();
