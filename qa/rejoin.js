@@ -159,8 +159,11 @@ const BLOCK = () => {
     //    join, so nothing on his side says hello again. The host is sent the same peer id.
     const [annId, bobId] = [await id(ann), await id(bob)];
     const post = m => bob.evaluate(([m, c]) => { const ch = new BroadcastChannel('hbd-loopback:claw-games-' + c); ch.postMessage(m); ch.close(); }, [m, code]);
+    // The host may show Bob away for only a moment now, so watch for it rather than poll.
+    await ann.evaluate(() => { window.__sawAway = false; const el = document.getElementById('room-seats');
+        new MutationObserver(() => { if (el.querySelector('.st-row.away')) window.__sawAway = true; }).observe(el, { subtree: true, childList: true, attributes: true }); });
     await post({ k: 'bye', from: bobId, to: annId });
-    const marked = await until(ann, () => document.querySelector('#room-seats .st-row.away'), null, 5000);
+    const marked = await until(ann, () => window.__sawAway, null, 5000);
     await post({ k: 'hello', from: bobId, to: annId });
     const t6 = Date.now();
     const seatBack = await until(ann, () => document.querySelectorAll('#room-seats .st-row.away').length === 0, null, 15000);
