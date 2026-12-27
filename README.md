@@ -52,6 +52,7 @@ node qa/dailygames.js # Ice Floe, Rock Pool Paths, Coral Merge, Kite Wind, Prize
 node qa/trophies.js   # trophy rules, persistence, old saves, the screen, a real game
 node qa/yatzy.js      # Yatzy scoring rules, a game vs a bot, a two-player tabletop game
 node qa/shutbox.js    # Shut the Box rules and the bot's odds, a game vs a bot, a two-player tabletop game
+node qa/cbfinish.js   # Code Breaker after a win: the other player finishes or forfeits, on one phone and on the TV (rules: qa/codebreaker-finish.mjs)
 node qa/boardgames.js # Pig, Dots and Boxes, Mancala, Liar's Dice, Tide Lines, Big Grid, Hot Dice, Claw Race, Kelp Maze, Code Breaker: rules, then each vs a bot and two-player, through the real buttons
 node qa/parkour.js    # Playroom Parkour in the app: the Toy Box (four floors), real buttons, ↺ back to the flag, the posed hero, locked doors, all 16 courses on their ★★★ routes back to their doors, saves after a reload
 node src/games/parkour/tools/check.mjs   # Playroom Parkour's course checker: reach, coins, checkpoints, replay, par, every mechanic needed, no pits you can't get out of, the hub; no browser

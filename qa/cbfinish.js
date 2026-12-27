@@ -47,7 +47,8 @@ const SHOTS = process.env.QA_SHOTS || '';
     }, how);
 
     // ── 1. One phone ────────────────────────────────────────────────────────
-    for (const [w, h] of [[393, 852], [375, 667], [320, 568]]) {
+    // The three sizes side by side (each its own context), and the TV after them.
+    await Promise.all([[393, 852], [375, 667], [320, 568]].map(async ([w, h]) => {
         const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true }); watch(page, `${w}x${h}`);
         await page.goto(URL0, { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => !!window.__claw, null, { timeout: 20000 });
         await page.evaluate(() => { const c = window.__claw; c.seats.count = 2; c.seats.bots = [false, false, false, false]; c.show('grid'); c.play('codebreaker'); });
@@ -92,7 +93,7 @@ const SHOTS = process.env.QA_SHOTS || '';
         await shot(page, `phone-${w}x${h}-end`);
         check(/WINS!/.test(e.end) && /forfeited/.test(e.end), `${w}x${h}: forfeited, and the end card says so ("${e.end.replace(/\s+/g, ' ').slice(0, 90)}")`);
         await page.close();
-    }
+    }));
 
     // ── 2 and 3. The TV ─────────────────────────────────────────────────────
     const ctx = await browser.newContext({ hasTouch: true });
@@ -173,9 +174,10 @@ const SHOTS = process.env.QA_SHOTS || '';
     await phones[los2].goto('about:blank');                 // leaves the page: the room hears the phone go, as it does over WebRTC
     s = await until(t => t.end, 100000);
     check(/did not finish/.test(s.end), `TV: the one still going leaves the room; the win is called after ${Math.round((Date.now() - t0) / 1000)} s`);
+    await tv.evaluate(() => document.querySelector('.bt-end')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })));
     await tv.waitForFunction(() => window.__liveDone !== undefined, null, { timeout: 15000 }).catch(() => {});
     res = await tv.evaluate(() => window.__liveDone);
-    check(res && res.winner === win2, 'TV: and the winner is kept');
+    check(res && res.winner === win2, `TV: and the winner is kept (winner ${res?.winner})`);
 
     check(!errs.length, `no page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`);
     await browser.close();
