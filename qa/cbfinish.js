@@ -12,7 +12,7 @@
 //   3. The TV again: the one still going leaves the room; the win is called.
 //
 // usage: node qa/cbfinish.js        (static server on :8140)
-//        QA_SHOTS=dir keeps pictures
+//        QA_SHOTS=dir keeps pictures (QA_LOG_PICS=1 also prints them, base64)
 // ============================================================
 const fs = require('fs');
 let chromium;
@@ -30,7 +30,12 @@ const SHOTS = process.env.QA_SHOTS || '';
         p.on('pageerror', e => errs.push(`${who} PAGEERROR ${e.message}`));
         p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(`${who} CONSOLE ${m.text()}`); });
     };
-    const shot = async (p, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: `${SHOTS}/${name}.png` }); } };
+    const shot = async (p, name) => {
+        if (!SHOTS) return;
+        fs.mkdirSync(SHOTS, { recursive: true });
+        const jpg = await p.screenshot({ path: `${SHOTS}/${name}.jpg`, type: 'jpeg', quality: 55 });
+        if (process.env.QA_LOG_PICS) console.log(`PIC ${name} ${jpg.toString('base64')}`);   // readable from the job log
+    };
     // The game's state, and the button for the next tap of a chosen guess ('crack' or 'miss') for whoever is up.
     const state = p => p.evaluate(async () => { const G = await import('./src/games/CodeBreaker.js'); return { ...G._debugState(), free: !!G._probeTap(), end: document.querySelector('.bt-endbox')?.innerText || '' }; });
     const nextTap = (p, how) => p.evaluate(async how => {
@@ -165,7 +170,7 @@ const SHOTS = process.env.QA_SHOTS || '';
     await tv.waitForTimeout(1500);
     s = await toWin();
     const win2 = s.won, los2 = 1 - win2, t0 = Date.now();
-    await phones[los2].close();
+    await phones[los2].goto('about:blank');                 // leaves the page: the room hears the phone go, as it does over WebRTC
     s = await until(t => t.end, 100000);
     check(/did not finish/.test(s.end), `TV: the one still going leaves the room; the win is called after ${Math.round((Date.now() - t0) / 1000)} s`);
     await tv.waitForFunction(() => window.__liveDone !== undefined, null, { timeout: 15000 }).catch(() => {});
