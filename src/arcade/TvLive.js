@@ -145,7 +145,7 @@ export function play(type, onDone, { force = false } = {}) {
     // A turn: say on the TV who's up (their phones turn into pads; the rest are told to watch).
     if (turn) Toast.show?.(`${seats.map(s => s.name).join(', ')} play this one. Everyone else watches.`);
     // Secrets (a player's dice, their code) go to that player's phone only.
-    if (SECRET.has(type) || QUIZ.has(type) || RELAY.has(type)) Secret.attach((g, card) => Room.sendPriv?.(sat[g], card), g => fairness.oneWay(sat[g]));
+    if (SECRET.has(type) || QUIZ.has(type) || RELAY.has(type)) Secret.attach((g, card) => Room.sendPriv?.(sat[g], card), g => fairness.oneWay(sat[g]), g => !!Room.seats()[sat[g]]?.away);
     document.body.classList.add('tv-live');
     if (_on.board) _cursors(seats);
     $('arcade').hidden = true;

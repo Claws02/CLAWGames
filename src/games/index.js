@@ -207,7 +207,7 @@ const GAMES = {
     },
     codebreaker: {
         load: () => import('./CodeBreaker.js'),
-        info: { icon: '🔐', title: 'CODE BREAKER', desc: 'Each of you sets a secret code of 4 coloured pegs. Take turns guessing the other\'s: ● means a right colour in the right spot, ○ a right colour in the wrong spot. Crack it in fewer guesses to win.' },
+        info: { icon: '🔐', title: 'CODE BREAKER', desc: 'Each of you sets a secret code of 4 coloured pegs. Take turns guessing the other\'s: ● means a right colour in the right spot, ○ a right colour in the wrong spot. Crack it in fewer guesses to win. The other player can still finish cracking theirs, or forfeit.' },
         orientation: 'codetable',
         watchdogMs: 300000,
         net: 'local',

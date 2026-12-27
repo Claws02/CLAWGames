@@ -10,17 +10,20 @@
 // buttons on that phone, and onAnswer() hears which one was pressed.
 // Off the TV, on() is false and show() does nothing: the game plays as ever.
 // ============================================================
-let _sink = null, _lag = null;
+let _sink = null, _lag = null, _gone = null;
 const _subs = new Set();
 
-/** TvLive: where secrets go while it runs a game (null: nowhere), and how late each seat's touches arrive (ms). */
-export function attach(fn, lag = null) {
+/** TvLive: where secrets go while it runs a game (null: nowhere), how late each seat's touches arrive (ms), and whether its phone has dropped off. */
+export function attach(fn, lag = null, gone = null) {
     _sink = typeof fn === 'function' ? fn : null;
     _lag = _sink && typeof lag === 'function' ? lag : null;
+    _gone = _sink && typeof gone === 'function' ? gone : null;
     if (!_sink) _subs.clear();
 }
 /** Is the TV running this game, with each player's phone to show secrets on? */
 export const on = () => !!_sink;
+/** Has this seat's phone dropped off the room? (Off the TV: never.) */
+export const gone = seat => { try { return !!_gone?.(seat); } catch (e) { return false; } };
 /** Show `card` ({ title, items: [{ t: symbol, c: '#colour' }], note, ask?: { id, choices } }) on seat's phone only. */
 export function show(seat, card) { if (_sink) try { _sink(seat, card); } catch (e) { /* the room went */ } }
 /** Hear the answers: fn(seat, id, choice, at), at = performance.now() less the phone's lag. Returns the off switch. */

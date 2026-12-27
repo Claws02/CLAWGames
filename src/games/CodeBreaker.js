@@ -8,6 +8,12 @@
 // Crack it in fewer guesses than they need for yours to win. If the first
 // player cracks it, the second still gets that turn to tie. Ten guesses each.
 //
+// A win doesn't stop the other player (Caleb, Dec 27): the result is settled,
+// and they go on alone with the guesses they have left, until they crack it
+// too, run out, or FORFEIT (two taps, offered from the moment the other has
+// cracked theirs). Nothing after the win changes who won. A bot that has lost
+// just stops. The winner's code stays hidden until the end card.
+//
 // On the shared board-game base (board/Tabletop.js). Bot: guesses only codes
 // that fit every mark so far (about five guesses to crack one); lower skill
 // sometimes guesses carelessly. On the TV (board/Secret.js) both codes are
@@ -18,9 +24,14 @@ import { extendWatchdog } from '../claw-core/minigames/MinigameManager.js';
 import { tabletop } from './board/Tabletop.js';
 import * as Secret from './board/Secret.js';
 import { IDLE_MS } from '../arcade/NoClock.js';
+import * as Pause from '../arcade/Pause.js';
 
 // ── Rules ───────────────────────────────────────────────────────────────────
 export const PEGS = 4, COLOURS = 6, TRIES = 10;
+// Finishing after a win: the win is called if nobody touches the table for this
+// long (just inside NoClock's limit, which would call the game a tie), or if the
+// finisher's phone has been gone from a TV room this long (drops mend in ~30 s).
+export const FINISH_IDLE_MS = IDLE_MS - 60000, FINISH_GONE_MS = 60000;
 // Each colour also has a symbol, so it reads without colour vision too.
 export const PALETTE = [
     { hex: '#ef4444', sym: '●' }, { hex: '#3b82f6', sym: '■' }, { hex: '#22c55e', sym: '▲' },
@@ -94,9 +105,18 @@ const CSS = `
 .cb-them{font:800 calc(var(--c)*.18) Nunito,system-ui,sans-serif;color:#aeb3d4;text-align:center}
 .cb-key{font:800 calc(var(--c)*.17) Nunito,system-ui,sans-serif;color:#aeb3d4;text-align:center}
 .cb-key b{color:#2fd67b} .cb-key em{color:#fff;font-style:normal}
+.cb-quit{display:none}
+.cb.may-quit .cb-quit{display:block}
+.cb.may-quit .bt-btn{min-width:0}
+.cb.may-quit .bt-btn.go{min-width:calc(var(--c)*2.6)}
+.cb-quit.sure{background:#facc15;color:#1b1e2e}
 `;
 
 let T = null, _skill = 0.55, _turn = 0, _first = 0, _phase = 'set', _codes = [null, null], _rows = [[], []], _cur = [], _solved = [0, 0], _note = '', _peek = false;
+// After a win: _won the winner (-1 before), _out[p] why p stopped short, _sure FORFEIT tapped once.
+let _won = -1, _out = ['', ''], _sure = false, _sureN = 0, _touched = 0, _goneAt = 0;
+/** May p give up? From the moment the other has cracked it, until p has too. */
+const _mayQuit = p => _phase === 'guess' && !!_solved[1 - p] && !_solved[p] && !_out[p] && !T.botTurn(p);
 
 const peg = (k, cls = '', act = '') => (k === undefined || k === null
     ? `<span class="cb-peg hole ${cls}"></span>`
@@ -104,6 +124,7 @@ const peg = (k, cls = '', act = '') => (k === undefined || k === null
 
 export function start(isBot, onWin, botSkill = 0.55) {
     _skill = botSkill; _codes = [null, null]; _rows = [[], []]; _cur = []; _solved = [0, 0]; _note = ''; _peek = false;
+    _won = -1; _out = ['', '']; _sure = false; _touched = _goneAt = 0;
     _first = _turn = Math.random() < 0.5 ? 0 : 1;
     _phase = 'set';
     T = tabletop({
@@ -113,10 +134,12 @@ export function start(isBot, onWin, botSkill = 0.55) {
             <div class="cb-them"></div>
             <div class="cb-board"><div class="cb-title"></div><div class="cb-rows"></div></div>
             <div class="cb-palette">${PALETTE.map((_, k) => `<span class="cb-peg" data-act="pick" data-k="${k}" style="--pc:${PALETTE[k].hex}">${PALETTE[k].sym}</span>`).join('')}</div>
-            <div class="bt-row"><button class="bt-btn alt" data-act="undo">⌫ UNDO</button><button class="bt-btn go" data-act="ok">GUESS</button></div>
+            <div class="bt-row"><button class="bt-btn cb-quit" data-act="quit">FORFEIT</button><button class="bt-btn alt" data-act="undo">⌫ UNDO</button><button class="bt-btn go" data-act="ok">GUESS</button></div>
             <div class="cb-key"><b>● spot</b>: right colour in the right spot · <em>○ colour</em>: right colour, wrong spot</div>`,
         onAct: (act, el) => {
             if (T.botTurn(_turn)) return;
+            if (act === 'quit') return _forfeit();
+            _sure = false;
             if (act === 'pick') _pick(+el.dataset.k);
             else if (act === 'undo') { _cur.pop(); haptic([6]); _render(); }
             else if (act === 'ok') _ok();
@@ -126,6 +149,7 @@ export function start(isBot, onWin, botSkill = 0.55) {
     const pk = T.q('.cb-peek');
     const on = e => { e.preventDefault(); _peek = true; _render(); }, off = () => { if (_peek) { _peek = false; _render(); } };
     pk.addEventListener('pointerdown', on); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => pk.addEventListener(t, off));
+    T.el.addEventListener('pointerdown', () => { _touched = Pause.now(); }, true);
     // Against the bot, its code is set already.
     if (T.isBot) _codes[1] = randomCode();
     // On the TV everyone sees the screen, so nobody can set a code there: both
@@ -159,11 +183,11 @@ function _ok() {
         sfx('coin_gain'); haptic([12]);
         if (!_codes[0] || !_codes[1]) {
             // The other one sets theirs now: the table turns, this code is hidden.
-            _turn = 1 - _turn; _note = 'CODE LOCKED · NOW THE OTHER PLAYER SETS ONE';
+            _turn = 1 - _turn; _peek = false; _note = 'CODE LOCKED · NOW THE OTHER PLAYER SETS ONE';
             T.face(_turn); _render();
             return;
         }
-        _phase = 'guess'; _turn = _first; _note = 'BOTH CODES LOCKED · START CRACKING!';
+        _phase = 'guess'; _turn = _first; _peek = false; _note = 'BOTH CODES LOCKED · START CRACKING!';
         T.face(_turn); _render();
         if (T.botTurn(_turn)) T.after(_botStep, 1100);
         return;
@@ -172,19 +196,72 @@ function _ok() {
 }
 
 function _guess(g) {
-    const p = _turn, m = mark(g, _codes[1 - p]);
+    const p = _turn, m = mark(g, _codes[1 - p]), cracked = m.exact === PEGS;
     _rows[p].push({ guess: g, ...m });
-    _cur = [];
-    if (m.exact === PEGS && !_solved[p]) { _solved[p] = _rows[p].length; T.wow('CRACKED!'); sfx('mg_win'); haptic([20, 30, 20]); }
+    _cur = []; _sure = false;
+    if (cracked && !_solved[p]) { _solved[p] = _rows[p].length; T.wow('CRACKED!'); sfx('mg_win'); haptic([20, 30, 20]); }
     else { sfx(m.exact ? 'coin_gain' : 'tick'); haptic([10]); }
-    _note = m.exact === PEGS ? `${T.name(p)} CRACKED IT IN ${_rows[p].length}!` : `${m.exact} ● · ${m.near} ○`;
+    _note = cracked ? `${T.name(p)} CRACKED IT${_won < 0 ? '' : ' TOO,'} IN ${_rows[p].length}!` : `${m.exact} ● · ${m.near} ○`;
+    if (_won >= 0) {
+        // Finishing after the other's win: the go never passes.
+        const n = _rows[p].length, over = cracked || n >= TRIES;
+        if (over && !cracked) _note = `OUT OF TRIES · ${_note}`;
+        if (over) T.lock(1500);
+        _render();
+        return over ? T.after(() => _end(_won), 1500)
+            : T.after(() => { if (_rows[p].length === n) { _note = ''; _render(); } }, 1400);
+    }
     const used = [_rows[0].length, _rows[1].length];
     const v = verdict(_solved, used);
     _render();
-    if (v.done) return T.after(() => _end(v.winner), 1500);
+    // Nothing more goes in until the go passes (a quick tap would land in the other player's row).
+    T.lock(v.done ? 1500 : 900);
+    if (v.done) {
+        // Someone won: the other can still finish, if they're a person with guesses left.
+        const l = 1 - v.winner, more = v.winner >= 0 && !_solved[l] && !T.botTurn(l) && used[l] < TRIES;
+        return T.after(() => (more ? _finishing(v.winner) : _end(v.winner)), 1500);
+    }
     // Whoever's cracked it waits; the other keeps guessing until the counts match.
     const next = _solved[1 - p] ? p : 1 - p;
-    T.after(() => { _turn = next; _note = ''; T.face(_turn); _render(); if (T.botTurn(_turn)) T.after(_botStep, 800); }, 900);
+    T.after(() => { _turn = next; _note = ''; _peek = false; T.face(_turn); _render(); if (T.botTurn(_turn)) T.after(_botStep, 800); }, 900);
+}
+
+// ── After a win ─────────────────────────────────────────────────────────────
+/** w has won; the other player goes on alone until they crack it, run out or forfeit. */
+function _finishing(w) {
+    const l = 1 - w;
+    _won = w; _turn = l; _cur = []; _peek = false; _sure = false;
+    _touched = Pause.now(); _goneAt = 0;
+    _note = `${T.name(w)} WINS! CRACK IT TOO, OR FORFEIT`;
+    T.wow(`${T.name(w)} WINS!`); sfx('mg_win');
+    // On the TV the winner's phone still holds the code being cracked.
+    const card = (q, note) => Secret.show(q, { title: 'YOUR SECRET CODE', items: _codes[q].map(k => ({ t: PALETTE[k].sym, c: PALETTE[k].hex })), note });
+    card(w, `You won! ${T.name(l)} is still cracking this one, so keep it hidden.`);
+    card(l, `${T.name(w)} cracked this one and won. Finish theirs on the TV, or tap FORFEIT.`);
+    T.face(l); _render();
+    T.after(() => { if (_note.includes('WINS!')) { _note = ''; _render(); } }, 2600);
+    _watch();
+}
+/** Nobody left to finish it? Then the win stands and the game ends. */
+function _watch() {
+    const l = 1 - _won, now = Pause.now(), gone = Secret.gone(l);
+    if (gone !== !!_goneAt) { _goneAt = gone ? now : 0; if (!gone) _touched = now; _render(); }
+    if (now - _touched >= FINISH_IDLE_MS || (gone && now - _goneAt >= FINISH_GONE_MS)) { _out[l] = 'did not finish'; return _end(_won); }
+    T.after(_watch, 1000);
+}
+/** FORFEIT: the first tap asks, a second within 3 s gives up. The other player wins, as they already had. */
+function _forfeit() {
+    const p = _turn;
+    if (!_mayQuit(p)) return;
+    if (!_sure) {
+        const n = ++_sureN;
+        _sure = true; haptic([12]); T.lock(300); _render();
+        T.after(() => { if (_sure && n === _sureN) { _sure = false; _render(); } }, 3000);
+        return;
+    }
+    _out[p] = 'forfeited'; _sure = false; _cur = []; _note = `${T.name(p)} FORFEITS`;
+    haptic([20]); T.lock(900); _render();
+    T.after(() => _end(1 - p), 900);
 }
 
 function _botStep() {
@@ -198,7 +275,7 @@ function _botStep() {
 
 function _end(w) {
     const s = [0, 1].map(p => (_solved[p] ? TRIES + 1 - _solved[p] : 0));
-    const line = p => (_solved[p] ? `cracked in ${_solved[p]}` : 'not cracked');
+    const line = p => (_solved[p] ? `cracked in ${_solved[p]}` : _out[p] || 'not cracked');
     T.end({ winner: w, standings: s, head: w < 0 ? 'A DRAW!' : `${T.name(w)} WINS!`,
         html: `<table><tr><th style="color:${T.hex(0)}">${T.name(0)}</th><th style="color:${T.hex(1)}">${T.name(1)}</th></tr><tr><td>${line(0)}</td><td>${line(1)}</td></tr>
             <tr><td>${_codes[0].map(k => PALETTE[k].sym).join('')}</td><td>${_codes[1].map(k => PALETTE[k].sym).join('')}</td></tr></table>` });
@@ -207,8 +284,11 @@ function _end(w) {
 function _render() {
     if (!T || T.done) return;
     const p = _turn, bot = T.botTurn(p), set = _phase === 'set';
-    T.head(p, set ? `${T.name(p)}: SET YOUR CODE` : `${T.name(p)}'S GO`,
-        _note || (bot ? 'THINKING…' : set ? `PICK 4 PEGS (${T.name(1 - p)}, LOOK AWAY!)` : `GUESS ${T.name(1 - p)}'S CODE · TRY ${_rows[p].length + 1} OF ${TRIES}`));
+    T.head(p, set ? `${T.name(p)}: SET YOUR CODE` : _won >= 0 ? `${T.name(p)}: FINISH IT` : `${T.name(p)}'S GO`,
+        (_goneAt ? `${T.name(p)}'S PHONE DROPPED OFF · WAITING FOR IT` : _note) || (bot ? 'THINKING…' : set ? `PICK 4 PEGS (${T.name(1 - p)}, LOOK AWAY!)`
+            : _won >= 0 ? `${T.name(_won)} WON IN ${_solved[_won]} · YOUR TRY ${_rows[p].length + 1} OF ${TRIES}`
+            : _solved[1 - p] ? `${T.name(1 - p)} CRACKED IT IN ${_solved[1 - p]} · CRACK IT NOW TO TIE`
+            : `GUESS ${T.name(1 - p)}'S CODE · TRY ${_rows[p].length + 1} OF ${TRIES}`));
     // The vault is for whoever's code is being cracked, so they can check it against the guesses
     // (Caleb, Dec 20). Two players: it sits at the far edge, turned round to face them. Against the
     // bot it's always the person's own code. Hidden unless its owner holds to peek.
@@ -239,12 +319,17 @@ function _render() {
     const ok = T.q('.bt-btn[data-act="ok"]');
     ok.textContent = set ? '🔒 LOCK IT' : 'GUESS';
     ok.classList.toggle('off', bot || _cur.length < PEGS || solved);
-    T.q('.bt-btn[data-act="undo"]').classList.toggle('off', bot || !_cur.length);
+    const undo = T.q('.bt-btn[data-act="undo"]'), quit = T.q('.cb-quit'), may = _mayQuit(p);
+    undo.classList.toggle('off', bot || !_cur.length);
+    undo.textContent = may ? '⌫' : '⌫ UNDO'; undo.setAttribute('aria-label', 'Undo');
+    T.el.classList.toggle('may-quit', may);
+    quit.classList.toggle('sure', _sure);
+    quit.textContent = _sure ? 'SURE?' : 'FORFEIT';
     T.q('.cb-palette').style.opacity = bot || solved ? '.4' : '1';
 }
 
 /** Probes. */
-export function _debugState() { return { phase: _phase, turn: _turn, codes: _codes.map(c => c && [...c]), rows: _rows.map(r => r.length), solved: [..._solved] }; }
+export function _debugState() { return { phase: _phase, turn: _turn, codes: _codes.map(c => c && [...c]), rows: _rows.map(r => r.length), solved: [..._solved], won: _won, out: [..._out] }; }
 export function _probeTap() {
     if (!T || T.done || T.botTurn(_turn) || T.locked()) return null;
     if (_phase === 'set') {
