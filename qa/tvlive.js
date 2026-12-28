@@ -83,7 +83,9 @@ const GAME = 'sumospheres';
     await drag(bob, 'pointerdown', 0.5, 0.5);
     for (let k = 1; k <= 8; k++) { await drag(bob, 'pointermove', 0.5 + k * 0.05, 0.5); await bob.waitForTimeout(40); }
     await tv.waitForTimeout(900);
-    const s1 = await sumo(tv);
+    // The ball moves by frames drawn, and a slow runner draws few in 0.9 s (Δx 0.98 now and then): give it up to 4 s more.
+    let s1 = await sumo(tv);
+    for (let k = 0; k < 20 && s1.balls[1].x - s0.balls[1].x <= 1; k++) { await tv.waitForTimeout(200); s1 = await sumo(tv); }
     await shot(bob, 'pad-drag');
     await drag(bob, 'pointerup', 0.9, 0.5);
     const dBob = s1.balls[1].x - s0.balls[1].x, dAnn = Math.hypot(s1.balls[0].x - s0.balls[0].x, s1.balls[0].z - s0.balls[0].z);
