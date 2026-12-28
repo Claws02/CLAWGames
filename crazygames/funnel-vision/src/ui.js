@@ -3,6 +3,7 @@
 // Text goes in through textContent only.
 // ============================================================
 import { REGIONS, TRUCKS, UPGRADES, rankOf, upgradeCost } from './data.js';
+import { LOGO } from './logo.js';
 import { isOpen, missionsOf, progress } from './career.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -23,6 +24,11 @@ export function h(tag, props, ...kids) {
 export const cash = n => { n = Math.round(n); return '$' + (n >= 1e7 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e5 ? Math.floor(n / 1e3) + 'K' : n.toLocaleString('en-US')); };
 const mk = parts => parts.map(p => typeof p === 'string' ? p : h(p[0], null, p[1])); // [['em','closer'], ' pays more']
 
+const logo = () => { // the lettering twice: a dark red side under a painted face
+    const v = document.createElementNS(NS, 'svg'); v.setAttribute('viewBox', `-4 -4 ${LOGO.w + 22} ${LOGO.h + 26}`);
+    for (const [x, y, c] of [[12, 16, 'side'], [8, 11, 'side'], [4, 5, 'side'], [0, 0, 'face']]) { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', LOGO.d); p.setAttribute('fill-rule', 'evenodd'); p.setAttribute('transform', `translate(${x} ${y})`); p.setAttribute('class', c); v.append(p); }
+    return v;
+};
 export function createUI(root, on) {
     let hud = null, scr = null, tab = 'up', shoutT = 0, last = {};
     const clear = () => { if (scr) { scr.remove(); scr = null; } };
@@ -39,7 +45,7 @@ export function createUI(root, on) {
             h('div.tr', null, e.bank, h('small', null, 'UPLOADED')), h('div.mid', null, e.held, e.mult), e.feed, e.say, e.shout, e.probe);
         root.append(e.el, e.ring, e.ringt, e.stick); hud = e;
         const rm = e.el.remove.bind(e.el); e.el.remove = () => { rm(); e.ring.remove(); e.ringt.remove(); e.stick.remove(); if (e.title) e.title.remove(); };
-        if (o.title) { e.title = h('div', { id: 'title' }, h('div.big', null, 'FUNNEL VISION')); root.append(e.title); }
+        if (o.title) { e.title = h('div', { id: 'title', role: 'img', 'aria-label': 'Funnel Vision' }, logo()); root.append(e.title); }
         return e;
     }
     const put = (k, v, f) => { if (last[k] !== v) { last[k] = v; f(v); } };

@@ -3,7 +3,7 @@
 set -e; here=$(cd "$(dirname "$0")" && pwd); out=$(mkdir -p "$1" && cd "$1" && pwd); tmp=$(mktemp -d); cd "$here/../.."
 export here tmp; n=$(python3 -c "import json;print(len(json.load(open('$here/scenes.json'))))")
 x() { xvfb-run -a -s '-ac -screen 0 1280x1024x24' "$@"; }; export -f x
-cover() { x node "$here/cover.mjs" "$tmp/$1.png" $(($2 * 2)) $(($3 * 2)) "$1"; python3 "$here/title.py" "$tmp/$1.png" "$4" "$2" "$3" "$1"; }
+cover() { x node "$here/cover.mjs" "$tmp/$1.png" $(($2 * 2)) $(($3 * 2)) "$1"; python3 "$here/finish.py" "$tmp/$1.png" "$4" "$2" "$3" "$1"; }
 clip() { x python3 "$here/movie.py" "$(python3 -c "import json;print(json.dumps(json.load(open('$here/scenes.json'))[$1]))")" "$2" "$3" "$tmp/$2-$1.mp4"; }; export -f clip
 video() { # W H cover out: the cover for half a second, then the scenes
     seq 0 $((n - 1)) | xargs -P 4 -I{} bash -c "clip {} $1 $2"

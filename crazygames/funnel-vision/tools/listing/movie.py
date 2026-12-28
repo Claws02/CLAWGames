@@ -5,9 +5,14 @@ from PIL import Image, ImageDraw, ImageFont
 clip, W, H, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]; R = float(sys.argv[5]) if len(sys.argv) > 5 else (34 if W > H else 40)
 here = os.path.dirname(os.path.abspath(__file__)); tall = H > W
 _f = {}
-def font(s): s = int(s); _f[s] = _f.get(s) or ImageFont.truetype(os.path.join(here, '..', '..', 'fonts', 'BebasNeue-Regular.woff2'), s); return _f[s]
+def ttf(): # the game's own font; Pillow reads its woff2
+    return os.path.join(here, '..', '..', 'fonts', 'BarlowCondensed-ExtraBold.woff2')
+def font(s): s = int(s); _f[s] = _f.get(s) or ImageFont.truetype(ttf(), s); return _f[s]
 COL = dict(gold=(255, 201, 60), up=(75, 227, 138), hot=(255, 138, 60), bad=(255, 90, 71), text=(247, 243, 232)); INK = (16, 22, 31)
-def text(d, xy, t, s, c, a='ma', w=None): d.text(xy, t, font=font(s), fill=c, anchor=a, stroke_width=int(s / 14) if w is None else w, stroke_fill=(20, 18, 26))
+def text(d, xy, t, s, c, a='ma'): # like the game: a soft dark edge below, no outline
+    t = t.upper(); o = max(2, int(s / 16)); x, y = xy; f = font(s * .94)
+    for dx, dy, k in ((-o, 0, 120), (o, 0, 120), (0, -o, 90), (0, o * 2, 150), (o, o, 170), (-o, o, 170), (0, o, 225)): d.text((x + dx, y + dy), t, font=f, fill=(12, 12, 18, k), anchor=a)
+    d.text((x, y), t, font=f, fill=c, anchor=a)
 def bar(d, x, y, w, k, c): h = R * .72; d.rounded_rectangle((x, y, x + w, y + h), h / 2, fill=INK + (190,)); e = R * .1; d.rounded_rectangle((x + e, y + e, x + e + max(h, (w - 2 * e) * max(0, min(1, k))), y + h - e), h / 3, fill=c)
 def hud(im, s):
     L = Image.new('RGBA', im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(L); m = R * .8; top = R * .7

@@ -22,7 +22,7 @@ const snap = n => { fr(1 / 60, null, true); const px = new Uint8Array(W * H * 4)
 const key = (t, code) => w.dispatchEvent(new w.KeyboardEvent(t, { code, bubbles: true, cancelable: true })), $ = s => w.document.querySelector(s), click = s => { const e = $(s); if (!e) throw new Error('no ' + s); e.click(); }, text = s => ($(s) || {}).textContent || '', byText = (s, t) => [...w.document.querySelectorAll(s)].find(e => e.textContent.trim() === t);
 const { driver } = await import(path.join(root, 'qa/drivers.mjs'));
 
-ok('a new player lands straight in a chase', fv.mode === 'play' && $('#hud') && text('#title').includes('FUNNEL VISION'));
+ok('a new player lands straight in a chase', fv.mode === 'play' && $('#hud') && $('#title').getAttribute('aria-label') === 'Funnel Vision' && $('#title svg path'));
 fr(1); ok('tip says how to start', /at the storm/.test(text('#say')), text('#say'));
 key('keydown', 'KeyW'); fr(0.1); ok('first input clears the title', !fv.ui.x && fv.inp.y === 1); fr(4); ok('W drives at the storm', fv.run.z > 20 || Math.hypot(fv.run.x, fv.run.z) > 20, `band ${fv.run.band}`); snap('1-first-drive'); key('keyup', 'KeyW');
 // a pointer drag does the same as keys

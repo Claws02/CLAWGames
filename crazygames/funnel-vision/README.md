@@ -32,4 +32,5 @@ Kept apart from the arcade on purpose: nothing in `src/` uses it and it uses not
 `LISTING.md` has the text to paste. The pictures and videos come from the game itself, drawn without a browser. They need `gl` (10.0.0-rc.4), `pngjs` and `three` in the folder `NODE_MODULES` points to, plus `xvfb-run`, `ffmpeg` and Python's Pillow:
 
 - `tools/listing/make.sh OUT_DIR` makes the three covers and both videos.
+- `tools/listing/lettering.mjs` is the title, drawn as cut letters rather than set in a font. After a change run `node tools/listing/logo.mjs` to update the game's copy (`src/logo.js`).
 - `tools/listing/scenes.json` lists the moments in the videos: real chases by a test driver, at normal speed. `movie.py` draws the game's own display over them.
