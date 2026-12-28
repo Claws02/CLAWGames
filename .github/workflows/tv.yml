@@ -14,6 +14,9 @@
 #            12 players and no browser (qa/tvtwelve.mjs)
 # - quiz:    Trivia, Higher or Lower, Stop the Clock on the TV, the phones as
 #            answer buttons (qa/tvquiz.js)
+# - rooms:   the live-room games (src/games/live/): twelve phones in one game,
+#            with a TV and without (qa/liverooms.js); their rules in Node
+#            (qa/live-sims.mjs)
 # - sweep:   every multiplayer game on the TV at 2 seats (and 4 where it seats
 #            four), random touches from every phone (qa/tvsweep.js). A survey:
 #            the report and a TV picture of each game are uploaded as the
@@ -33,6 +36,9 @@ on:
       - 'src/arcade/Pad.js'
       - 'src/net/Room.js'
       - 'src/games/board/**'
+      - 'src/games/live/**'
+      - 'src/arcade/Together.js'
+      - 'qa/live*'
       - 'src/games/CodeBreaker.js'
       - 'src/games/Trivia.js'
       - 'src/games/HigherLower.js'
@@ -232,3 +238,36 @@ jobs:
           QA_GAME: ${{ matrix.game }}
           QA_CAP: 360
         run: node qa/tvquiz.js
+
+  rooms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [pearlraid, blindcrew, floorislava, somethingfishy]
+        mode: [tv, phones]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Static server
+        run: |
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+      - name: The rules (${{ matrix.game }} runs with the rest)
+        if: matrix.game == 'pearlraid' && matrix.mode == 'tv'
+        run: node qa/live-sims.mjs
+      - name: ${{ matrix.game }}, twelve phones, ${{ matrix.mode }}
+        env:
+          QA_GAME: ${{ matrix.game }}
+          QA_MODE: ${{ matrix.mode }}
+          QA_LOG_PICS: '1'
+        run: node qa/liverooms.js

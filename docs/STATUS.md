@@ -7,9 +7,11 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## In flight
 
-- **Eight more 12-player TV games (Dec 28, branch `claude/tv-eight-more`):** Coin Rush, Turf War, Sky Fall, Sweeper, Light Cycles, Red Light Green Light, Rooftop Run and Lily Pad Leap seat 12 on the TV, on arenas that fill the screen. **Merge order:** claw-core's `claude/tv-eight-more` PR first, then this one (it includes PR #149). Next: a game night on a real TV.
+- **One PR for all of Dec 28's TV work (branch `claude/tv-eight-more`, PR #151):** the three items below, in one merge. **Merge order:** claw-core PR #54 first (with a merge commit, so the commit pinned here is on its `main`), then #151.
+- **Eight more 12-player TV games (Dec 28, branch `claude/tv-eight-more`):** Coin Rush, Turf War, Sky Fall, Sweeper, Light Cycles, Red Light Green Light, Rooftop Run and Lily Pad Leap seat 12 on the TV, on arenas that fill the screen. Next: a game night on a real TV.
+- **Four live-room games for up to 12 (Dec 28):** Capture the Pearl, Blind Crew, Floor Is Lava and Something Fishy (Caleb picked them; no Team Tug, no spam tapping, not Crab Court or Crab Ball for now). One game the whole room is in at once, on the TV or, with no TV, from the phone that opened the room; everyone starts on the same GO and every screen shows everyone's live scores. How it works: [`LIVE_ROOMS.md`](LIVE_ROOMS.md). Next: a real room of people, then tune (list in `src/games/live/GAME_BASELINE.md`).
 
-- **12-player TV games restored (Dec 28, branch `claude/tv-restore-core`):** `src/claw-core` is pinned to claw-core main (`b4b47fd`) again, after PR #147 moved it back to `fca518a`. Waiting on Caleb's merge. Possible follow-up: a check that fails a PR whose claw-core pin is older than `main`'s.
+- **12-player TV games restored (Dec 28):** the six older ones are back; PR #147 had moved `src/claw-core` back to `fca518a`. Possible follow-up: a check that fails a PR whose claw-core pin is older than `main`'s.
 
 - **Code Breaker after a win (Dec 27, branch `claude/tv-codebreaker-finish`):** the other player can finish cracking the code or forfeit; the win stands. Merged Dec 28 (PR #148). Next: try it on one phone and on a TV.
 
@@ -30,7 +32,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 1. Real-device game night for the online audit (`docs/ONLINE_AUDIT.md` test sheet), including Wi-Fi against cellular once the relay is on. None of the online play has been tried on real phones over real WiFi yet.
 2. HundredBlockDash and ELEMENTAL: put the Worker addresses in their games (their own sessions; addresses in `cloudflare/turn-worker/README.md`).
-3. Room UX: a live score rail. TV mode: the rest of [`TV_GAMES.md`](TV_GAMES.md)'s order of work.
+3. Room UX: a live score rail for the 17 phone games (the four live-room games have one). TV mode: the rest of [`TV_GAMES.md`](TV_GAMES.md)'s order of work.
 4. More online games. Easy conversions: High Noon, Grid Recall, Rhythm Forge, Pinball. Medium: Bowling, Block Party, Sack Race, Red Light Green Light, Rooftop Run, Yatzy.
 5. Play Little Big City on a phone and in a two-phone room; tune stick and growth, and the career's pace (coins, upgrade prices, mission difficulty).
 6. Porta Potty Racer on a phone: how the four new stages and three vehicles feel; tune `STAGES`, `VEHICLES`, `COSTS` and `GOALS` in `Sim.js` from that (`qa/potty-econ.mjs --check` keeps the grind at 6 to 13 runs a stage).
@@ -39,7 +41,8 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## Later / ideas
 
-- Crab Royale mode (bottom third out each round); live TV games (Tug of War, Most Likely To) once `Room` has a live-round message.
+- Crab Royale mode (bottom third out each round).
+- More live-room games: Crab Court (Most Likely To as a silly trial: excuses, bets, bribes) and Crab Ball (six-a-side, drag to run, let go to kick). Designed, not picked (Caleb, Dec 28). Ask before building.
 - Accounts and friends across networks (needs a backend) and store packaging (`docs/DESIGN.md` §4, §11).
 - Publishing goal: about 10 solid games before an app store account.
 

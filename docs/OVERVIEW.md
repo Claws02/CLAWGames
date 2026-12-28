@@ -91,6 +91,17 @@ through the real buttons). Ideas for more: a checkers-lite, a flip game, a conne
 |---|---|---|
 | Chomp Champs | two players on one phone, each player's character a gobbler at their end of a round arena; balls pour in and roll about; tap your half to lunge and chomp what's in reach: your colour +1, the other −1, 🌟 gold +3, 💣 a bomb stuns you 2 s; 45 s, most points wins. Bot chomps when its jaws would catch something worth it | `ChompChamps.js`, `qa/chomp.js` |
 
+## Live-room games (2 to 12 players, a phone each)
+
+One game everyone is in at once, on the TV or with phones alone. Rules, engine and tests: [`LIVE_ROOMS.md`](LIVE_ROOMS.md); code in `src/games/live/`.
+
+| Game | What |
+|---|---|
+| Capture the Pearl | two crews; open the other side's clams, carry the real pearl home, tag raiders on your own half; only your crew's phones show which of your clams is real; first to 4 (5 in a small room) or ahead after 2:30 |
+| Blind Crew | crews of 2 to 4 sail one boat; the navigator's phone has the map, the others hold the wheel, the engine and the hook; seats swap each leg; most treasure wins |
+| Floor Is Lava | tiles crack and sink; leap gaps, shove people, outlast them; once out you crack tiles under the rest; three floors |
+| Something Fishy | everyone has the same secret word but one (two from eight players), who isn't told; one spoken clue each, argue, vote; a caught fish can still guess the word |
+
 ## Solo games (one player)
 
 One home-screen card, **SOLO GAMES** (`src/arcade/SoloHub.js`), opens the Prize Shelf, the solo

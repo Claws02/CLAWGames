@@ -3,12 +3,25 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-28 · One pull request for the day's TV work (`claude/tv-eight-more`)
+
+- **Did:** Caleb asked (Dec 28) for one PR per repo. This branch now holds PR #149 (the six 12-player games back), PR #150 (four live-room games) and PR #151 (eight more games at twelve), with every commit kept; the entries for each are below. Conflicts were in this file and STATUS only. `src/claw-core` is on the tip of claw-core PR #54, which is on claw-core's `main` once that PR is merged with a merge commit: merge #54 first.
+- **Verified:** the probes of all three ran on the combined branch, with twelve test phones for every game that changed; see the PR for the runs.
+- **Left:** a game night on a real TV.
+
 ## 2026-12-28 · Eight more games seat twelve on the TV (`claude/tv-eight-more`, on top of `claude/tv-restore-core`)
 
 - **Did:** Caleb asked (Dec 28) for plenty of games a full room can play, and to start with the ones he has. Coin Rush, Turf War, Sky Fall, Sweeper, Light Cycles, Red Light Green Light, Rooftop Run and Lily Pad Leap go from 4 seats to 12 on the TV (`TvLive.SCREEN`); the games' side is claw-core's `claude/tv-eight-more`, pinned here (its LOG has each game's changes). This branch carries PR #149's commits, so whichever merges first, the six games it restores stay restored. New probe `qa/tvtwelve.mjs`, run by the TV workflow's new `twelve` job.
 - **Fixed, found on the way (claw-core):** on the TV the winner's close-up was upside down in the face-off games when the winner had started on the far side; the FINAL SCORE screen was drawn twice, once upside down, and at twelve had no room for names (now one table in finishing order); the arcade's own tally after it is skipped, since the room's result follows. The line under the winner read "0–0–0–0–…–NaN" past four players (in the six restored games too): now just who won. `qa/tvsweep.js` fails on a NaN or undefined in a game's own words. `qa/tvlive.js`'s drag check read the ball after a fixed 0.9 s and missed by a hair on slow runners (0.98 for 1, on two earlier branches too): same check, but it waits for the ball.
 - **Verified:** `qa/tvsweep.js` with 2, 4 and 12 test phones on the TV in a real browser (GitHub Actions run 52331299382): all eight start, every phone's touches reach the game, no page errors, and the pictures (now two for a full room, plus the final score) show all twelve by name. `qa/tvtwelve.mjs`: whole games at 2, 3 and 4 on a phone and 2, 4, 5, 8 and 12 on the TV.
 - **Left:** a real TV with a full room. Pictures come from GitHub's software renderer at a few frames a second, so how it feels, and whether a laptop or phone driving the TV holds its frame rate with twelve figures, is untested.
+
+## 2026-12-28 · Four live-room games for 2 to 12 players (`claude/tv-new-games`)
+
+- **Did:** Caleb asked (Dec 28) for plenty of 12-player games and picked these: a secret-word game under a new name (**Something Fishy**), **Floor Is Lava**, **Capture the Pearl** and **Blind Crew**, using the phones and the TV for what each does best, playable with no TV, with live scores on every screen and one shared start. New kind of round, the live-room game ([`LIVE_ROOMS.md`](LIVE_ROOMS.md)): the host (the TV, or the phone that opened the room) runs one game and sends each phone its own view about 15 times a second (`Room` `SIM`/`SIN`, cap `sim`); the round around it is the ordinary one, so the wheel, points, drinks and results all work. Something only a phone can show: your clue word, your crew's real clam, the navigator's map, a tile that will hold. A crew's win names the crew on every result screen.
+- **Rules for a room:** a phone each, at least 2 players (3 for Something Fishy). The picker says why a game is greyed out, and SURPRISE ME and the TV's wheel skip it. Short of players, the reef fills in: bots even up the crews in Capture the Pearl, a computer boat races a lone crew, and Floor Is Lava starts with at least four crabs.
+- **Verified:** `qa/live-sims.mjs` (plain Node): whole games at every player count from 2 to 12; each ends by itself, no secret reaches the TV or another phone, crews are even, everyone gets a leg as navigator, the star tile always holds. `qa/liverooms.js` in CI with 12 test phones, each game with a TV and without: GO landed within 22 to 86 ms on every screen, every look at every screen showed the same live scores, a phone that reloaded mid-game was back in it, no page errors. Every screen was looked at (`qa/live-shots.mjs`, and CI's pictures).
+- **Left:** a real room with real phones and a TV: nobody has played these with people yet, so clue times, Blind Crew's noise and the pearl's balance are guesses backed only by simulated games.
 
 ## 2026-12-28 · The 12-player TV games are back: claw-core pinned to its main again (`claude/tv-restore-core`)
 

@@ -304,7 +304,7 @@ function _paintResult(r) {
     _show('tvresult', false);
     _paintRules();
     $('tvx-game').innerHTML = `${MG_INFO[r.type].icon} ${MG_INFO[r.type].title} · round ${r.n}`;
-    $('tvx-title').textContent = r.winner < 0 ? 'A TIE!' : `${r.names[r.winner]} WINS!`;
+    $('tvx-title').textContent = r.title ? r.title : r.winner < 0 ? 'A TIE!' : `${r.names[r.winner]} WINS!`;
     const d = r.drinks;
     _rows($('tvx-rows'), r.names, {
         place: _places(r.scores).map((p, i) => (r.sat && !r.sat.includes(i) ? '👀' : MEDALS[p] || p + 1)),
