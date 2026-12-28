@@ -1,0 +1,58 @@
+# Funnel Vision (crazygames/funnel-vision): rules tests, then the real page in Chromium
+# at CrazyGames' frame sizes and on phones. Pictures are uploaded as "funnel-vision-*"
+# and, on pushes to its own branch, printed into the log as "PIC name base64".
+name: Funnel Vision
+
+on:
+  pull_request:
+    paths: ['crazygames/funnel-vision/**', '.github/workflows/funnel-vision.yml']
+  push:
+    branches: ['claude/funnel-vision*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+        working-directory: crazygames/funnel-vision
+
+  page:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        size: ['cg-small,cg-mid', 'cg-big,full', 'tablet,phone-wide', 'phone-tall']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Static server
+        run: |
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/crazygames/funnel-vision/index.html > /dev/null && break; sleep 1; done
+      - name: The page at ${{ matrix.size }}
+        env:
+          QA_SIZE: ${{ matrix.size }}
+          QA_LOG_PICS: ${{ github.event_name == 'push' && '1' || '' }}
+        run: node crazygames/funnel-vision/qa/browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: funnel-vision-${{ strategy.job-index }}
+          path: fv-out
+          retention-days: 14

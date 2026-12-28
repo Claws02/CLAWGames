@@ -1,0 +1,1 @@
+{ "type": "module", "private": true, "name": "funnel-vision", "scripts": { "test": "node --test qa/sim.test.mjs", "balance": "node qa/balance.mjs", "build": "node tools/build.mjs" } }
