@@ -554,7 +554,7 @@ function _showResult(r) {
     _show('netresult', false);
     const me = Room.mySeat();
     const won = Array.isArray(r.won) ? r.won : [];   // a crew can win together
-    $('nr-title').textContent = won.length > 1 && won.includes(me) ? 'YOUR CREW WINS!' : r.title ? r.title : r.winner < 0 ? 'A TIE!' : r.winner === me ? 'YOU WIN!' : `${r.names[r.winner]} WINS!`;
+    $('nr-title').textContent = r.crew && won.length > 1 && won.includes(me) ? 'YOUR CREW WINS!' : r.title ? r.title : r.winner < 0 ? 'A TIE!' : r.winner === me ? 'YOU WIN!' : `${r.names[r.winner]} WINS!`;
     $('nr-game').innerHTML = `${MG_INFO[r.type].icon} <b>${MG_INFO[r.type].title}</b> · round ${r.n}`;
     const order = r.scores.map((_, i) => i).sort((a, b) => r.scores[b] - r.scores[a]);
     const place = [];

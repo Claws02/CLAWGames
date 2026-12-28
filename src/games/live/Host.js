@@ -68,21 +68,25 @@ function _tick(g) {
         catch (e) { console.error('[live] step', e); g.res = g.sim.result(); g.st = 'end'; g.at = now + 1500; }
         if (g.sim.done && g.st === 'play') { g.res = g.sim.result(); g.st = 'end'; g.at = now + END_MS; }
     }
-    if (g.st === 'end' && now >= g.at) { const { scores, title, won } = g.res; stop(); Room.finishSim(scores, { title, won }); return; }
+    if (g.st === 'end' && now >= g.at) { _finish(g); return; }
     const make = seat => {
         const d = { q: g.q, t: Math.round(now), st: g.st, v: g.sim.view(seat), b: g.sim.board() };
         if (g.st === 'wait') d.wait = missing;
         if (g.paused) d.paused = 1;
         if (g.st === 'count') d.at = Math.round(g.at);
         if (g.st === 'play') d.up = Math.round(now - g.up0);
-        if (g.st === 'end') { d.end = g.res.title || _winner(g, seats); d.won = g.res.won; }
+        if (g.st === 'end') { d.end = g.res.title || _winner(g.res, seats); d.won = g.res.won; }
         return d;
     };
     g.q++;
     g.screen?.push(make(-1));
     if (now - g.sentAt >= SEND_MS) { g.sentAt = now; for (let i = 0; i < g.seats; i++) if (!g.away[i]) Room.sendSim(i, make(i)); }
 }
-const _winner = (g, seats) => { const w = g.res.won; return w.length === 1 ? `${seats[w[0]].name} WINS!` : 'A TIE!'; };
+const _winner = (res, seats) => { const w = res.won.map(i => seats[i].name.toUpperCase()); return w.length === 1 ? `${w[0]} WINS!` : w.length <= 3 && w.length ? `${w.slice(0, -1).join(', ')} AND ${w[w.length - 1]} WIN!` : 'A TIE!'; };
+function _finish(g) {
+    const res = g.res || g.sim.result(), crew = !!g.sim.board().teams, title = res.title || (res.won.length > 1 ? _winner(res, Room.seats()) : '');
+    stop(); Room.finishSim(res.scores, { title, won: res.won, crew });
+}
 
 // The TV's way out of a game nobody wants to finish: two clicks, the scores so far count.
 function _quit() {
@@ -93,7 +97,7 @@ function _quit() {
     b.addEventListener('click', () => {
         const g = _g; if (!g) return;
         if (Date.now() - armed > 3000) { armed = Date.now(); b.textContent = 'CLICK AGAIN TO END'; b.style.opacity = 1; setTimeout(() => { b.textContent = 'END GAME'; b.style.opacity = 0.55; }, 3000); return; }
-        const res = g.sim.result(); stop(); Room.finishSim(res.scores, { title: res.title, won: res.won });
+        _finish(g);
     });
     return b;
 }

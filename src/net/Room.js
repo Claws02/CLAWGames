@@ -501,7 +501,7 @@ export function sendSimInput(i) {
     if (isHost()) { const k = mySeat(); if (k >= 0 && simRound()) _emit('simInput', k, i); return; }
     if (_cur && _hostPeer) _send(MSG.SIN, { n: _cur.n, i }, _hostPeer);
 }
-/** Host: the live-room game is over. scores: one per seat; extra: { title, won } for the result screens. */
+/** Host: the live-room game is over. scores: one per seat; extra: { title, won, crew } for the result screens. */
 export function finishSim(scores, extra = {}) {
     const r = _round;
     if (!isHost() || !r || !r.started || !_simGame(r.type)) return false;
@@ -509,7 +509,7 @@ export function finishSim(scores, extra = {}) {
     _round = null;
     const all = _seats.map((_, i) => _clamp(r.type, Math.round(Number(scores[i]) || 0)));
     const best = Math.max(...all), top = all.filter(x => x === best).length;
-    _result(r, all, top === 1 ? all.indexOf(best) : -1, { title: String(extra.title || '').slice(0, 60), won: Array.isArray(extra.won) ? extra.won : [] });
+    _result(r, all, top === 1 ? all.indexOf(best) : -1, { title: String(extra.title || '').slice(0, 60), won: Array.isArray(extra.won) ? extra.won : [], crew: !!extra.crew });
     return true;
 }
 
