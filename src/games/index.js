@@ -257,6 +257,35 @@ const GAMES = {
     },
 };
 
+// Live-room games (src/games/live/): one game the whole room is in at once, run
+// by the TV or, with no TV, by the phone that opened the room (Room.sendSim).
+// They're dealt and scored like the phone games, but need a phone each, and
+// `info.room` says how many players. They can't be played alone (Solo.js).
+const live = type => () => import('./live/Phone.js').then(P => P.phoneGame(type));
+const ROOM = { orientation: 'faceoff', net: 'parallel', shape: 'split', onlineOnly: true, watchdogMs: 600000, soloMs: 600000 };
+Object.assign(GAMES, {
+    pearlraid: {
+        ...ROOM, load: live('pearlraid'),
+        info: { icon: '🦪', title: 'CAPTURE THE PEARL', room: { min: 2, max: 12 }, desc: 'Two crews, one reef. Cross over, open their clams, and carry the real pearl home before you\'re tagged. Only your phone shows which of your own clams is the real one.' },
+        profile: { genre: 'push', control: 'thumb', wire: 'none', seats: [2, 4], live: false },
+    },
+    blindcrew: {
+        ...ROOM, load: live('blindcrew'),
+        info: { icon: '🧭', title: 'BLIND CREW', room: { min: 2, max: 12 }, desc: 'Each crew sails one boat. The navigator\'s phone has the map; everyone else steers, sets the speed or drops the hook, and can\'t see the rocks. Talk! Seats swap every leg.' },
+        profile: { genre: 'race', control: 'thumb', wire: 'none', seats: [2, 4], live: false },
+    },
+    floorislava: {
+        ...ROOM, load: live('floorislava'),
+        info: { icon: '🌋', title: 'FLOOR IS LAVA', room: { min: 2, max: 12 }, desc: 'The tiles crack, then sink. Leap the gaps, shove your friends, and be the last crab standing. Fall in and you crack tiles under everyone who\'s left. Three floors.' },
+        profile: { genre: 'scramble', control: 'thumb', wire: 'none', seats: [2, 4], live: false },
+    },
+    somethingfishy: {
+        ...ROOM, load: live('somethingfishy'),
+        info: { icon: '🐟', title: 'SOMETHING FISHY', room: { min: 3, max: 12 }, desc: 'Every phone shows a secret word, and one of you has a different one without knowing it. Say one word each about yours, argue, then vote out the fish. 3 players or more.' },
+        profile: { genre: 'brain', control: 'tap', wire: 'none', seats: [2, 4], live: false },
+    },
+});
+
 for (const [type, g] of Object.entries(GAMES)) {
     if (typeof MinigameManager.registerMinigame !== 'function') break;
     if (!MG_TYPES.includes(type)) MG_TYPES.push(type);

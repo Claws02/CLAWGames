@@ -47,6 +47,10 @@
 //                                                not, ms after that phone's cups stopped (-1: none)
 //   host   → all    CALL   {n, round, winner, name, wins, done}  who answered first (fastest right
 //                                                pick); repeated each tick until the next round
+//   host   → phone  SIM    {n, d}               a live-room game (src/games/live/): what seat's phone should
+//                                                show right now, about 15 a second. Each phone gets its own:
+//                                                a secret (its word, its crew's pearl) goes to no other phone
+//   phone  → host   SIN    {n, i}               that phone's stick, button or slider for the live-room game
 //   any     → all   GHOST  {n, seat, s}          a racer's whereabouts, ~9 a second, during
 //                                                a time trial (SoloArena ghosts); straight to
 //                                                every phone, not through the host
@@ -71,7 +75,7 @@
 // ============================================================
 import * as T from '../claw-core/net/NetTransport.js';
 import * as Relay from './Relay.js';
-import { soloRoundMs, MG_PARALLEL, MG_SOLO_MS } from '../claw-core/config/MinigameRegistry.js';
+import { soloRoundMs, MG_INFO, MG_PARALLEL, MG_SOLO_MS } from '../claw-core/config/MinigameRegistry.js';
 import * as Drinks from '../arcade/Drinks.js';
 
 export const MAX_SEATS = 12;
@@ -82,9 +86,9 @@ const REACT_GAP_MS = 600;     // per phone: a held-down thumb can't flood the TV
 const MSG = {
     HELLO: 'hello', REFUSE: 'refuse', WAIT: 'wait', ROSTER: 'roster', ROUND: 'round', READY: 'ready', GO: 'go',
     SCORE: 'score', SYNC: 'sync', RESULT: 'result', BYE: 'bye', CMD: 'cmd', GHOST: 'ghost', PICK: 'pick', CALL: 'call',
-    REACT: 'react', LIVE: 'live', PAD: 'pad', PING: 'ping', PONG: 'pong', PRIV: 'priv', ANS: 'ans', KEY: 'key',
+    REACT: 'react', LIVE: 'live', PAD: 'pad', PING: 'ping', PONG: 'pong', PRIV: 'priv', ANS: 'ans', KEY: 'key', SIM: 'sim', SIN: 'sin',
 };
-const CAPS = ['live', 'priv', 'ask', 'keys'];
+const CAPS = ['live', 'priv', 'ask', 'keys', 'sim'];
 /** The keys a phone's controller can press on the TV (KEY): a platformer's, and a parts tray's. */
 export const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyE', 'Escape', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'];
 const SELF = 'self';
@@ -451,7 +455,7 @@ export const ROUND_CAP_MS = 90000;
 const GRACE_MS = 8000;
 
 export function startRound(type) {
-    if (!isHost() || _seats.length < 2 || _round || _tvGame) return false;
+    if (!isHost() || _seats.length < 2 || _round || _tvGame || roomNeeds(type)) return false;
     const seed = (Math.random() * 0xffffffff) >>> 0;
     _n++;
     const race = RACES.includes(type) && raceable();
@@ -461,6 +465,51 @@ export function startRound(type) {
     _raceReset(_n);
     _emit('round', { type, seed, n: _n, race });
     _hostReady(null);
+    return true;
+}
+
+// ---- live-room games: one game on the host, every phone in it at once -------------
+// Capture the Pearl and friends (src/games/live/) aren't a score each: the host (the
+// TV, or the phone that opened the room) runs the one game, sends every phone what
+// that player may see, and hears its stick and buttons back. The round itself is an
+// ordinary one (ROUND, READY, GO, RESULT), so it needs no TV; only the scores come
+// from the host (finishSim) instead of from the phones.
+const _simGame = type => (MG_INFO[type] && MG_INFO[type].room) || null;
+
+/** Why this room can't play a live-room game yet ('' if it can, or if `type` isn't one). */
+export function roomNeeds(type) {
+    const g = _simGame(type);
+    if (!g) return '';
+    const n = _seats.filter(s => !s.bye).length;
+    if (n < g.min) return `Needs ${g.min} players`;
+    if (n > g.max) return `Up to ${g.max} players`;
+    if (sharedPhone()) return 'Needs a phone each';
+    if (isHost() && !_seats.every(s => s.peer === SELF || (s.caps || []).includes('sim'))) return 'A phone needs a refresh';
+    return '';
+}
+/** The live-room round being played: { type, seed, n }, or null. */
+export const simRound = () => (_round && _round.started && _simGame(_round.type) ? { type: _round.type, seed: _round.seed, n: _round.n } : null);
+/** Host: what seat's phone should show right now. */
+export function sendSim(seat, d) {
+    const r = _round, s = _seats[seat];
+    if (!isHost() || !r || !r.started || !s || s.away) return;
+    if (s.peer === SELF) _emit('sim', d);
+    else _send(MSG.SIM, { n: r.n, d }, s.peer);
+}
+/** This phone's stick, button or slider. */
+export function sendSimInput(i) {
+    if (isHost()) { const k = mySeat(); if (k >= 0 && simRound()) _emit('simInput', k, i); return; }
+    if (_cur && _hostPeer) _send(MSG.SIN, { n: _cur.n, i }, _hostPeer);
+}
+/** Host: the live-room game is over. scores: one per seat; extra: { title, won } for the result screens. */
+export function finishSim(scores, extra = {}) {
+    const r = _round;
+    if (!isHost() || !r || !r.started || !_simGame(r.type)) return false;
+    if (r.timer) clearTimeout(r.timer);
+    _round = null;
+    const all = _seats.map((_, i) => _clamp(r.type, Math.round(Number(scores[i]) || 0)));
+    const best = Math.max(...all), top = all.filter(x => x === best).length;
+    _result(r, all, top === 1 ? all.indexOf(best) : -1, { title: String(extra.title || '').slice(0, 60), won: Array.isArray(extra.won) ? extra.won : [] });
     return true;
 }
 
@@ -982,6 +1031,7 @@ function _onMsg(m, peer) {
         _emit('priv', m.s, { n: m.n, title: m.title, items: Array.isArray(m.items) ? m.items : [], note: m.note, ask });
         return;
     }
+    if (m.t === MSG.SIM) { if (_cur && m.n === _cur.n && _goN === m.n && _resN < m.n && m.d) _emit('sim', m.d); return; }
     if (m.t === MSG.ROUND) {
         if (!MG_PARALLEL.includes(m.type)) return;
         if (_cur && _cur.n === m.n) {
@@ -1013,7 +1063,10 @@ function _hostMsg(m, peer) {
     if (m.t === MSG.ROSTER) { if (!_collided) { _collided = true; _emit('collision'); } return; }
     const r = _round;
     if (m.t === MSG.READY) { if (r && m.n === r.n) _hostReady(peer); }
-    else if (m.t === MSG.PICK) { if (r && r.race && m.n === r.n) _hostPick(peer, m); }
+    else if (m.t === MSG.SIN) {
+        const seat = r && r.started && m.n === r.n && m.i && typeof m.i === 'object' ? _seats.findIndex(s => s.peer === peer && !s.away) : -1;
+        if (seat >= 0) _emit('simInput', seat, m.i);
+    } else if (m.t === MSG.PICK) { if (r && r.race && m.n === r.n) _hostPick(peer, m); }
     else if (m.t === MSG.SCORE) { if (r && m.n === r.n) _hostScore(peer, m.scores || []); }
     else if (m.t === MSG.SYNC) {
         if (r && r.n === m.n) _hostScore(peer, m.scores || []);              // their scores never arrived

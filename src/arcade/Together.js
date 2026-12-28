@@ -130,6 +130,8 @@ export function init(show, goHome) {
         if (_tvHere() || (!Room.isWatching() && !$('btn-nc-ready').disabled)) return;
         $('nc-wait').textContent = `${k} of ${n} phones ready${missing.length ? ` · waiting for ${missing.join(', ')}` : ''}…`;
     });
+    // A live-room game: this device runs it for the room if it's the host (the TV or this phone).
+    Room.on('go', () => { if (Room.isHost() && Room.simRound?.()) import('../games/live/Host.js').then(H => H.begin()).catch(e => { console.error('[live] host', e); Room.finishSim([]); }); });
     Room.on('go', () => {
         if (_tvHere()) return;
         _force(null);
@@ -335,13 +337,18 @@ export function rulesHTML(list) {
         list.map(x => `<div class="rule-row"><b>${_esc(x.name)}</b> ${_esc(x.rule)}</div>`).join('') : '';
 }
 
+/** One game the whole room is in at once (src/games/live/), not a score each. */
+export const isRoomGame = t => !!(MG_INFO[t] && MG_INFO[t].room);
+
 // Pass the phone plays the same seed in turn, so in a game you can remember
 // (Trivia's answers, the shells' shuffles, the balloons' limits) whoever plays
 // second has watched the answers. With a shared phone in the room those games
 // are kept out of SURPRISE ME (and the TV's wheel) and marked on the picker.
 const _memorable = t => !!(MG_INFO[t] && MG_INFO[t].memorable);
 /** The games SURPRISE ME (and the TV's wheel) draws from, right now. */
-export function fairPool(list = MG_PARALLEL) {
+export function fairPool(all = MG_PARALLEL) {
+    // A live-room game only when this room can play it (enough players, a phone each).
+    const list = all.filter(t => !Room.roomNeeds?.(t));
     if (!Room.sharedPhone()) return list.slice();
     const fair = list.filter(t => !_memorable(t));
     return fair.length ? fair : list.slice();
@@ -396,19 +403,22 @@ function _paintRoom() {
         const shared = Room.sharedPhone();
         const mk = (type, icon, title) => {
             const el = document.createElement('div');
-            el.className = 'card' + (seats.length < 2 ? ' blocked' : '');
+            const needs = Room.roomNeeds?.(type) || '';
+            el.className = 'card' + (seats.length < 2 || needs ? ' blocked' : '');
             el.dataset.type = type;
             const warn = shared && _memorable(type);
             if (warn) { el.classList.add('warn'); el.title = 'A shared phone sees the answers to whoever plays second'; }
-            el.innerHTML = `<span class="ci">${icon}</span><span class="cn">${title}</span>${warn ? '<span class="cw">⚠ SHARED PHONE</span>' : ''}`;
+            el.innerHTML = `<span class="ci">${icon}</span><span class="cn">${title}</span>${warn ? '<span class="cw">⚠ SHARED PHONE</span>' : ''}${needs ? `<span class="cw">${needs.toUpperCase()}</span>` : ''}`;
             el.addEventListener('click', () => {
                 if (Room.seats().length < 2) return;
+                if (needs) return Toast.show(`${title}: ${needs.toLowerCase()}`);
                 Room.startRound(type === 'random' ? surprise() : type);
             });
             g.appendChild(el);
         };
         mk('random', '🎲', 'SURPRISE ME');
-        MG_PARALLEL.forEach(t => mk(t, MG_INFO[t].icon, MG_INFO[t].title));
+        // The games everyone is in at once come first, then the ones each phone plays for a score.
+        [...MG_PARALLEL.filter(isRoomGame), ...MG_PARALLEL.filter(t => !isRoomGame(t))].forEach(t => mk(t, MG_INFO[t].icon, MG_INFO[t].title));
     }
     const st = Room.status(), refused = Room.role() === 'client' && st === 'refused';
     $('btn-room-refresh') && ($('btn-room-refresh').hidden = !(refused && _refusal() === 'update'));
@@ -444,7 +454,9 @@ function _showCard() {
     // A host sitting out watches the round go by: no ready, no game.
     $('btn-nc-ready').hidden = Room.isWatching();
     if (Room.isWatching()) { $('nc-wait').textContent = "You're running the room: the other phones play. Waiting for them to get ready…"; return; }
-    $('nc-wait').textContent = Room.mySeats().length > 1
+    $('nc-wait').textContent = isRoomGame(r.type)
+        ? 'Everyone is in this one together, and starts at the same moment.'
+        : Room.mySeats().length > 1
         ? 'Everyone plays the same challenge. This phone gets passed round its players. Top score wins.'
         : 'Everyone plays the same challenge at once. Top score wins.';
     _paintReacts();
@@ -540,7 +552,8 @@ function _showResult(r) {
     if (r.n !== _countedRound) { _countedRound = r.n; if (!Room.isWatching()) { Stats.recordTogether(); Trophies.announce(600); } }
     _show('netresult', false);
     const me = Room.mySeat();
-    $('nr-title').textContent = r.winner < 0 ? 'A TIE!' : r.winner === me ? 'YOU WIN!' : `${r.names[r.winner]} WINS!`;
+    const won = Array.isArray(r.won) ? r.won : [];   // a crew can win together
+    $('nr-title').textContent = won.length > 1 && won.includes(me) ? 'YOUR CREW WINS!' : r.title ? r.title : r.winner < 0 ? 'A TIE!' : r.winner === me ? 'YOU WIN!' : `${r.names[r.winner]} WINS!`;
     $('nr-game').innerHTML = `${MG_INFO[r.type].icon} <b>${MG_INFO[r.type].title}</b> · round ${r.n}`;
     const order = r.scores.map((_, i) => i).sort((a, b) => r.scores[b] - r.scores[a]);
     const place = [];
