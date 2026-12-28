@@ -84,13 +84,13 @@ svg.i { width: 1em; height: 1em; display: block; fill: none; stroke: currentColo
 #res .card { width: min(34rem, 100%); max-height: 100%; overflow-y: auto; touch-action: pan-y; text-align: center; display: grid; gap: .55rem; }
 #res h2 { font-size: 2.7rem; } #res .sum { font-size: 3.8rem; color: var(--up); }
 #res .facts { display: flex; flex-wrap: wrap; gap: .35rem; justify-content: center; } #res .facts span { background: var(--panel2); border-radius: .4rem; padding: .3em .6em; font-size: .95rem; } #res .done { background: #1d4a33; border-radius: .5rem; padding: .45em .7em; display: flex; justify-content: space-between; gap: .6rem; text-align: left; } #res .done.rk { background: #6a4708; }
-.btns { display: flex; gap: .6rem; justify-content: center; } .btns .go { flex: 1; } .btns .alt { min-width: 7rem; }
+.btns { display: flex; gap: .6rem; justify-content: center; } .btns .go { flex: 1; white-space: nowrap; } .btns .alt { min-width: 7rem; }
 #pau { display: grid; place-items: center; background: rgba(10, 13, 20, .55); } #pau .card { width: min(24rem, 100%); max-height: 100%; overflow-y: auto; touch-action: pan-y; display: grid; gap: .55rem; } #pau h2 { font-size: 2.4rem; text-align: center; }
 .opt { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 44px; } .opt input[type=range] { width: 50%; accent-color: var(--gold); pointer-events: auto; touch-action: pan-x; height: 44px; } .tog { min-width: 4.2rem; background: #435168; } .tog[aria-pressed=true] { background: var(--up); color: #04240f; }
-#title { position: absolute; left: 0; right: 0; top: 13%; text-align: center; text-shadow: 0 .05em 0 rgba(0, 0, 0, .5), 0 .1em .5em rgba(0, 0, 0, .45); transition: opacity .5s; } #title svg { width: min(34rem, 60vw); height: auto; overflow: visible; filter: drop-shadow(0 .3rem .7rem rgba(0, 0, 0, .35)); } #title .face { fill: #f6e9cf; } #title .side { fill: #7d2016; }
+#title { position: absolute; left: 0; right: 0; top: 13%; text-align: center; text-shadow: 0 .05em 0 rgba(0, 0, 0, .5), 0 .1em .5em rgba(0, 0, 0, .45); transition: opacity .5s; } #title svg { width: min(23rem, 40vw); height: auto; overflow: visible; filter: drop-shadow(0 .3rem .7rem rgba(0, 0, 0, .35)); } #title .face { fill: #f6e9cf; } #title .side { fill: #7d2016; }
 @media (orientation: portrait) {
     #gar { grid-template: auto 1fr minmax(0, 50%) auto / 1fr; } #gar .top { grid-column: 1; flex-wrap: wrap; gap: .4rem .8rem; } #gar .side { grid-row: 3; grid-column: 1; } #gar .foot { grid-row: 4; justify-content: center; } #gar .foot .go { flex: 1; } .reg { width: 100%; grid-template-columns: auto 1fr auto; }
-    #hud .life { width: 62vw; top: 3.6rem; } .meter { width: 7.6rem; } #hud .mid { top: 6rem; } #feed { top: 15.6rem; } #title { top: 30%; } #title svg { width: 78vw; } #shout { font-size: 3rem; top: 39%; } #say { bottom: auto; top: 11.9rem; }
+    #hud .life { width: 62vw; top: 3.6rem; } .meter { width: 7.6rem; } #hud .mid { top: 6rem; } #feed { top: 15.6rem; } #title { top: 30%; } #title svg { width: 62vw; } #res .go { font-size: 1.65rem; } #shout { font-size: 3rem; top: 39%; } #say { bottom: auto; top: 11.9rem; }
 }
 @media (prefers-reduced-motion: reduce) { #shout.pop, #feed div { animation: none; } }
 /* behind the pause card the upload ring would shine through */

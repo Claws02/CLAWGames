@@ -23,7 +23,7 @@ run.airborne = run.airborne.filter(o => o.y > 9);
 const T = {
     land: [['cow', -9, 5.2, 8.6, 0.9, 0.35]],
     tall: [['cow', -5, 3.9, 5.6, 0.9, 0.35]],
-    square: [['cow', -5, 4.9, 4.2, 0.9, 0.35]],
+    square: [['cow', -5, 5.4, 3.7, 0.9, 0.35]],
 }[shape]; for (const t of T) fly(...t);
 run.chunks.forEach(c => { for (const o of c.objs) if (Math.hypot(o.x - run.x, o.z - run.z) < (o.k === 'tree' ? 46 : 17) || (Math.hypot(o.x - s.x, o.z - s.z) < 22)) o.gone = true; }); v.event({ e: 'chunks' }, run); v.cut();
 const shot = { pos: at(...F.cam), look: at(...F.look), fov: F.fov };
