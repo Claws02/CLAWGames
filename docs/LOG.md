@@ -6,7 +6,7 @@ what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](
 ## 2026-12-28 · The 12-player TV games are back: claw-core pinned to its main again (`claude/tv-restore-core`)
 
 - **Did:** Caleb asked for it (Dec 28). PR #146 had pinned `src/claw-core` to `b4b47fd` (claw-core main, with claw-core #53); PR #147 moved it back to `fca518a` along with its online fix. The TV still offered Bumper Cars, Tag, Musical Chairs, Snowball Fight, Block Party and Sack Race to 12 players, but the older games seat at most four, and claw-core #51's upright TV layouts were gone. This pins `b4b47fd` again: only the 8 claw-core commits that were already merged come back, nothing newer, and nothing else in the app changes.
-- **Verified:** @@
+- **Verified (GitHub Actions run 52320955380):** each of the six games ran on the TV with 2, 4 and 12 test phones; at 12 every phone's touches reached the game, with no page errors, and the pictures show all 12 players in five of them (in Tag, 10; the other two spots are under the red tunnel). The other TV probes, the online probes and claw-core's `transport.test` (13/13) are in the PR's checks.
 - **Left:** a real TV with a full room. Nothing stops a later PR moving the pin back again; a small check could (listed in STATUS).
 
 ## 2026-12-27 · Code Breaker goes on after a win: finish cracking it, or forfeit (`claude/tv-codebreaker-finish`)
