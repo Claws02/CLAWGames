@@ -38,7 +38,10 @@ const $ = id => document.getElementById(id);
 //   NOT_YET  not on the TV yet, each with why (docs/TV_GAMES.md says what comes).
 // Everything else seats what it seats on one phone (at most four), upright
 // because claw-core's screen mode turns no seat round.
-export const SCREEN = { sumospheres: 12, bumpercars: 12, tag: 12, musicalchairs: 12, snowball: 12, blockparty: 12, sackrace: 12 };
+export const SCREEN = {
+    sumospheres: 12, bumpercars: 12, tag: 12, musicalchairs: 12, snowball: 12, blockparty: 12, sackrace: 12,
+    coinrush: 12, turfwar: 12, skyfall: 12, sweeper: 12, lightcycles: 12, redlight: 12, rooftop: 12, lilypad: 12,
+};
 export const NOT_YET = {
 };
 /** How many seats `type` has on the TV (0: the TV doesn't run it). */
