@@ -1,11 +1,13 @@
 # Status: CLAWGames
 
-**Updated:** 2026-12-27 · **State:** Active
+**Updated:** 2026-12-28 · **State:** Active
 **One line:** Every HundredBlockDash minigame in one arcade app, plus solo games (Playroom Parkour, Sparkwright, Tiny Planet), quick board games and online rooms. Live on GitHub Pages.
 
 This is the hand-off. Read it first; update it in the same PR as the work (see `CLAUDE.md`, Session protocol). History goes in [`LOG.md`](LOG.md).
 
 ## In flight
+
+- **Games for CrazyGames (Dec 28, branch `claude/funnel-vision`):** the first is Funnel Vision, a storm chaser, in `crazygames/funnel-vision/` (its README has how to run, build and submit). Playable from start to end. Next: Caleb tries it on a phone, then covers and videos for the listing. Decide on web exclusivity before merging, because Pages would publish a copy.
 
 - **Code Breaker after a win (Dec 27, branch `claude/tv-codebreaker-finish`):** the other player can finish cracking the code or forfeit; the win stands. Waiting on Caleb's merge. Next: try it on one phone and on a TV.
 

@@ -95,3 +95,5 @@ svg.i { width: 1em; height: 1em; display: block; fill: none; stroke: currentColo
 @media (prefers-reduced-motion: reduce) { #shout.pop, #feed div { animation: none; } }
 /* behind the pause card the upload ring would shine through */
 #ui:has(#pau) #ring, #ui:has(#pau) #ringt, #ui:has(#pau) #title, #ui:has(#pau) #say, #ui:has(#pau) #shout { visibility: hidden; }
+/* on short screens the way out of a long card stays in view */
+#pau .card > .go:last-child { position: sticky; bottom: 0; }

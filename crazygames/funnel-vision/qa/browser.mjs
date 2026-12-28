@@ -17,7 +17,7 @@ for (const [name, w, h, touch] of SIZES) {
     const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: !!touch, isMobile: !!touch, deviceScaleFactor: 1 }), p = await c.newPage(), errs = [], ext = [];
     p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text())); p.on('request', q => { if (!q.url().startsWith('http://127.0.0.1') && !q.url().startsWith('data:') && !q.url().startsWith('blob:')) ext.push(q.url()); });
     const shot = async n => { const j = await p.screenshot({ type: 'jpeg', quality: 62, timeout: 90000 }); fs.writeFileSync(`${out}/${name}-${n}.jpg`, j); if (process.env.QA_LOG_PICS) console.log(`PIC ${name}-${n} ${j.toString('base64')}`); };
-    const look = async n => { const s = await small(p); ok(`${name} ${n}: text and buttons fit`, !s.length, s.slice(0, 8).join('; ')); await shot(n); };
+    const look = async n => { await p.evaluate(() => document.getAnimations().forEach(x => { try { x.finish(); } catch (e) { /* endless ones */ } })); const s = await small(p); ok(`${name} ${n}: text and buttons fit`, !s.length, s.slice(0, 8).join('; ')); await shot(n); };
     await p.goto(URL_, { waitUntil: 'load' }); await p.waitForFunction(() => window.__fv && window.__fv.mode === 'play', null, { timeout: 60000 }); await p.waitForTimeout(1500);
     if (name === 'cg-big') ok('starts in a chase with nothing to click', true);
     await look('1-title');
