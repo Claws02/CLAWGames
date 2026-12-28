@@ -3,6 +3,13 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-28 · Eight more games seat twelve on the TV (`claude/tv-eight-more`, on top of `claude/tv-restore-core`)
+
+- **Did:** Caleb asked (Dec 28) for plenty of games a full room can play, and to start with the ones he has. Coin Rush, Turf War, Sky Fall, Sweeper, Light Cycles, Red Light Green Light, Rooftop Run and Lily Pad Leap go from 4 seats to 12 on the TV (`TvLive.SCREEN`); the games' side is claw-core's `claude/tv-eight-more`, pinned here (its LOG has each game's changes). This branch carries PR #149's commits, so whichever merges first, the six games it restores stay restored. New probe `qa/tvtwelve.mjs`, run by the TV workflow's new `twelve` job.
+- **Fixed, found on the way (claw-core):** on the TV the winner's close-up was upside down in the face-off games when the winner had started on the far side.
+- **Verified:** @@SWEEP@@ `qa/tvtwelve.mjs`: whole games at 2, 3 and 4 on a phone and 2, 4, 5, 8 and 12 on the TV.
+- **Left:** a real TV with a full room. Pictures come from GitHub's software renderer at a few frames a second, so how it feels, and whether a laptop or phone driving the TV holds its frame rate with twelve figures, is untested.
+
 ## 2026-12-28 · The 12-player TV games are back: claw-core pinned to its main again (`claude/tv-restore-core`)
 
 - **Did:** Caleb asked for it (Dec 28). PR #146 had pinned `src/claw-core` to `b4b47fd` (claw-core main, with claw-core #53); PR #147 moved it back to `fca518a` along with its online fix. The TV still offered Bumper Cars, Tag, Musical Chairs, Snowball Fight, Block Party and Sack Race to 12 players, but the older games seat at most four, and claw-core #51's upright TV layouts were gone. This pins `b4b47fd` again: only the 8 claw-core commits that were already merged come back, nothing newer, and nothing else in the app changes.

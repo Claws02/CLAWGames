@@ -117,7 +117,7 @@ async function one(browser, run) {
         const t0 = Date.now();
         // The picture: 8 s into play (past the rules, the READYs and the countdown,
         // which take longer with twelve phones), or at 30 s whatever is up.
-        let shotTaken = false, k = 0, playAt = 0;
+        let shotTaken = false, k = 0, playAt = 0, late = run.n > 4;   // a full room gets a second picture, 15 s later
         while (Date.now() - t0 < CAP_S * 1000) {
             const st = await tv.evaluate(() => ({ done: window.__liveDone !== undefined, on: !!window.__claw.state.mgActive }));
             if (st.done) break;
@@ -125,6 +125,7 @@ async function one(browser, run) {
             await Promise.all(phones.map((p, i) => touch(p, (k + i) % 3)));
             k++;
             if (!shotTaken && ((playAt && Date.now() - playAt > 8000) || Date.now() - t0 > 30000)) { shotTaken = true; await picture(tv, run); }
+            if (late && playAt && Date.now() - playAt > 23000) { late = false; await picture(tv, run, '-late'); }
         }
         res.playing = playAt ? `${Math.round((playAt - t0) / 1000)}s` : 'never';
         const secs = Math.round((Date.now() - t0) / 1000);
@@ -148,10 +149,10 @@ async function one(browser, run) {
 
 // The TV mid-game, saved and (QA_LOG_PICS=1) printed into the log as a small
 // JPEG, for runners whose uploads can't be fetched: "PIC <type>-<n> <base64>".
-async function picture(tv, run) {
+async function picture(tv, run, tag = '') {
     const buf = await tv.screenshot({ type: 'jpeg', quality: 45 });
-    fs.writeFileSync(path.join(OUT, `${run.type}-${run.n}.jpg`), buf);
-    if (process.env.QA_LOG_PICS === '1') console.log(`PIC ${run.type}-${run.n} ${buf.toString('base64')}`);
+    fs.writeFileSync(path.join(OUT, `${run.type}-${run.n}${tag}.jpg`), buf);
+    if (process.env.QA_LOG_PICS === '1') console.log(`PIC ${run.type}-${run.n}${tag} ${buf.toString('base64')}`);
 }
 
 // One gesture on a phone's pad: 0 a tap, 1 a drag, 2 a hold. Positions are random.
