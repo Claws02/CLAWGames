@@ -17,6 +17,7 @@ const thumb = g => ({ w: 128 * g.u, h: 84 * g.u, x: g.W - 144 * g.u, y: g.bottom
 
 // ============ FLOOR IS LAVA
 const floorislava = {
+    low: true,
     how: ['Cracked tiles sink. Keep moving!', 'LEAP clears a gap and shoves whoever you land beside.', 'Your star: only YOUR phone shows a tile that will hold.', "Fall in and you're a lava crab: tap tiles to crack them."],
     say(e, s) {
         const [, k, , , a, b] = e;
@@ -90,6 +91,7 @@ function offscreen(g, s, f, list) {
 
 // ============ CAPTURE THE PEARL
 const pearlraid = {
+    low: true,
     how: ['Cross over, sit on a clam to open it, bring the pearl home.', 'On your own half you can tag raiders.', 'Only your crew sees which of your clams is real. Guard it, but don\'t give it away!', 'DASH takes four seconds to recharge.'],
     say(e, s) {
         const [, k, , , a, b] = e;

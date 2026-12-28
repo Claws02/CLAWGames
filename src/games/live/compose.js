@@ -8,9 +8,9 @@ export function frame(g, s) {
     if (!s.v) { c.fillStyle = '#160a26'; c.fillRect(0, 0, W, g.H); g.text(s.big ? 'STARTING…' : 'JOINING THE GAME…', W / 2, mid, 34); return; }
     V.paint(g, s);
     if (s.banner && s.st === 'play') {
-        const wide = Math.min(W - 24 * u, (s.big ? 760 : 370) * u), y = s.big ? g.bottom - 74 * u : mid - 6 * u;
+        const wide = Math.min(W - 24 * u, (s.big ? 760 : 370) * u), y = s.big ? g.bottom - 74 * u : V.low ? g.bottom - 142 * u : mid - 6 * u, h = (s.big ? 48 : 40) * u;   // low: clear of your own crab, over the thumb
         c.globalAlpha = Math.min(1, s.banner.left / 0.35);
-        const keep = c.globalAlpha; g.box(W / 2 - wide / 2, y - 24 * u, wide, 48 * u, 16 * u, '#3a1d5c', CREAM, 3);
+        const keep = c.globalAlpha; g.box(W / 2 - wide / 2, y - h / 2, wide, h, 16 * u, '#3a1d5c', CREAM, 3);
         g.text(s.banner.text, W / 2, y + 1, s.big ? 32 : 24, { max: wide - 20 * u, alpha: keep });
         c.globalAlpha = 1;
     }
