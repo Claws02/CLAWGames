@@ -3,6 +3,12 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-28 · The 12-player TV games are back: claw-core pinned to its main again (`claude/tv-restore-core`)
+
+- **Did:** Caleb asked for it (Dec 28). PR #146 had pinned `src/claw-core` to `b4b47fd` (claw-core main, with claw-core #53); PR #147 moved it back to `fca518a` along with its online fix. The TV still offered Bumper Cars, Tag, Musical Chairs, Snowball Fight, Block Party and Sack Race to 12 players, but the older games seat at most four, and claw-core #51's upright TV layouts were gone. This pins `b4b47fd` again: only the 8 claw-core commits that were already merged come back, nothing newer, and nothing else in the app changes.
+- **Verified:** @@
+- **Left:** a real TV with a full room. Nothing stops a later PR moving the pin back again; a small check could (listed in STATUS).
+
 ## 2026-12-27 · Code Breaker goes on after a win: finish cracking it, or forfeit (`claude/tv-codebreaker-finish`)
 
 - **Did:** Caleb (Dec 27): let the other player finish cracking the code after someone wins, with the option to forfeit. The win is settled exactly as before (fewer guesses; the go that could tie still comes first), then the board stays with the other player: the head says "BEN: FINISH IT", and they use the guesses they have left of their ten until they crack it, run out, or tap FORFEIT twice (the first tap asks "SURE?" for 3 s; FORFEIT is there from the moment the other has cracked theirs, so also on the go that could tie). The winner, party points, drinks and trophies come out the same whatever they do. A bot that has lost just stops; when the bot wins, the person can finish. On the TV they carry on from their own phone, both phones' cards say what's going on, and the winner's code stays off the screen. A finisher who walks away (19 minutes untouched, just inside `NoClock`'s 20, which would have called a tie) or whose phone leaves a TV room for a minute (new `Secret.gone`, from the room's away seats) doesn't cost the winner the win.
