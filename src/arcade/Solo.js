@@ -19,7 +19,8 @@ import { MG_INFO, MG_PARALLEL } from '../claw-core/config/MinigameRegistry.js';
 import * as Store from './Store.js';
 
 const KEEP = 10;
-export const GAMES = MG_PARALLEL.slice();
+// (A live-room game needs a room: src/games/live/.)
+export const GAMES = MG_PARALLEL.filter(t => !MG_INFO[t]?.room);
 const UNIT = { lootcatch: 'coins', oddoneout: 'found', snapstrike: 'pts', treeclimb: 'branches', minigolf: 'pts', balloonpump: 'pts', shellgame: 'pts' };
 
 let _s = Store.load('solo', null) || {};
