@@ -82,7 +82,7 @@ export function createUI(root, on) {
             h('div.foot', null,
                 h('div.reg', null, h('button', { 'aria-label': 'Previous region', onclick: () => on.region(-1) }, icon('left')), h('div', null, h('b.big', null, reg.name), h('small', null, open ? (sv.best[reg.id] ? `Best ${cash(sv.best[reg.id])}` : reg.blurb) : `Opens at rank ${reg.rank}`)), h('button', { 'aria-label': 'Next region', onclick: () => on.region(1) }, icon('right'))),
                 h('button.go.big', { id: 'go', disabled: !open, style: open ? '' : 'opacity:.45', onclick: () => on.go() }, open ? 'CHASE' : 'LOCKED'),
-                h('button.alt', { onclick: on.daily }, h('div', null, 'Daily storm'), h('small', { style: 'color:var(--gold)' }, o.dailyDone ? `Today's best ${cash(sv.daily.best)}` : sv.daily.streak > 1 ? `Keep your ${sv.daily.streak} day streak` : 'Bonus cash'))));
+                h('button.alt', { onclick: on.daily }, h('div', null, 'Daily storm'), h('small', { style: 'color:var(--gold);font-size:max(11px,.8rem)' }, o.dailyDone ? `Today's best ${cash(sv.daily.best)}` : sv.daily.streak > 1 ? `Keep your ${sv.daily.streak} day streak` : 'Bonus cash'))));
         const top = scr && scr.id === 'gar' ? scr.querySelector('.list').scrollTop : 0; show(el); list.scrollTop = top;
     }
 

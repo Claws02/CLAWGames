@@ -166,7 +166,7 @@ function frame(now) {
     } else if (mode === 'end') { acc = DT; if (now > endAt) finish(); }
     else if (mode === 'garage' && run) { acc += dt; while (acc >= DT) { acc -= DT; for (const v of run.vort) { v.px = v.x; v.pz = v.z; } } }
     const seen = mode === 'paused' ? 0 : dt * sp, port = innerWidth < innerHeight;
-    const out = view.frame(run, Math.min(1, acc / DT), seen, { calm: calm(), lobby: mode === 'garage' ? { x: port ? 0 : 1, y: port ? 1 : 0.1 } : null });
+    const out = view.frame(run, Math.min(1, acc / DT), seen, { calm: calm(), lobby: mode === 'garage' ? { x: port ? 0 : 1.05, y: port ? 1.25 : 0.12, d: port ? 11.5 : 9.6 } : null });
     if (out && out.thunder && mode !== 'garage' && mode !== 'paused') Sound.play('thunder', out.thunder);
     if (mode === 'play' || mode === 'end') { ui.update(run, view.project(run.x, run.y + 1.4, run.z)); const red = run.surgeWarn > 0 ? 0.75 : run.hp < run.st.hp * 0.3 && run.phase === 'chase' ? 0.5 : 0; if (red !== quiet) { quiet = red; $('vig').style.setProperty('--red', red); } }
     else if (quiet) { quiet = 0; $('vig').style.setProperty('--red', 0); }

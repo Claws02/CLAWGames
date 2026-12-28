@@ -23,7 +23,7 @@ for (const [name, w, h, touch] of SIZES) {
     await look('1-title');
     const D = `import('./qa/drivers.mjs')`;
     await p.evaluate(`${D}.then(m => { window.__d = m.driver({ target: 24, hold: 14, skill: 1 }); __fv.ui.untitle(); __fv.fast(9, window.__d); })`); await p.waitForTimeout(900); await look('2-close');
-    await p.evaluate(() => { __fv.run.hp = __fv.run.st.hp; __fv.fast(40, r => (r.up > 0.35 ? { x: 0, y: 0 } : window.__d(r)) && window.__d(r)); }); await p.waitForTimeout(400); await shot('3-later');
+    await p.evaluate(() => { __fv.run.hp = __fv.run.st.hp; for (let i = 0; i < 4000 && __fv.mode === 'play' && !(__fv.run.up > 0.5 && __fv.run.t > 25); i++) __fv.fast(1 / 60, window.__d); }); await p.waitForTimeout(400); await shot('3-later');
     if (touch) { await p.touchscreen.tap(60, h - 60); }
     await p.locator('#hud .sq').click({ timeout: 60000 }).catch(() => {}); await p.waitForTimeout(400); if (await p.evaluate(() => __fv.mode) === 'paused') { await look('4-pause'); await p.getByText('Settings', { exact: true }).click(); await look('5-settings'); await p.getByText('Done', { exact: true }).click(); await p.getByText('RESUME').click(); }
     await p.evaluate(() => { __fv.fast(200, window.__d); }); await p.waitForFunction(() => __fv.mode === 'result', null, { timeout: 90000 }).catch(() => {}); await p.waitForTimeout(1500); await look('6-result');

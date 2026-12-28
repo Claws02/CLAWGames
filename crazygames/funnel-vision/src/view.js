@@ -296,7 +296,7 @@ void main(){ vec3 V = normalize(uCam - vW); vec3 N = normalize(vN); float f = ab
         else if (e.e === 'land' && !e.soft) puff(e.x, 0.6, e.z, 0, 2, 0, 3, 5, 0.8, D, 0.6);
         if (e.e === 'hit' || e.e === 'bump') { shake = Math.max(shake, e.e === 'hit' ? 1.1 : 0.5); burst(10, run.x, 1.2, run.z, 9, 9, 0.5, [0xffd23f, 0xaab4bd, 0xffffff]); }
         if (e.e === 'crash') { shake = 1.6; burst(40, e.x, 1, e.z, 17, 16, 1, [0xaab4bd, 0x23282f, 0xffd23f]); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; puff(e.x, 0.8, e.z, Math.sin(a) * 17, 5, Math.cos(a) * 17, 4, 9, 1.1, D, 0.85); } }
-        if (e.e === 'probeIn') { for (let i = 0; i < 14; i++) puff(e.x, 1 + i, e.z, rnd(-6, 6), 12, rnd(-6, 6), 2.2, 4, 0.9, i % 2 ? 0xffb52e : 0xfff2c4, 0.95); shake = Math.max(shake, 0.6); }
+        if (e.e === 'probeIn') { for (let i = 0; i < 26; i++) { const a = i * 0.9, q = 1.2 + i * 0.12; puff(e.x + Math.sin(a) * q, 0.6 + i * 0.9, e.z + Math.cos(a) * q, Math.cos(a) * 9, 9, -Math.sin(a) * 9, 1.6, 4, rnd(0.6, 1.1), i % 3 ? 0xffb52e : 0xfff2c4, 0.8); }; shake = Math.max(shake, 0.6); }
         if (e.e === 'bank') for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; puff(run.x + Math.sin(a) * 2.4, 0.7, run.z + Math.cos(a) * 2.4, Math.sin(a) * 6, 7, Math.cos(a) * 6, 0.9, 0.4, 0.8, 0x54f08a, 0.95); }
         if (e.e === 'surge') shake = Math.max(shake, 0.9);
     };
@@ -353,7 +353,7 @@ void main(){ vec3 V = normalize(uCam - vW); vec3 N = normalize(vN); float f = ab
         let wx = x - Math.sin(cy) * back + Math.cos(cy) * side, wz = z - Math.cos(cy) * back - Math.sin(cy) * side, wy = (air ? Math.max(4, y * 0.35) : 0) + up;
         let lx = x + Math.sin(cy) * lerp(16, 7, fovK), lz = z + Math.cos(cy) * lerp(16, 7, fovK), ly = air ? y * 0.85 + 2 : lerp(portrait ? 7 : 5.6, 2.2, fovK) + clamp(18 - near, 0, 12) * 0.25;
         if (air && !run.air.out) { const q = run.air.v, ca = Math.atan2(run.air.sx - q.x, run.air.sz - q.z), cr = q.R + 30 + y * 0.5; wx = q.x + Math.sin(ca) * cr; wz = q.z + Math.cos(ca) * cr; wy = 6 + y * 0.3; lx = lerp(q.x, x, 0.6); lz = lerp(q.z, z, 0.6); ly = y * 0.9 + 1; }
-        if (o.lobby) { const an = dir + 0.75 + Math.sin(time * 0.17) * 0.45, sh2 = o.lobby; wx = x + Math.sin(an) * 8.6; wz = z + Math.cos(an) * 8.6; wy = 2.7; const rx = Math.cos(an), rz = -Math.sin(an); lx = x + rx * sh2.x * 4.6; lz = z + rz * sh2.x * 4.6; ly = 1.7 - sh2.y * 3.2; }
+        if (o.lobby) { const an = dir + 0.75 + Math.sin(time * 0.17) * 0.45, sh2 = o.lobby; wx = x + Math.sin(an) * sh2.d; wz = z + Math.cos(an) * sh2.d; wy = 3; const rx = Math.cos(an), rz = -Math.sin(an); lx = x + rx * sh2.x * 4.6; lz = z + rz * sh2.x * 4.6; ly = 1.7 - sh2.y * 3.2; }
         if (!camReady) { camP.set(wx, wy, wz); camL.set(lx, ly, lz); camReady = true; }
         const kp = 1 - Math.exp(-dt * (air ? 3 : 8)); camP.lerp(tmp.set(wx, wy, wz), kp); camL.lerp(tmp.set(lx, ly, lz), 1 - Math.exp(-dt * (air ? 5 : 10)));
         shake = Math.max(0, shake - dt * 2.2); const rum = (run.phase === 'chase' ? clamp((run.pull || 0) / 26, 0, 1) * 0.16 + run.surge * 0.06 : 0), sh = calm ? 0 : shake * shake * 0.7 + rum;
