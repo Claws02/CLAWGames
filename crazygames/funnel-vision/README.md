@@ -26,3 +26,10 @@ Kept apart from the arcade on purpose: nothing in `src/` uses it and it uses not
 1. Basic Launch needs no SDK. Upload the zip as an HTML5 game.
 2. If CrazyGames offers Full Launch, add their SDK script (address in their docs) before `game.js` in `index.html`; `src/portal.js` picks it up. Its calls follow the documented v3 names and have never run against the real SDK, so try them in their preview tool first.
 3. This repo and its GitHub Pages site are public. If you want CrazyGames' web exclusivity bonus, don't merge this folder until that is decided, or keep it off Pages: a playable copy elsewhere may break the terms.
+
+## The listing
+
+`LISTING.md` has the text to paste. The pictures and videos come from the game itself, drawn without a browser. They need `gl` (10.0.0-rc.4), `pngjs` and `three` in the folder `NODE_MODULES` points to, plus `xvfb-run`, `ffmpeg` and Python's Pillow:
+
+- `tools/listing/make.sh OUT_DIR` makes the three covers and both videos.
+- `tools/listing/scenes.json` lists the moments in the videos: real chases by a test driver, at normal speed. `movie.py` draws the game's own display over them.

@@ -1,0 +1,9 @@
+[
+  { "region": "prairie", "truck": "hatch", "lv": 2, "seed": 21, "target": 18, "t0": 12.4, "t1": 15.7 },
+  { "region": "prairie", "truck": "hatch", "lv": 2, "seed": 21, "target": 18, "t0": 20.3, "t1": 23.4 },
+  { "region": "midnight", "truck": "buggy", "lv": 8, "seed": 35, "target": 12, "t0": 58.7, "t1": 61.4 },
+  { "region": "ember", "truck": "tank", "lv": 10, "seed": 30, "target": 12, "t0": 56.7, "t1": 59.3 },
+  { "region": "frost", "truck": "rig", "lv": 9, "seed": 56, "target": 12, "t0": 30.6, "t1": 32.4 },
+  { "region": "prairie", "truck": "hatch", "lv": 3, "seed": 20, "target": 8, "t0": 38.5, "t1": 40.1 },
+  { "region": "prairie", "truck": "hatch", "lv": 3, "seed": 20, "target": 8, "t0": 43.0, "t1": 45.4 }
+]

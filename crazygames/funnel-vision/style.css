@@ -97,3 +97,5 @@ svg.i { width: 1em; height: 1em; display: block; fill: none; stroke: currentColo
 #ui:has(#pau) #ring, #ui:has(#pau) #ringt, #ui:has(#pau) #title, #ui:has(#pau) #say, #ui:has(#pau) #shout { visibility: hidden; }
 /* on short screens the way out of a long card stays in view */
 #pau .card > .go:last-child { position: sticky; bottom: 0; }
+/* on a tall phone a big message and the list share the same spot */
+@media (orientation: portrait) { #hud:has(#shout:not(.hide)) #feed { visibility: hidden; } }

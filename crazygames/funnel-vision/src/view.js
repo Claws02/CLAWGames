@@ -352,13 +352,15 @@ void main(){ vec3 V = normalize(uCam - vW); vec3 N = normalize(vN); float f = ab
         const back = (portrait ? 17 : 14.5) + fovK * (portrait ? 17 : 15), up = (portrait ? 9.2 : 6.6) + fovK * (portrait ? 12 : 9), side = air || run.phase === 'spin' ? 6 : 0;
         let wx = x - Math.sin(cy) * back + Math.cos(cy) * side, wz = z - Math.cos(cy) * back - Math.sin(cy) * side, wy = (air ? Math.max(4, y * 0.35) : 0) + up;
         let lx = x + Math.sin(cy) * lerp(16, 7, fovK), lz = z + Math.cos(cy) * lerp(16, 7, fovK), ly = air ? y * 0.85 + 2 : lerp(portrait ? 7 : 5.6, 2.2, fovK) + clamp(18 - near, 0, 12) * 0.25;
-        if (air && !run.air.out) { const q = run.air.v, ca = Math.atan2(run.air.sx - q.x, run.air.sz - q.z), cr = q.R + 30 + y * 0.5; wx = q.x + Math.sin(ca) * cr; wz = q.z + Math.cos(ca) * cr; wy = 6 + y * 0.3; lx = lerp(q.x, x, 0.6); lz = lerp(q.z, z, 0.6); ly = y * 0.9 + 1; }
+        if (air && !run.air.out) { const q = run.air.v, ca = Math.atan2(run.air.sx - q.x, run.air.sz - q.z), cr = Math.hypot(x - q.x, z - q.z) + 13; wx = q.x + Math.sin(ca) * cr; wz = q.z + Math.cos(ca) * cr; wy = Math.max(3, y - 1); lx = lerp(q.x, x, 0.85); lz = lerp(q.z, z, 0.85); ly = y + 3; }
+        else if (air) { wy = 4 + y * 0.7; lx = x; lz = z; ly = y + 2; }
         if (o.lobby) { const an = dir + 0.75 + Math.sin(time * 0.17) * 0.45, sh2 = o.lobby; wx = x + Math.sin(an) * sh2.d; wz = z + Math.cos(an) * sh2.d; wy = 3; const rx = Math.cos(an), rz = -Math.sin(an); lx = x + rx * sh2.x * 4.6; lz = z + rz * sh2.x * 4.6; ly = 1.7 - sh2.y * 3.2; }
         if (!camReady) { camP.set(wx, wy, wz); camL.set(lx, ly, lz); camReady = true; }
-        const kp = 1 - Math.exp(-dt * (air ? 3 : 8)); camP.lerp(tmp.set(wx, wy, wz), kp); camL.lerp(tmp.set(lx, ly, lz), 1 - Math.exp(-dt * (air ? 5 : 10)));
+        const kp = 1 - Math.exp(-dt * (air ? 11 : 8)); camP.lerp(tmp.set(wx, wy, wz), kp); camL.lerp(tmp.set(lx, ly, lz), 1 - Math.exp(-dt * (air ? 13 : 10)));
         shake = Math.max(0, shake - dt * 2.2); const rum = (run.phase === 'chase' ? clamp((run.pull || 0) / 26, 0, 1) * 0.16 + run.surge * 0.06 : 0), sh = calm ? 0 : shake * shake * 0.7 + rum;
         cam.position.copy(camP); cam.position.x += Math.sin(time * 47) * sh; cam.position.y += Math.sin(time * 53 + 1) * sh; cam.lookAt(camL); if (!calm) cam.rotation.z += Math.sin(time * 39) * sh * 0.02;
         const f = (portrait ? 74 : 58) + (calm ? 0 : clamp((v - 20) / 30, 0, 1) * 6); if (Math.abs(cam.fov - f) > 0.05) { cam.fov += (f - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
+        if (o.shot) { const q = o.shot; cam.position.set(...q.pos); cam.fov = q.fov; cam.updateProjectionMatrix(); cam.lookAt(...q.look); } // a fixed camera: only tools/listing uses it
         cam.updateMatrixWorld(); U.uCam.value.copy(cam.position); sky.position.copy(cam.position);
         ground.position.set(Math.round(x / 8) * 8, 0, Math.round(z / 8) * 8);
         sun.target.position.set(x + Math.sin(cy) * 16, 0, z + Math.cos(cy) * 16); sun.position.copy(sun.target.position).add(tmp.set(-46, 74, -38));
