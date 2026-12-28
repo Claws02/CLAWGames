@@ -9,7 +9,7 @@
 //   started   the phones turned into pads and the game came up on the TV
 //   relayed   pad touches reached the game's layer on the TV, seat by seat
 //   ended     the game finished by itself inside the cap (else it is ended)
-//   errors    page errors on any page
+//   errors    page errors on any page, or a NaN/undefined in the game's own words
 // The phones touch at random (taps, short drags, long holds) for the whole
 // round, the same for every game. Board games won't finish that way; that's
 // expected, and "ended" says so.
@@ -119,7 +119,9 @@ async function one(browser, run) {
         // which take longer with twelve phones), or at 30 s whatever is up.
         let shotTaken = false, k = 0, playAt = 0, late = run.n > 4, finalShot = false;   // a full room gets a second picture, 15 s later
         while (Date.now() - t0 < CAP_S * 1000) {
-            const st = await tv.evaluate(() => ({ done: window.__liveDone !== undefined, on: !!window.__claw.state.mgActive, final: !!document.querySelector('.mg-final-screen') }));
+            const st = await tv.evaluate(() => ({ done: window.__liveDone !== undefined, on: !!window.__claw.state.mgActive, final: !!document.querySelector('.mg-final-screen'),
+                bad: /[^.!?]*\b(NaN|undefined)\b[^.!?]*/i.exec(document.getElementById('minigame-layer')?.textContent || '')?.[0].slice(0, 80) }));
+            if (st.bad && !res.garbled) errors.push(`TV GARBLED ${res.garbled = st.bad}`);   // "0-0-0-0-------NaN": a tally with too few seats
             if (st.done) break;
             if (st.final && !finalShot && run.n > 4) { finalShot = true; await picture(tv, run, '-final'); }
             if (st.on && !playAt) playAt = Date.now();
