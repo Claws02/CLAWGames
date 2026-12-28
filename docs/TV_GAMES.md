@@ -14,6 +14,10 @@ Before this work, Sumo was the only game the TV ran. Every other TV round was a 
 
 **Dec 23 (runs 51435901175 and 51439755035):** all 66 games came up on the TV at 2 seats, and all 32 four-seat games at 4. Every seat's touches reached the game. No page errors. The pictures showed 13 games drawing their second player upside down (below). That proves the relay, the start and the picture; it doesn't prove a game plays well. Nothing here has run on a real TV or real phones.
 
+## Live-room games (Dec 28)
+
+Four games were built for a TV and a room of phones from the start, and also run with no TV: Capture the Pearl, Blind Crew, Floor Is Lava, Something Fishy. They don't use the touchpad: each phone draws its own screen. See [`LIVE_ROOMS.md`](LIVE_ROOMS.md).
+
 ## Game by game
 
 | Group | Games | On the TV |

@@ -123,7 +123,7 @@ const OUT = process.env.QA_SHOTS || 'qa-shots';
     await host.waitForTimeout(700); if (TV) await pic(host, '3end');
     await Promise.all(phones.map(p => p.waitForSelector('#scr-netresult:not([hidden])', { timeout: 15000 }).catch(() => {})));
     if (TV) await host.waitForSelector('#scr-tvresult:not([hidden])', { timeout: 15000 }).catch(() => {});
-    const res = await Promise.all(phones.map(p => p.evaluate(() => ({ on: !document.getElementById('scr-netresult').hidden, live: !!document.getElementById('live-phone'), layer: document.getElementById('minigame-layer').style.display, rows: [...document.querySelectorAll('#nr-rows .st-row')].map(r => r.textContent.replace(/\s+/g, ' ')).join('|') }))));
+    const res = await Promise.all(phones.map(p => p.evaluate(() => ({ on: !document.getElementById('scr-netresult').hidden, live: !!document.getElementById('live-phone'), layer: document.getElementById('minigame-layer').style.display, rows: [...document.querySelectorAll('#nr-rows .st-row')].map(r => ['.st-place', '.st-name', '.st-pts'].map(q => r.querySelector(q).textContent.trim()).join(' ')).join('|') }))));
     check(res.every(r => r.on && !r.live && r.layer === 'none') && new Set(res.map(r => r.rows)).size === 1 && res[0].rows.length > 10, 'the same result on every phone, and the game is cleared away');
     if (TV) check(await host.evaluate(() => !document.getElementById('scr-tvresult').hidden && !document.getElementById('live-tv')), `the TV shows it too: ${await host.textContent('#tvx-title')}`);
     await pic(phones[1], '4result');

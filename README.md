@@ -23,6 +23,8 @@ node qa/tvlive.js     # the TV runs Sumo Spheres, two phones are touchpads: read
 node qa/tvlive-12.js  # twelve phones play Sumo on the TV: upright ready board, 12 balls, one drag moves one ball (needs claw-core screen mode)
 node qa/drinks.mjs    # drinking-mode rules (sips by place, house rules, the crab tap), no browser
 node qa/ghosts.js     # time trials (Kart GP, Speed Boat, Rift Dive): a TV and three phones racing with live ghosts
+node qa/live-sims.mjs   # live-room games: the rules, whole games at 2-12 players (plain Node)
+QA_GAME=pearlraid QA_MODE=phones node qa/liverooms.js # live-room games: twelve phones, with a TV (QA_MODE=tv) or without
 node qa/phonegames.js # online-only games (Stop the Clock, Higher or Lower, Trivia): lists, same seed same challenge, scores
 node qa/shellrace.js  # Shell Game race: a wrong pick locked out, first right answer takes the round, first to 3 (same screen and two phones)
 node qa/netfaults.js  # lost ROUND / GO / RESULT recovered, START WITHOUT a phone that never readies, forged ROSTER and stale SCORE ignored

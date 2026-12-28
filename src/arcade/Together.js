@@ -3,8 +3,9 @@
 // the solo game itself and the results.
 //
 // Every phone plays the SAME seeded challenge at the same moment, alone, and
-// the scores are compared: claw-core's "parallel" games (MG_PARALLEL). Real-time
-// shared arenas across phones aren't built yet in either app.
+// the scores are compared: claw-core's "parallel" games (MG_PARALLEL). The
+// live-room games (src/games/live/) are the exception: one game everyone is in,
+// run by the host; the round around it is the same.
 //
 // A phone can carry several players: it plays each round once per player,
 // with a "pass the phone" card between them. In a TV room (TvHost.js) the

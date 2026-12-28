@@ -37,6 +37,8 @@ export class Screen {
         this.live = document.createElement('div'); this.live.setAttribute('aria-live', 'polite'); this.live.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);';
         root.append(this.cv, this.safe, this.live);
         (parent || document.body).appendChild(root);
+        // claw-core's status pill sits over the foot of the layer: this screen says it all itself.
+        this.pill = big ? null : document.getElementById('mg-neutral'); if (this.pill) this.pill.style.visibility = 'hidden';
         this.ctx = this.cv.getContext('2d');
         if (!big) this._thumbs();
         const loop = () => { if (!this.root) return; this.raf = requestAnimationFrame(loop); try { this._draw(); } catch (e) { if (!this._err) { this._err = e; console.error('[live] draw', e); } } };
@@ -44,7 +46,7 @@ export class Screen {
     }
     close() {
         if (!this.root) return;
-        cancelAnimationFrame(this.raf); this._undo?.(); this.root.remove(); this.root = null;
+        cancelAnimationFrame(this.raf); this._undo?.(); if (this.pill) this.pill.style.visibility = ''; this.root.remove(); this.root = null;
     }
     push(d) {
         const now = performance.now();
