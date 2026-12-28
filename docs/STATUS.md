@@ -1,11 +1,13 @@
 # Status: CLAWGames
 
-**Updated:** 2026-12-24 · **State:** Active
+**Updated:** 2026-12-27 · **State:** Active
 **One line:** Every HundredBlockDash minigame in one arcade app, plus solo games (Playroom Parkour, Sparkwright, Tiny Planet), quick board games and online rooms. Live on GitHub Pages.
 
 This is the hand-off. Read it first; update it in the same PR as the work (see `CLAUDE.md`, Session protocol). History goes in [`LOG.md`](LOG.md).
 
 ## In flight
+
+- **Code Breaker after a win (Dec 27, branch `claude/tv-codebreaker-finish`):** the other player can finish cracking the code or forfeit; the win stands. Waiting on Caleb's merge. Next: try it on one phone and on a TV.
 
 - **Every game on the TV, like Sumo Spheres (Dec 23, Caleb):** a stack of PRs, each on the one before: #138 (the TV runs the 31 upright action games, the sweep), #139 (board games), #140 (16 more upright, with claw-core #51), `claude/tv-twelve` (Bumper Cars, Tag, Musical Chairs, Snowball Fight, Block Party, Sack Race at 12, with claw-core #52), `claude/tv-two-thumbs` (Tank Clash, equal timing), `claude/tv-secrets` (Liar's Dice and Code Breaker, secrets on the phones), `claude/tv-turns` (big rooms take turns), `claude/tv-quiz` (the quizzes and Sparkwright Sprint: with it every multiplayer game runs on the TV). Next: real-device testing on a TV with phones; widening arenas for a 16:9 TV. Table, proofs and plan: [`TV_GAMES.md`](TV_GAMES.md). Merge order: claw-core #51, #138, #139, #140, claw-core #52, then tv-twelve (#141), tv-two-thumbs (#142), tv-secrets (#143), tv-turns (#144), tv-quiz.
 
@@ -51,6 +53,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## Known issues
 
+- **`src/claw-core` on `main` went back a version (found Dec 27):** PR #146 pinned claw-core `b4b47fd` (its main, with claw-core #53); PR #147 (merge `20ab098`) moved the pin back to `fca518a`. So the six games the TV seats 12 for (Bumper Cars, Tag, Musical Chairs, Snowball Fight, Block Party, Sack Race) run the older code (Bumper Cars stops at 4), and the 16 upright TV layouts from claw-core #51 are missing. Fix: pin `b4b47fd` again.
 - `claude/main` has 5 commits that aren't on `main` (Safari share arrow, QR join and Pages deploy, an older CLAUDE.md). The QR join and share arrow look superseded by PR #92 (inferred, not diffed line by line).
 
 ## Read more
