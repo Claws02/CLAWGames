@@ -4,6 +4,7 @@
 //   2. A drag (or tap) in each player's zone moves that player and nobody else.
 //   3. A game of bots ends by itself, inside the watchdog, with a standing for every player.
 //      On a TV the winner's close-up is the right way up, whichever side they started on.
+//      And the FINAL SCORE after it: at twelve one upright table, every name, in finishing order.
 //   4. The same on one shared phone at 2, 3 and 4, which none of this should touch.
 // Pictures and real touch relays are qa/tvsweep.js's job (12 phones, a real browser).
 // Run: node qa/tvtwelve.mjs [game,game]      Needs jsdom (not a repo dependency): npm i --no-save jsdom
@@ -110,6 +111,26 @@ function gesture(type, s, n, how) {
     return { move: (dx, dy) => fire('pointermove', cx + dx * d, cy + dy * d), up: (dx = 0, dy = 0) => fire('pointerup', cx + dx * d, cy + dy * d) };
 }
 
+// The FINAL SCORE screen, on a TV and on a phone.
+if (!only.length || only.includes('final')) {
+    const F = await import('../src/claw-core/minigames/FinalScore.js');
+    const names = ['Ann', 'Bob', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo', 'Kit', 'Lu'];
+    const layer = document.getElementById('minigame-layer');
+    const show = (n, screen) => {
+        L.setScreen(screen);
+        const values = names.slice(0, n).map((_, i) => (i * 5) % 12);
+        F.showFinalScore({ layer, slots: values.map((_, i) => i), names, hues: NET_COLORS || [], winnerId: values.indexOf(Math.max(...values)), rep: F.normalise(values, { unit: 'coins', one: 'coin' }), standings: values }, noop);
+        const scr = layer.querySelector('.mg-final-screen'), out = { panels: scr.querySelectorAll('.mg-sc-panel').length, top: scr.querySelectorAll('.mg-sc-top').length, rows: [...scr.querySelectorAll('.mg-sc-table .mg-sc-card')].map(e => e.textContent), text: scr.textContent };
+        scr.remove(); return out;
+    };
+    const t = show(12, true), nums = t.rows.map(x => +/(\d+)coins?$/.exec(x)?.[1]);
+    ok(t.panels === 1 && !t.top && t.rows.length === 12 && names.every(x => t.text.includes(x)), `final score x12: one upright table with all ${t.rows.length} names`);
+    ok(nums.every((v, i) => !i || v <= nums[i - 1]) && t.rows[0].startsWith('1'), `final score x12: in finishing order (${nums.join()})`);
+    const four = show(4, true), two = show(2, false);
+    ok(four.panels === 1 && !four.top && !four.rows.length, 'final score x4 on the TV: once, upright');
+    ok(two.panels === 2 && two.top === 1 && !two.rows.length, 'final score x2 on a phone: drawn for both ends, as it was');
+}
+
 for (const [type, g] of Object.entries(GAMES)) {
     if (only.length && !only.includes(type)) continue;
     for (const [n, screen] of [[2, 0], [3, 0], [4, 0], [2, 1], [4, 1], [5, 1], [8, 1], [12, 1]]) {
@@ -173,8 +194,8 @@ for (const [type, g] of Object.entries(GAMES)) {
             if (!result) { bad = 'never ended'; end(); break; }
             secs.push((result.at - t0) / 1000); draws.push(result.winner);
             const s = result.standings;
-            // The camera as the close-up left it: its own up, against the world's.
-            if (screen && type !== 'lightcycles') { cam.updateMatrixWorld(); if (cam.matrixWorld.elements[5] <= 0) bad = `the close-up of seat ${result.winner} is upside down`; }
+            // The camera as the close-up left it: its own up, against the world's (a draw has no close-up).
+            if (screen && result.winner >= 0 && type !== 'lightcycles') { cam.updateMatrixWorld(); if (cam.matrixWorld.elements[5] <= 0) bad = `the close-up of seat ${result.winner} is upside down`; }
             if (!Array.isArray(s) || s.length !== n || s.some(v => typeof v !== 'number' || Number.isNaN(v))) bad = `standings ${JSON.stringify(s)}`;
             if (result.winner >= 0 && s && s[result.winner] < Math.max(...s)) bad = `winner ${result.winner} isn't top of ${JSON.stringify(s)}`;
             if (errors.length) bad = errors[0].slice(0, 500);

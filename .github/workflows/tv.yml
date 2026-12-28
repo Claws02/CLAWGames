@@ -160,9 +160,9 @@ jobs:
         run: npm install --no-save jsdom@26
       - name: The arena games with 2 to 12 players
         run: |
-          for g in coinrush turfwar skyfall sweeper lightcycles redlight rooftop lilypad; do node qa/tvtwelve.mjs $g > /tmp/$g.txt 2>&1 & done; wait
+          for g in coinrush turfwar skyfall sweeper lightcycles redlight rooftop lilypad final; do node qa/tvtwelve.mjs $g > /tmp/$g.txt 2>&1 & done; wait
           cat /tmp/*.txt
-          test $(grep -c '^TVTWELVE PASS$' <(cat /tmp/*.txt)) -eq 8
+          test $(grep -c '^TVTWELVE PASS$' <(cat /tmp/*.txt)) -eq 9
 
   codebreaker:
     runs-on: ubuntu-latest

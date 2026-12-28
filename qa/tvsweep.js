@@ -117,10 +117,11 @@ async function one(browser, run) {
         const t0 = Date.now();
         // The picture: 8 s into play (past the rules, the READYs and the countdown,
         // which take longer with twelve phones), or at 30 s whatever is up.
-        let shotTaken = false, k = 0, playAt = 0, late = run.n > 4;   // a full room gets a second picture, 15 s later
+        let shotTaken = false, k = 0, playAt = 0, late = run.n > 4, finalShot = false;   // a full room gets a second picture, 15 s later
         while (Date.now() - t0 < CAP_S * 1000) {
-            const st = await tv.evaluate(() => ({ done: window.__liveDone !== undefined, on: !!window.__claw.state.mgActive }));
+            const st = await tv.evaluate(() => ({ done: window.__liveDone !== undefined, on: !!window.__claw.state.mgActive, final: !!document.querySelector('.mg-final-screen') }));
             if (st.done) break;
+            if (st.final && !finalShot && run.n > 4) { finalShot = true; await picture(tv, run, '-final'); }
             if (st.on && !playAt) playAt = Date.now();
             await Promise.all(phones.map((p, i) => touch(p, (k + i) % 3)));
             k++;
