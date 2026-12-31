@@ -17,12 +17,13 @@ const SERVER = 'https://claw-count.calebtlawson.workers.dev', TYPES = { '.html':
             return r.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || 'application/octet-stream', body });
         });
         const answer = p.waitForResponse(r => r.url() === `${SERVER}/c`, { timeout: 90000 }).catch(() => null);
-        await p.goto(`${SITE.home}?from=test`, { waitUntil: 'domcontentloaded' });
-        await p.waitForFunction(async u => (await import(u))._state().on, `${SITE.home}src/biz/count.js`, { timeout: 60000, polling: 1000 }).catch(() => ok(false, `${SITE.game}: counting never started`));
-        await p.evaluate(async u => { const C = await import(u); C.mark('first'); C.mark('finish'); }, `${SITE.home}src/biz/count.js`);
+        const t0 = Date.now(), at = () => `${((Date.now() - t0) / 1000).toFixed(1)} s`; let log = '';
+        await p.goto(`${SITE.home}?from=test`, { waitUntil: 'commit' });
+        // Said from inside the page, as a player's own taps would be: the first game starts, and is finished, as soon as counting is on
+        await p.evaluate(async u => { const C = await import(u), end = Date.now() + 60000; while (!C._state().on && Date.now() < end) await new Promise(r => setTimeout(r, 200)); if (!C._state().on) return 'counting never started'; C.mark('first'); C.mark('finish'); return ''; }, `${SITE.home}src/biz/count.js`).then(e => { log = `marked at ${at()}`; if (e) ok(false, `${SITE.game}: ${e}`); }, e => ok(false, `${SITE.game}: ${String(e).slice(0, 200)}`));
         const r = await answer, h = r ? await r.request().allHeaders() : {};
         ok(!!r && r.status() === 200 && (await r.json()).ok === 1, `${SITE.game}: the server kept it (${r ? `${r.status()} ${await r.text().catch(() => '')}` : 'no answer'})${r ? '' : ` ${said.slice(0, 3).join(' | ')}`}`);
-        if (r) { console.log(`     sent: ${r.request().postData()}`); ok(!h.cookie && !h.referer && !(await r.allHeaders())['set-cookie'], `${SITE.game}: no cookie either way, and no address of the page`); }
+        if (r) { const m = r.request().postData(); console.log(`     sent: ${m} (${log}, answered by ${at()})`); ok(/"visit":1/.test(m) && /"first":1/.test(m) && /"finish":1/.test(m), `${SITE.game}: a visit, a first game and a finished one`); ok(!h.cookie && !h.referer && !(await r.allHeaders())['set-cookie'], `${SITE.game}: no cookie either way, and no address of the page`); }
         await c.close();
     }
     await b.close();
