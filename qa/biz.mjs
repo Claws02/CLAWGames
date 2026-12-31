@@ -3,43 +3,12 @@
 //   2. Sharing: every kind of result screen gets its SHARE button, with that game's own link; off, it's as it was.
 //   3. Every switch in its off position, drinking mode kept apart from anything sold, and what the app build leaves out.
 // Each case is a fresh page in its own process.     Run: node qa/biz.mjs      Needs jsdom (not a repo dependency): npm i --no-save jsdom
-import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
-const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, '');
-if (process.env.CASE) { await child(JSON.parse(process.env.CASE)); process.exit(0); }
+import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { appBuild, caseIn, one, run, tally } from './biz/page.mjs';
+const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, ''), me = import.meta.url;
+await caseIn(me, { libs: { THREE: 'vendor/three.min.js', CANNON: 'vendor/cannon.min.js' } });
+const { ok, done } = tally('biz'), all = cases => run(me, cases.map(c => ({ ...c, act: `const out = ${'{}'}; const r = await (async () => { ${c.act || ''} })(); return { r, solo: $('sg-body')?.dataset.game || '', away: $('arcade').hidden };` }))).then(rs => rs.map(r => ({ ...r, solo: r.act?.solo, away: r.act?.away, act: r.act?.r })));
 
-async function child({ search = '', hash = '', on = {}, site = {}, store = {}, native = false, act = '' }) {
-    const { registerHooks } = await import('node:module'), { JSDOM } = await import('jsdom');
-    const real = (await import(`${ROOT}/src/site.js?real`)).SITE; globalThis.__SITE = { ...real, ...site, on: { ...real.on, ...on } };
-    registerHooks({ resolve: (s, c, next) => { const r = next(s, c); return r.url.endsWith('/src/site.js') ? { url: 'data:text/javascript,export const SITE = globalThis.__SITE;', shortCircuit: true } : r; } });
-    const html = fs.readFileSync(`${ROOT}/index.html`, 'utf8').replace(/<script[\s\S]*?<\/script>/g, '').replace(/<link[^>]*>/g, '');
-    const w = new JSDOM(html, { url: `${native ? 'https://localhost/' : real.home}${search}${hash}`, pretendToBeVisual: false }).window, noop = () => {};
-    w.PointerEvent ||= class extends w.MouseEvent { constructor(t, o = {}) { super(t, o); Object.defineProperty(this, 'pointerId', { value: o.pointerId || 0 }); } };
-    for (const [k, v] of Object.entries({ clientWidth: 412, offsetWidth: 412, clientHeight: 892, offsetHeight: 892 })) Object.defineProperty(w.HTMLElement.prototype, k, { get: () => v, configurable: true });
-    w.HTMLElement.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, x: 0, y: 0, width: 412, height: 892, right: 412, bottom: 892 }); w.HTMLElement.prototype.scrollIntoView = noop;
-    const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : k === 'measureText' ? s => ({ width: String(s).length * 7 }) : /Gradient/.test(String(k)) ? () => ({ addColorStop: noop }) : /ImageData/.test(String(k)) ? () => ({ data: new Uint8ClampedArray(4) }) : noop), set: (t, k, v) => { t[k] = v; return true; } });
-    w.HTMLCanvasElement.prototype.getContext = () => ctx; w.HTMLCanvasElement.prototype.toDataURL = () => 'data:,'; w.HTMLCanvasElement.prototype.toBlob = f => f(new Blob(['png'])); w.HTMLMediaElement.prototype.play = () => Promise.resolve(); w.HTMLMediaElement.prototype.pause = noop;
-    w.matchMedia = () => ({ matches: false, addEventListener: noop, addListener: noop }); w.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }; w.ResizeObserver = class { observe() {} disconnect() {} };
-    let ids = 1; w.requestAnimationFrame = () => ids++; w.cancelAnimationFrame = noop; w.requestIdleCallback = f => setTimeout(f, 0);
-    if (native) w.Capacitor = { isNativePlatform: () => true };
-    for (const [k, v] of Object.entries(store)) w.localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
-    const said = [], sent = []; w.navigator.clipboard = { writeText: async t => { said.push(t); } }; w.navigator.vibrate = noop;
-    for (const k of ['document', 'localStorage', 'sessionStorage', 'location', 'history', 'navigator', 'HTMLElement', 'Element', 'Node', 'Image', 'MutationObserver', 'IntersectionObserver', 'ResizeObserver', 'getComputedStyle', 'matchMedia', 'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'PointerEvent', 'Capacitor', 'File']) Object.defineProperty(globalThis, k, { value: k === 'File' ? globalThis.File : w[k], configurable: true, writable: true });
-    globalThis.window = w; for (const k of ['addEventListener', 'removeEventListener', 'dispatchEvent']) globalThis[k] = w[k].bind(w); globalThis.fetch = w.fetch = async (u, o) => { sent.push(String(u)); return { ok: true, json: async () => ({ ok: 1 }) }; }; globalThis.innerWidth = w.innerWidth = 412; globalThis.innerHeight = w.innerHeight = 892; globalThis.devicePixelRatio = 1; globalThis.scrollTo = w.scrollTo = noop;
-    const T = {}; new Function('exports', 'module', 'define', fs.readFileSync(`${ROOT}/vendor/three.min.js`, 'utf8') + ';')(T, { exports: T }, undefined); const THREE = Object.keys(T).length ? T : w.THREE; THREE.WebGLRenderer = function () { return new Proxy({ domElement: w.document.createElement('canvas'), shadowMap: {}, capabilities: {}, info: { render: {}, memory: {} } }, { get: (t, k) => (k in t ? t[k] : noop) }); };
-    const C = {}; const m = { exports: C }; new Function('exports', 'module', 'define', fs.readFileSync(`${ROOT}/vendor/cannon.min.js`, 'utf8') + ';')(C, m, undefined); Object.assign(globalThis, { THREE, CANNON: m.exports }); Object.assign(w, { THREE, CANNON: m.exports });
-    const errors = [], e0 = console.error; console.error = (...a) => errors.push(a.map(x => x?.stack?.split('\n').slice(0, 3).join(' ') || String(x)).join(' ').slice(0, 300)); process.on('unhandledRejection', e => errors.push(`rejected ${e?.stack?.split('\n').slice(0, 2).join(' ')}`.slice(0, 300))); console.warn = noop;
-    await import(`${ROOT}/src/main.js`); await new Promise(r => setTimeout(r, 250));
-    const $ = i => w.document.getElementById(i), screen = () => [...w.document.querySelectorAll('.screen')].filter(s => !s.hidden).map(s => s.dataset.screen).join(), out = { errors };
-    const buttons = sel => [...w.document.querySelectorAll(`${sel} .share-btn`)].filter(b => !b.hidden).length;
-    try { if (act) out.act = await new (Object.getPrototypeOf(async function () {}).constructor)('w', '$', 'screen', 'said', 'buttons', 'sent', 'load', act)(w, $, screen, said, buttons, sent, p => import(`${ROOT}/src/${p}`)); } catch (e) { errors.push(`act: ${e.stack?.split('\n').slice(0, 3).join(' ')}`); }
-    out.screen = screen(); out.solo = $('sg-body')?.dataset.game || ''; out.title = $('sg-title')?.textContent; out.away = $('arcade').hidden; out.now = $('mg-intro-title')?.textContent || ''; out.search = w.location.search + w.location.hash; out.sent = sent.length; out.said = said;
-    process.stdout.write(`\n@@${JSON.stringify(out)}\n`);
-}
-const run = c => new Promise(done => { const p = spawn(process.execPath, ['--no-warnings', fileURLToPath(import.meta.url)], { env: { ...process.env, CASE: JSON.stringify(c) } }); let o = '', e = ''; p.stdout.on('data', d => { o += d; }); p.stderr.on('data', d => { e += d; }); const t = setTimeout(() => p.kill('SIGKILL'), 40000); p.on('close', () => { clearTimeout(t); const m = /@@(.*)\n/.exec(o); done(m ? JSON.parse(m[1]) : { errors: [`no answer: ${(e || o).slice(-300)}`] }); }); });
-const all = async (cases, wide = 4) => { const out = []; let k = 0; await Promise.all(Array.from({ length: wide }, async () => { while (k < cases.length) { const i = k++; out[i] = await run(cases[i]); } })); return out; };
-let bad = 0, n = 0; const ok = (v, what) => { n++; if (!v) bad++; if (!v || process.argv.includes('-v')) console.log(`${v ? '  ok  ' : '  FAIL'} ${what}`); };
-
-if (process.argv.includes('--try')) { console.log(await run(JSON.parse(process.argv[process.argv.indexOf('--try') + 1]))); process.exit(0); }
+if (process.argv.includes('--try')) { console.log(await one(me, JSON.parse(process.argv[process.argv.indexOf('--try') + 1]))); process.exit(0); }
 const { roster } = await import('../scripts/roster.mjs'); const games = await roster();
 
 console.log(`Direct links: ${games.length} games`);
@@ -68,7 +37,6 @@ console.log('Switches, and drinking mode');
 const flip = "for (let i = 0; i < 5; i++) w.document.querySelector('.logo-claw').click(); const D = await load('arcade/Drinks.js'); return { on: D.isOn(), text: $('home-mode').textContent };", was = { 'claw.drinkMode': true }, key = { kty: 'EC', crv: 'P-256', x: 'a', y: 'b' };
 const D = await all([{ act: flip }, { on: { pass: true }, store: was, act: flip }, { on: { ads: true }, store: was, act: flip }, { native: true, store: was, act: flip }, { native: true, act: "const J = await load('arcade/JoinQr.js'); return J.joinUrl('ABCD');" }, { search: '?x=1', act: "const J = await load('arcade/JoinQr.js'); return J.joinUrl('ABCD');" }, { act: 'return { pass: w.document.querySelectorAll(\'.biz-pass\').length, ask: w.document.querySelectorAll(\'.biz-ask\').length };' }, { site: { counts: 'https://count.example' }, act: "await new Promise(r => setTimeout(r, 200)); Object.defineProperty(w.document, 'hidden', { value: true, configurable: true }); w.dispatchEvent(new w.Event('pagehide')); return sent.slice();" }]);
 ok(D[0].act?.on === true && /DRINKING/.test(D[0].act.text), 'the website as it is today: five taps on the crab still work'); for (const [i, what] of [[1, 'with the Host Pass on'], [2, 'with ads on'], [3, 'in an app']]) ok(D[i].act?.on === false && !/DRINK/.test(D[i].act.text), `${what}: no drinking mode, even if this phone had it on`);
-ok(D[4].act === 'https://claws02.github.io/CLAWGames/?join=ABCD', `an app’s invite leads to the website (${D[4].act})`); ok(D[5].act === 'https://claws02.github.io/CLAWGames/?join=ABCD', 'and the website’s to itself'); ok(D[6].act?.pass === 0 && D[6].act.ask === 0 && D[6].sent === 0, 'as shipped: no pass, no offers, no questions, and nothing sent anywhere'); ok(D[7].act?.length === 1 && D[7].act[0] === 'https://count.example/c', 'with a counting server set: one message, on the way out');
+ok(D[4].act === 'https://claws02.github.io/CLAWGames/?join=ABCD', `an app’s invite leads to the website (${D[4].act})`); ok(D[5].act === 'https://claws02.github.io/CLAWGames/?join=ABCD', 'and the website’s to itself'); ok(D[6].act?.pass === 0 && D[6].act.ask === 0 && D[6].sent.length === 0, 'as shipped: no pass, no offers, no questions, and nothing sent anywhere'); ok(D[7].act?.length === 1 && D[7].act[0] === 'https://count.example/c', 'with a counting server set: one message, on the way out');
 
-const www = path.join(ROOT, 'www'); if (fs.existsSync(www)) { const has = f => fs.existsSync(path.join(www, f)), js = []; (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (/\.(js|html)$/.test(f)) js.push([p, fs.readFileSync(p, 'utf8')]); } })(www); ok(!has('pass.html') && !has('terms.html') && !has('refunds.html') && !has('play') && !has('src/biz/passpage.js') && !js.some(([p, t]) => !p.includes('vendor') && /cdn\.paddle\.com/.test(t)), 'the app build has no shop in it, and nothing that could open one'); } else console.log('  (no www/: run node scripts/build-web.js to check the app build too)');
-console.log(bad ? `FAIL biz: ${bad} of ${n}` : `ok   biz: ${n} checks`); process.exitCode = bad ? 1 : 0;
+appBuild(ROOT, 'www', ok); done();

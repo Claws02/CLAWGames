@@ -140,6 +140,10 @@ async function record(browser, id, kind) {
             const dir = path.join(TMP, `tall-${id}`); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
             await p.clock.pauseAt(new Date(await p.evaluate(() => Date.now()) + 50));
             for (let i = 0; i < TALL_SECS * TALL_FPS; i++) { await p.clock.runFor(1000 / TALL_FPS); await p.screenshot({ path: path.join(dir, `${String(i).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 92 }); }
+        } else if (PREVIEW && kind === 'party') {
+            // the busiest moment of each half: the picture with the most in it
+            const best = [null, null]; for (let i = 0; i < 16; i++) { await p.waitForTimeout(700); const b = await p.screenshot({ type: 'jpeg', quality: 80 }), h = i < 8 ? 0 : 1; if (!best[h] || b.length > best[h].length) best[h] = b; if (!await p.evaluate(() => window.__claw.state.mgActive)) break; }
+            SHOTS[id] = { all: best[1] || best[0], two: best[1] && await p.evaluate(() => !document.querySelector('.bt')) ? best : null };
         } else if (PREVIEW) { await p.waitForTimeout(ms * 0.55); SHOTS[id] = { all: await p.screenshot({ type: 'jpeg', quality: 90 }) }; } else await p.waitForTimeout(ms);
     };
     const t0 = Date.now();
@@ -230,25 +234,30 @@ async function room(browser, type) {
     await tv.waitForFunction(() => /^[A-Z0-9]{4}$/.test(document.getElementById('tv-code').textContent)); const code = await tv.textContent('#tv-code');
     for (const name of ['Ann', 'Bob', 'Cy', 'Dee', 'Eli', 'Fay']) { const p = await open(390, 844, url.replace('?net=local', `?join=${code}&net=local`)); await p.fill('#net-name', name); await p.click('#btn-net-join'); phones.push(p); }
     await tv.waitForFunction(() => import('./src/net/Room.js').then(R => R.seats().length === 6), null, { timeout: 30000, polling: 250 });
-    await tv.evaluate(t => { window.__clawQuick = true; return import('./src/net/Room.js').then(R => R.startRound(t)); }, type);
-    for (const p of phones) { await p.waitForSelector('#scr-netcard:not([hidden])', { timeout: 20000 }); await p.click('#btn-nc-ready'); }
+    const dealt = await tv.evaluate(t => { window.__clawQuick = true; return import('./src/net/Room.js').then(async R => { for (let k = 0; k < 40; k++) { if (R.startRound(t)) return 'dealt'; await new Promise(r => setTimeout(r, 500)); } return `not dealt: ${R.roomNeeds(t) || 'a round is on'}`; }); }, type);
+    for (const [i, p] of phones.entries()) { await p.waitForSelector('#scr-netcard:not([hidden])', { timeout: 60000 }).catch(async e => { throw new Error(`phone ${i + 1} shows ${await p.evaluate(() => [...document.querySelectorAll('.screen')].filter(s => !s.hidden).map(s => s.dataset.screen).join() + ' | ' + (document.getElementById('room-hint')?.textContent || ''))}; the TV says ${dealt}`); }); await p.click('#btn-nc-ready'); }
     await tv.waitForSelector('#live-tv', { timeout: 30000 });
     await tv.waitForFunction(() => import('./src/games/live/Host.js').then(H => { const g = H.running(); return !!g && g.st !== 'count' && g.st !== 'wait'; }), null, { timeout: 40000, polling: 200 }).catch(() => {});
     await tv.waitForTimeout(6000); SHOTS[type] = { all: await tv.screenshot({ type: 'jpeg', quality: 90 }), box: [280, 0, 720, 720], w: 1280 }; await ctx.close(); return SHOTS[type].all.length;
 }
 
 // ---- link previews: the game's name beside a real moment of it, 1200x630 ------------
+// Games held sideways, and how a game's own two moments share the square: side by side, or (sideways) one above the other.
+const WIDE = ['balloonpump', 'balloontoss', 'barrage', 'blockparty', 'express', 'highnoon', 'pancakes', 'rooftop', 'sackrace'];
 const HOME = ['bowling', 'planet', 'minigolf', 'parkour', 'kartgp', 'sumospheres'];
 async function previews(browser, names) {
     fs.mkdirSync(SHARE_OUT, { recursive: true });
     const p = await (await browser.newContext({ viewport: { width: 1200, height: 630 } })).newPage();
     const font = f => `data:font/woff2;base64,${fs.readFileSync(path.join(ROOT, 'assets', 'fonts', f)).toString('base64')}`, esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const crop = (s, w, h) => { const [x, y, side] = [s.box[0], s.box[1], s.box[2]], k = Math.max(w, h) / side; return `<div style="width:${w}px;height:${h}px;overflow:hidden;position:relative"><img src="data:image/jpeg;base64,${s.all.toString('base64')}" style="position:absolute;width:${(s.w || VW) * k}px;left:${-x * k - (Math.max(w, h) - w) / 2}px;top:${-y * k - (Math.max(w, h) - h) / 2}px"></div>`; };
+    const img = b => `data:image/jpeg;base64,${b.toString('base64')}`, pair = (id, s) => WIDE.includes(id)
+        ? s.two.map(b => `<div style="width:630px;height:315px;overflow:hidden;position:relative"><img src="${img(b)}" style="position:absolute;left:${(630 - 315 * VH / VW) / 2}px;top:315px;width:315px;transform-origin:0 0;transform:rotate(-90deg)"></div>`).join('')
+        : `<div style="display:flex">${s.two.map(b => `<div style="width:315px;height:630px;overflow:hidden;position:relative"><img src="${img(b)}" style="position:absolute;left:0;top:${(630 - 315 * VH / VW) / 2}px;width:315px"></div>`).join('')}</div>`;
     const css = `@font-face{font-family:B;src:url(${font('BebasNeue-Regular.woff2')})}@font-face{font-family:N;font-weight:200 1000;src:url(${font('Nunito-Variable.woff2')})}*{box-sizing:border-box;margin:0}body{width:1200px;height:630px;overflow:hidden;display:flex;color:#fff;font-family:N;background:linear-gradient(160deg,#ffd23f,#ff9f1c 30%,#ff5fa2 65%,#8b5cf6)}.l{flex:1;padding:52px 40px 48px 56px;display:flex;flex-direction:column;justify-content:center;gap:18px}.i{font-size:104px;line-height:1}.t{font-family:B;line-height:.95;-webkit-text-stroke:12px #2b1240;paint-order:stroke fill;letter-spacing:.02em}.s{align-self:flex-start;font:900 30px N;color:#ffd23f;background:#2b1240;border-radius:16px;padding:8px 20px}.r{border-left:12px solid #2b1240}`;
     const shoot = async (file, html) => { await p.setContent(`<style>${css}</style>${html}`); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(80); for (const q of [84, 72, 60]) { await p.screenshot({ path: file, type: 'jpeg', quality: q }); if (fs.statSync(file).size < 290 * 1024) break; } };
     for (const [id, s] of Object.entries(SHOTS)) {
         const g = names.find(n => n.id === id); if (!g || !s.box) continue; const longest = Math.max(...g.title.split(' ').map(w => w.length)), size = Math.min(132, Math.floor(1000 / Math.max(longest, 6)), g.title.length > 16 ? 104 : 132);
-        await shoot(path.join(SHARE_OUT, `${id}.jpg`), `<div class="l"><div class="i">${g.icon}</div><div class="t" style="font-size:${size}px">${esc(g.title)}</div><div class="s">CLAW Games · free to play</div></div><div class="r">${crop(s, 630, 630)}</div>`);
+        await shoot(path.join(SHARE_OUT, `${id}.jpg`), `<div class="l"><div class="i">${g.icon}</div><div class="t" style="font-size:${size}px">${esc(g.title)}</div><div class="s">CLAW Games · free to play</div></div><div class="r" style="background:#2b1240">${s.two ? pair(id, s) : crop(s, 630, 630)}</div>`);
     }
     if (HOME.every(id => SHOTS[id]?.box)) await shoot(path.join(SHARE_OUT, 'home.jpg'), `<div class="l"><div class="t" style="font-size:148px">CLAW<br><span style="color:#ffd23f">Games</span></div><div class="s">Party games for one phone or twelve</div></div><div class="r" style="display:grid;grid-template-columns:repeat(2,315px);gap:0">${HOME.map(id => crop(SHOTS[id], 315, 210)).join('')}</div>`);
 }
