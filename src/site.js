@@ -21,7 +21,7 @@ export const SITE = {
     on: { links: true, share: true, counts: true, move: false, pass: false, ads: false },
 
     // The counting server (cloudflare/count-worker). Empty: nothing is counted, sent or kept.
-    counts: '',
+    counts: 'https://claw-count.calebtlawson.workers.dev',
 
     // The Host Pass (cloudflare/pass-worker, docs/HOST_PASS.md). `key` is the public half: it can check a pass, not make one.
     pass: { url: '', key: null, price: '$4.99', paddle: { env: 'sandbox', token: '', price: '' } },
