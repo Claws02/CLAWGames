@@ -12,17 +12,17 @@ changed=$( { git diff --name-only "$base"; git diff --name-only; git ls-files --
 fail=0; report=""
 add() { report="$report$1"$'\n'; }
 
-# Sparkwright: its own 6-layer level checker + the baseline audit (embedded in the arcade shell).
-if echo "$changed" | grep -q '^src/games/sparkwright/'; then
-  if ! out=$(node src/games/sparkwright/tools/check.mjs 2>&1); then
+# Sparkwright (archived): its own 6-layer level checker + the baseline audit (embedded in the arcade shell).
+if echo "$changed" | grep -q '^src/arcade/archive/sparkwright/'; then
+  if ! out=$(node src/arcade/archive/sparkwright/tools/check.mjs 2>&1); then
     fail=1; add "Sparkwright level checker failed:"; add "$(echo "$out" | tail -6)"
   fi
-  out=$(python3 claw-tools/game_audit.py src/games/sparkwright --profile embedded 2>&1)
+  out=$(python3 claw-tools/game_audit.py src/arcade/archive/sparkwright --profile embedded 2>&1)
   if [ $? -ne 0 ]; then fail=1; add "Sparkwright baseline audit has FAILs:"; add "$(echo "$out" | grep '| FAIL |')"; fi
 fi
 
 # Any other app code: baseline audit of the arcade shell.
-if echo "$changed" | grep -v '^src/games/sparkwright/' | grep -q -E '^(src|index\.html|css|sw\.js)'; then
+if echo "$changed" | grep -v '^src/arcade/archive/sparkwright/' | grep -q -E '^(src|index\.html|css|sw\.js)'; then
   out=$(python3 claw-tools/game_audit.py . 2>&1)
   if [ $? -ne 0 ]; then fail=1; add "Arcade baseline audit has FAILs:"; add "$(echo "$out" | grep '| FAIL |')"; fi
 fi

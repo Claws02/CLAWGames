@@ -40,7 +40,7 @@ const SETS = [
       label: ['↑', '←', '↓', '→'], actLabel: 'ENTER' },
 ];
 // Games that read the keyboard themselves: the relay keeps out of their way.
-const OWN_KEYS = new Set(['holecity', 'sparksprint']);
+const OWN_KEYS = new Set(['holecity']);
 // Holds where the game is passed round (or turns to whoever's up): one shared thumb.
 const TURNS = o => !!(o && (o.upright || o.table || o.huddle));
 const PID0 = 7300;                 // synthetic pointer ids: two per seat (move thumb, tap thumb)

@@ -112,7 +112,7 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
         let rec = null;
         swap(() => createGame(root, {
             level, title: `${num(id)} · ${level.name.toUpperCase()}`, sfx,
-            // QA only (qa/sparkwright.js): the shift plays its solver tape.
+            // QA only (qa/archive/sparkwright.js): the shift plays its solver tape.
             tape: window.__swrAutoplay ? TAPES[id] || null : null,
             onExit: () => toHub(id),
             onWin: r => { rec = progress.record(level, r); },

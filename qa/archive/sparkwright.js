@@ -1,5 +1,7 @@
 // ============================================================
 // SPARKWRIGHT — the campaign (Home Base + every shift) and the arcade sprint.
+// ARCHIVED Dec 31 2026 with the game: needs it back in the arcade's lists to pass
+// (src/arcade/archive/README.md).
 //   1. roster: listed at 2 seats, in MG_PARALLEL and the Solo grid
 //   2. vs a bot: both turns run (human seat autoplays the solver tape), the
 //      result reaches Stats, back to the arcade, no page errors
@@ -9,8 +11,8 @@
 //      door with the next door open; ✕ in a shift goes to base, not out; the
 //      Field Manual; progress survives a reload; ✕ at base returns to the hub
 // usage: (static server on :8140 serving the repo root)
-//   node qa/sparkwright.js          (screenshots: qa/shot-sparkwright-*.png)
-// Level rules themselves are proven headless: node src/games/sparkwright/tools/check.mjs
+//   node qa/archive/sparkwright.js          (screenshots: qa/shot-sparkwright-*.png)
+// Level rules themselves are proven headless: node src/arcade/archive/sparkwright/tools/check.mjs
 // ============================================================
 const fs = require('fs');
 let chromium;
@@ -56,7 +58,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); if 
             if (start) fire(start);
             return { arcade: !document.getElementById('arcade').hidden, game: !!document.querySelector('.swr'), result: /WINS|DRAW/.test(layer?.innerText || ''), text: (layer?.innerText || '').slice(0, 160) };
         });
-        if (st.game) { sawGame = true; if (!level) level = await page.evaluate(async () => (await import('/src/games/sparkwright/Sparkwright.js')).debugState().level); }
+        if (st.game) { sawGame = true; if (!level) level = await page.evaluate(async () => (await import('/src/arcade/archive/sparkwright/Sparkwright.js')).debugState().level); }
         if (st.game && shots === 0 && Date.now() - t0 > 4000) { await page.screenshot({ path: 'qa/shot-sparkwright-run.png' }); shots++; }
         if (st.result && !sawResult) { sawResult = true; await page.screenshot({ path: 'qa/shot-sparkwright-result.png' }); console.log('     result: ' + st.text.replace(/\s+/g, ' ')); }
         if (sawResult && st.arcade && !st.game) { back = true; break; }
@@ -71,7 +73,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); if 
     // ── 3. Solo ──
     const solo = await page.evaluate(async () => {
         const SA = await import('/src/claw-core/minigames/SoloArena.js');
-        const SW = await import('/src/games/sparkwright/Sparkwright.js');
+        const SW = await import('/src/arcade/archive/sparkwright/Sparkwright.js');
         const run = seed => new Promise(res => { let lvl = null; const iv = setInterval(() => { lvl = lvl || SW.debugState().level; const b = [...document.querySelectorAll('#minigame-layer button')].find(x => /START/.test(x.textContent) && x.offsetParent); if (b) b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); }, 50); SA.play('sparksprint', seed, score => { clearInterval(iv); res({ score, lvl }); }); });
         const a = await run(4242); SA.reset();
         const b = await run(4242); SA.reset();
@@ -96,7 +98,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); if 
     const pressUp = async () => { await page.keyboard.press('ArrowUp'); await page.waitForTimeout(300); };
     await doorAt('m02'); await pressUp();
     ok(await C(() => window.__swrCampaign.scene) === 'hub', 'campaign: door 02 is locked before 01 is cleared');
-    const levels = await page.evaluate(async () => (await import('/src/games/sparkwright/levels/index.js')).LEVELS.map(l => l.id));
+    const levels = await page.evaluate(async () => (await import('/src/arcade/archive/sparkwright/levels/index.js')).LEVELS.map(l => l.id));
     let allBack = true;
     for (let i = 0; i < levels.length; i++) {
         const id = levels[i];
@@ -121,7 +123,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); if 
     await page.screenshot({ path: 'qa/shot-sparkwright-base-done.png' });
     await doorAt('manual'); await pressUp();
     const man = await C(() => { const m = document.querySelector('.swr-manual'); return m ? m.querySelectorAll('.c:not(.no)').length : -1; });
-    const nConcepts = await page.evaluate(async () => (await import('/src/games/sparkwright/core/Rules.js')).CONCEPTS.length);
+    const nConcepts = await page.evaluate(async () => (await import('/src/arcade/archive/sparkwright/core/Rules.js')).CONCEPTS.length);
     ok(man === nConcepts, `campaign: the Field Manual lists every learned formula (${man}/${nConcepts})`);
     await page.locator('.swr-manual button').click();
     // The Workbench, by hand: a 0.25 W resistor on 12 V burns, the parts come back, the report explains it.

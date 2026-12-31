@@ -1,11 +1,13 @@
 # Status: CLAWGames
 
-**Updated:** 2026-12-28 · **State:** Active
-**One line:** Every HundredBlockDash minigame in one arcade app, plus solo games (Playroom Parkour, Sparkwright, Tiny Planet), quick board games and online rooms. Live on GitHub Pages.
+**Updated:** 2026-12-31 · **State:** Active
+**One line:** Every HundredBlockDash minigame in one arcade app, plus solo games (Playroom Parkour, Tiny Planet, Little Big City), quick board games and online rooms. Live on GitHub Pages.
 
 This is the hand-off. Read it first; update it in the same PR as the work (see `CLAUDE.md`, Session protocol). History goes in [`LOG.md`](LOG.md).
 
 ## In flight
+
+- **Sparkwright archived (Dec 31, branch `claude/archive-sparkwright`):** Caleb asked. The campaign and Sparkwright Sprint are out of the solo hub, the party grid, rooms and the TV; the code is whole in `src/arcade/archive/sparkwright/`. Bringing it back is one `git revert`: steps in [`src/arcade/archive/README.md`](../src/arcade/archive/README.md). Possible follow-up: clips for Sweeper, Coin Rush and Sky Fall, which have none, so `qa/gamecards.js` fails its first check (it did before this too).
 
 - **One PR for all of Dec 28's TV work (branch `claude/tv-eight-more`, PR #151):** the three items below, in one merge. **Merge order:** claw-core PR #54 first (with a merge commit, so the commit pinned here is on its `main`), then #151.
 - **Eight more 12-player TV games (Dec 28, branch `claude/tv-eight-more`):** Coin Rush, Turf War, Sky Fall, Sweeper, Light Cycles, Red Light Green Light, Rooftop Run and Lily Pad Leap seat 12 on the TV, on arenas that fill the screen. Next: a game night on a real TV.

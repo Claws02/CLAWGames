@@ -27,7 +27,7 @@ existing level closest to yours.
 node tools/check.mjs <id> --verbose      # 0 errors, 0 warnings; read which part choices work
 node tools/check.mjs                     # whole campaign still clean (progression order)
 ```
-Then serve the repo (`npm run serve`) and open `/src/games/sparkwright/preview.html?all` to look at it.
+Then serve the repo (`npm run serve`) and open `/src/arcade/archive/sparkwright/preview.html?all` to look at it.
 
 ## Report (final message, concise)
 id, name, concept(s), the intended parts and why each wrong part fails (one line each), solver route

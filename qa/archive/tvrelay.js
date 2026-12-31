@@ -1,6 +1,8 @@
 // ============================================================
 // TVRELAY — Sparkwright Sprint on the TV (docs/TV_GAMES.md, PR 6), over the
 // loopback transport (?net=local).
+// ARCHIVED Dec 31 2026 with the game: needs it back in the arcade's lists to pass
+// (src/arcade/archive/README.md).
 //
 // A TV hosts; Ann and Bob join. The run is on the TV, one player at a time,
 // and whoever is up drives it with their phone as a controller (Room KEY).
@@ -13,7 +15,7 @@
 //   - the relay ends (the runs replay the solver's route: window.__swrAutoplay),
 //     the result reaches the phones, the pads come down; no page errors
 //
-// usage: node qa/tvrelay.js        (static server on :8140)
+// usage: node qa/archive/tvrelay.js        (static server on :8140)
 // ============================================================
 const fs = require('fs');
 let chromium;

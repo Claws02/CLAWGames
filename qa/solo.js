@@ -49,7 +49,7 @@ const ok = (n, c, d = '') => (c ? pass : fail).push(`${n}${d ? ` — ${d}` : ''}
         arcade: [...document.querySelectorAll('#solo-list .card.arcade')].map(c => c.dataset.game),
         best: document.querySelector('#solo-list .card[data-game="lootcatch"] .cs')?.textContent,
     }));
-    const solo = ['snapstrike', 'oddoneout', 'steadyhand', 'lootcatch', 'treeclimb', 'minigolf', 'balloonpump', 'pancakes', 'shellgame', 'kartgp', 'speedboat', 'riftdive', 'stopclock', 'trivia', 'higherlower', 'holecity', 'sparksprint'];
+    const solo = ['snapstrike', 'oddoneout', 'steadyhand', 'lootcatch', 'treeclimb', 'minigolf', 'balloonpump', 'pancakes', 'shellgame', 'kartgp', 'speedboat', 'riftdive', 'stopclock', 'trivia', 'higherlower', 'holecity'];
     ok('every solo game is under Arcade', g.arcade.length === solo.length && solo.every(t => g.arcade.includes(t)), g.arcade.join(','));
     ok('a card says there is no score yet', g.best === 'no score yet', g.best);
     await page.screenshot({ path: 'qa/shot-solo-grid.png' });
