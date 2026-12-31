@@ -1467,3 +1467,6 @@ body.tv-live .bt-endhalf.top, body.tv-live .yz-endhalf.top, body.tv-live .as-end
 .tv-cur.wait i { border-style: dashed; opacity: .55; }
 .tv-cur b { position: absolute; left: 30px; top: -12px; padding: 1px 8px; border-radius: 10px; background: var(--c); color: #111;
     font: 900 15px Nunito, system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+
+/* A room's name, from its host's Host Pass (src/arcade/PassRoom.js). */
+.room-name { margin: 2px 0 10px; font-size: clamp(30px, 8vw, 46px); line-height: 1.05; text-align: center; color: var(--biz-bright, #ffd23f); overflow-wrap: anywhere; text-transform: none; }
