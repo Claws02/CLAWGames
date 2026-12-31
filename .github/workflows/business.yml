@@ -59,6 +59,9 @@ jobs:
         run: |
           npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+      - run: node --no-warnings qa/numberslook.js
+        env:
+          QA_LOG_PICS: '1'
       - run: node qa/bizlooks.js
         env:
           QA_LOG_PICS: '1'

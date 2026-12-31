@@ -2,8 +2,13 @@
 // CLAW COUNT: how many people play each game, and nothing about who.
 //
 //   POST /c             one small message from a game (src/biz/count.js there): { ok: 1 } or { stop: 1 }
-//   GET  /numbers       the private page (asks for its key)
-//   GET  /numbers.json  the numbers it shows, with the key: daily, per game, and which links brought people
+//   GET  /numbers       the private page (page.js). It holds no numbers itself
+//   GET  /numbers.json  the numbers it shows, for a device that is signed in
+//   POST /in            a sign-in link's word (good for a short while) for a device's own (good for 400 days)
+//   POST /link          a signed-in device asks for a link for another one (good for 15 minutes)
+//
+// Signing in: the words above are a kind, a last moment and a signature made with NUMBERS_KEY, so nothing is stored and
+// nobody can make one without it. The key itself never leaves Cloudflare. A new NUMBERS_KEY signs every device out.
 //
 // Kept: one line a message in Workers Analytics Engine: which game, a word for the
 // link, and seven numbers. Never read, kept or logged: the address it came from
@@ -27,6 +32,7 @@
 // Secrets (dashboard): ACCOUNT_ID, ANALYTICS_TOKEN (Account Analytics: Read), NUMBERS_KEY (a long random word),
 //                      OFF_TOKEN (may edit this one Worker and nothing else)
 // ============================================================
+import { ICON, PAGE } from './page.js';
 const API = 'https://api.cloudflare.com/client/v4', LOOK_MS = 3 * 60 * 1000, NAME = 'claw-count';
 const FIELDS = ['visit', 'back', 'first', 'finish', 'room', 'join', 'share'];
 let _use = null, _off = 0;                       // { day, used, at } · when it last tried to switch itself off
@@ -51,11 +57,16 @@ export async function handle(request, env, fetchFn, now, ctx) {
         env.COUNTS.writeDataPoint({ indexes: [m.g], blobs: [m.g, m.from], doubles: FIELDS.map(f => m[f]) });
         return json({ ok: 1 });
     }
+    const said = (request.headers.get('Authorization') || '').replace(/^Bearer /, '');
+    if (request.method === 'POST' && url.pathname === '/in') { if (!await good(said, 'in', env, now)) return json({ error: 'link' }, 401); return json({ d: await word('d', now + 400 * DAY, env) }); }
+    if (request.method === 'POST' && url.pathname === '/link') { if (!await good(said, 'd', env, now)) return json({ error: 'key' }, 401); return json({ in: await word('in', now + 15 * 60000, env) }); }
     if (request.method !== 'GET') return json({ error: 'not found' }, 404);
-    if (url.pathname === '/numbers') return new Response(PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" } });
+    if (url.pathname === '/') return new Response(null, { status: 302, headers: { Location: '/numbers' } });
+    if (url.pathname === '/icon.png') return new Response(Uint8Array.from(atob(ICON), c => c.charCodeAt(0)), { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' } });
+    if (url.pathname === '/numbers') return new Response(PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" } });
     if (url.pathname === '/numbers.json') {
-        if (!env.NUMBERS_KEY || env.NUMBERS_KEY.length < 16 || !await same((request.headers.get('Authorization') || '').replace(/^Bearer /, ''), env.NUMBERS_KEY)) return json({ error: 'key' }, 401);
-        try { return json({ ...await numbers(env, fetchFn), used: await usedToday(env, fetchFn, now).catch(() => null), stopAt: Number(env.STOP_AT || 40000) }); } catch (e) { return json({ error: 'numbers' }, 502); }
+        if (!await good(said, 'd', env, now)) return json({ error: 'key' }, 401);
+        try { return json({ ...await numbers(env, fetchFn), today: local(now), used: await usedToday(env, fetchFn, now).catch(() => null), stopAt: Number(env.STOP_AT || 40000) }); } catch (e) { return json({ error: 'numbers' }, 502); }
     }
     return json({ error: 'not found' }, 404);
 }
@@ -89,28 +100,20 @@ export async function switchOff(env, fetchFn, now) { if (!env.OFF_TOKEN || now -
 export async function reopen(env, fetchFn) { if (!env.OFF_TOKEN) return false; const r = await _reach(env, fetchFn, true); if (!r.ok) throw new Error(`reopen ${r.status}`); return true; }
 
 const sql = async (env, fetchFn, q) => { const r = await fetchFn(`${API}/accounts/${env.ACCOUNT_ID}/analytics_engine/sql`, { method: 'POST', headers: { Authorization: `Bearer ${env.ANALYTICS_TOKEN}` }, body: `${q} FORMAT JSON` }); if (!r.ok) throw new Error(`sql ${r.status}`); return (await r.json()).data || []; };
-export async function numbers(env, fetchFn, days = 30) {
-    const sums = FIELDS.map((f, i) => `SUM(_sample_interval * double${i + 1}) AS ${f}`).join(', '), from = `FROM claw_counts WHERE timestamp > NOW() - INTERVAL '${days}' DAY`;
-    const [daily, links] = await Promise.all([sql(env, fetchFn, `SELECT toDate(timestamp) AS day, blob1 AS game, ${sums} ${from} GROUP BY day, game ORDER BY day DESC, game`), sql(env, fetchFn, `SELECT blob1 AS game, blob2 AS source, SUM(_sample_interval * double1) AS visit ${from} GROUP BY game, source ORDER BY visit DESC LIMIT 200`)]);
-    const num = r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, FIELDS.includes(k) ? Math.round(Number(v) || 0) : String(v)])); return { days, daily: daily.map(num), links: links.map(num).filter(l => l.visit) };
+/** One line for each day (Caleb's, not London's), game and link, for the page to add up. Counts sent from a page opened with ?from=test are marked by that word, and the page leaves them out. */
+export async function numbers(env, fetchFn, days = 60) {
+    const sums = FIELDS.map((f, i) => `SUM(_sample_interval * double${i + 1}) AS ${f}`).join(', ');
+    const rows = await sql(env, fetchFn, `SELECT formatDateTime(timestamp, '%Y-%m-%d', '${ZONE}') AS day, blob1 AS game, blob2 AS source, ${sums} FROM claw_counts WHERE timestamp > NOW() - INTERVAL '${days}' DAY GROUP BY day, game, source ORDER BY day DESC LIMIT 5000`);
+    return { days, rows: rows.map(r => Object.fromEntries(['day', 'game', 'source', ...FIELDS].map(k => [k, FIELDS.includes(k) ? Math.round(Number(r[k]) || 0) : String(r[k])]))) };
 }
+const ZONE = 'America/New_York', DAY = 864e5, local = now => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+
+// ---- signing in ---------------------------------------------------------------------
+const _sign = async (text, env) => { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.NUMBERS_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(text))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+export async function word(kind, until, env) { const t = `${kind}.${Math.floor(until).toString(36)}`; return `${t}.${await _sign(t, env)}`; }
+/** Is this a word of that kind, made with our key, and still good? */
+export async function good(text, kind, env, now) { if (!env.NUMBERS_KEY || env.NUMBERS_KEY.length < 16 || text.length > 100) return false; const [k, until, sig, more] = text.split('.'); if (k !== kind || !sig || more !== undefined || !(parseInt(until, 36) > now)) return false; return same(sig, await _sign(`${k}.${until}`, env)); }
 
 /** Are two words the same, in a time that doesn't tell how much of them is? */
 export async function same(a, b) { const h = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(s)))), [x, y] = await Promise.all([h(a), h(b)]); let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i]; return d === 0; }
 export function resetForTests() { _use = null; _off = 0; }
-
-export const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><title>Player numbers</title><style>
-:root{color-scheme:light dark;--b:#f5f6f8;--c:#fff;--i:#16202b;--m:#51606f;--l:#d9dfe6;--a:#0b5fd0}@media(prefers-color-scheme:dark){:root{--b:#10151d;--c:#1a212c;--i:#f2f5f8;--m:#a9b5c2;--l:#313c4a;--a:#7db4ff}}
-*{box-sizing:border-box}body{margin:0;background:var(--b);color:var(--i);font:17px/1.45 system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}main{max-width:980px;margin:0 auto}h1{font-size:26px;margin:8px 0}h2{font-size:21px;margin:28px 0 8px}p{color:var(--m);margin:6px 0}
-section{background:var(--c);border:1px solid var(--l);border-radius:14px;padding:12px 14px;overflow-x:auto;-webkit-overflow-scrolling:touch}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:9px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--l)}th{color:var(--m);font-size:15px;font-weight:600}th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--c)}tr:last-child td{border-bottom:0}tr.sum td{font-weight:700}
-input,button{font:inherit;min-height:50px;border-radius:12px;border:1px solid var(--l);padding:0 14px;background:var(--c);color:var(--i)}button{background:var(--a);color:var(--b);border:0;font-weight:700}form{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}input{flex:1 1 220px}</style></head><body><main><h1>Player numbers</h1><p id="say">Type the key to see them.</p><form id="f"><input id="k" type="password" autocomplete="current-password" aria-label="Key" placeholder="Key"><button>Show</button></form><div id="out"></div></main><script>
-const $=i=>document.getElementById(i),NAMES={'claw-games':'CLAW Games','hundred-block-dash':'Hundred Block Dash','snarlwood':'Snarlwood','elemental':'ELEMENTAL'},COLS=[['visit','Visits'],['first','Played'],['finish','Finished'],['room','Rooms'],['join','Joined'],['share','Shared'],['back','Came back']];
-const cell=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e},row=(t,xs,c)=>{const r=document.createElement('tr');if(c)r.className=c;for(const x of xs)r.append(cell(t,x));return r},n=v=>Number(v||0).toLocaleString();
-const table=(heads,rows)=>{const s=document.createElement('section'),t=document.createElement('table');t.append(row('th',heads),...rows);s.append(t);return s};
-async function show(key){$('say').textContent='Looking…';let r;try{r=await fetch('numbers.json',{headers:{Authorization:'Bearer '+key}})}catch(e){$('say').textContent='No answer. Try again in a while.';return}
-if(r.status===401){sessionStorage.removeItem('k');$('say').textContent="That isn't the key.";return}if(!r.ok){$('say').textContent="The numbers can't be read right now.";return}
-sessionStorage.setItem('k',key);const d=await r.json();$('f').hidden=true;$('f').style.display='none';$('say').textContent='The last '+d.days+' days, by UTC day. Workers used today: '+(d.used==null?'unknown':n(d.used))+' of 100,000. Counting stops at '+n(d.stopAt)+'.';const out=$('out');out.replaceChildren();
-for(const g of Object.keys(NAMES)){const rows=d.daily.filter(x=>x.game===g);out.append(cell('h2',NAMES[g]));if(!rows.length){out.append(cell('p','Nothing yet.'));continue}
-const sum=COLS.map(([k])=>rows.reduce((a,x)=>a+x[k],0));out.append(table(['Day',...COLS.map(c=>c[1])],[row('td',['All',...sum.map(n)],'sum'),...rows.map(x=>row('td',[x.day,...COLS.map(([k])=>n(x[k]))]))]));
-const from=d.links.filter(x=>x.game===g);if(from.length){out.append(cell('p','Where visits came from: '+from.slice(0,8).map(x=>x.source+' '+n(x.visit)).join(', ')))}}}
-$('f').addEventListener('submit',e=>{e.preventDefault();show($('k').value.trim())});const k=sessionStorage.getItem('k');if(k)show(k)</script></body></html>`;
