@@ -14,6 +14,7 @@
 //   hud(lv, s) → text, intro (the picker's line), starsFor?(lv, s) (else par-based)
 // ============================================================
 import * as Solo from './SoloStats.js';
+import * as Share from './Share.js';
 import * as Audio from '../claw-core/engine/AudioManager.js';
 import { stars as parStars } from './AimSearch.js';
 
@@ -142,6 +143,7 @@ export function aimGame(logic) {
             _el.querySelector('#ag-done-best').textContent = 'Have another go!';
             _el.querySelector('#btn-ag-next').hidden = true;
         }
+        Share.result(done, { ...meta, big: won ? `Level ${_li + 1} cleared ${'★'.repeat(st)}${'☆'.repeat(3 - st)}` : `Stuck on level ${_li + 1}` }, _el.querySelector('#btn-ag-next'));
         done.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     }
 

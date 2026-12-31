@@ -4,16 +4,17 @@
 // its own, in TvHost). The link opens Play Together and joins straight away
 // (Together.followInvite).
 //
-// The link is this page's address when it's on https (Pages), and the public
-// Pages address otherwise (the Capacitor app, a dev server), so a scan always
-// lands somewhere a phone can open.
+// The link is this page's address when it's on https, and the public address
+// (SITE.home) otherwise: the Capacitor apps (Android's is https://localhost), a
+// dev server. So a scan always lands somewhere a phone can open.
 // ============================================================
-import { URL as PAGES_URL } from './Share.js';
+import { SITE } from '../site.js';
+import { native } from '../biz/address.js';
 
 export function joinUrl(code) {
     const q = new URLSearchParams(location.search);
     const keep = q.get('net') ? `&net=${q.get('net')}` : '';
-    const base = location.protocol === 'https:' ? `${location.origin}${location.pathname}` : PAGES_URL;
+    const base = location.protocol === 'https:' && !native() ? `${location.origin}${location.pathname}` : SITE.home;
     return `${base}?join=${code}${keep}`;
 }
 

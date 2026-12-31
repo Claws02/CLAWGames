@@ -7,6 +7,7 @@
 // drag it down; the streaks show which way. Best score is kept.
 // ============================================================
 import * as Solo from './SoloStats.js';
+import * as Share from './Share.js';
 import * as K from './KiteLogic.js';
 import * as Audio from '../claw-core/engine/AudioManager.js';
 
@@ -122,12 +123,13 @@ function _overlay(head, kind) {
     if (kind === 'resume') {
         _el.querySelector('#kt-t').textContent = 'Tap to carry on.';
         _el.querySelector('#kt-best').textContent = '';
-        _el.querySelector('#btn-kt-go').textContent = 'CARRY ON';
+        _el.querySelector('#btn-kt-go').textContent = 'CARRY ON'; _el.querySelector('.share-btn')?.remove();
         return;
     }
     _el.querySelector('#kt-t').innerHTML = `<b class="pd-score">${_s.score}</b> points · ${_s.rings} ring${_s.rings === 1 ? '' : 's'} · best combo ×${_s.bestCombo}`;
     _el.querySelector('#kt-best').textContent = kind === 'best' ? '🏅 NEW BEST!' : `Best: ${Solo.best('kite')} points`;
     _el.querySelector('#btn-kt-go').textContent = 'FLY AGAIN';
+    Share.result(_el.querySelector('#kt-over .pd-card'), { ...meta, big: `${_s.score} points` });
 }
 
 function _draw() {

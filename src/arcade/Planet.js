@@ -15,6 +15,7 @@
 // is already moving when you arrive.
 // ============================================================
 import * as L from './PlanetLogic.js';
+import * as Share from './Share.js';
 import * as Solo from './SoloStats.js';
 import * as Store from './Store.js';
 import * as Audio from '../claw-core/engine/AudioManager.js';
@@ -303,6 +304,7 @@ function _end() {
         <button class="go-btn bfont" data-do="play" id="btn-tp-again">PLAY AGAIN</button>
         <button class="go-btn bfont tp-alt" data-do="shop">🔧 WORKSHOP · ✨ ${save.dust}</button>
         <button class="go-btn bfont tp-alt tp-quiet" data-do="exit">‹ BACK TO GAMES</button>`);
+    Share.result($('tp-over').querySelector('.tp-card'), { ...meta, big: `A city of ${peak} crab${peak === 1 ? '' : 's'}` });
     _sfx(isBest ? 'win' : 'land_bad');
 }
 
@@ -428,6 +430,7 @@ function _lairWon(lv, s) {
         ${next ? `<button class="go-btn bfont" data-do="trial" data-arg="${LL.CHAMBERS.indexOf(lv) + 1}" id="btn-tp-next">NEXT CHAMBER</button>` : '<div class="tp-stat">🏝️ The pearl is home, and the tides are gentle again. You beat every world!</div>'}
         <button class="go-btn bfont tp-alt" data-do="trial" data-arg="${LL.CHAMBERS.indexOf(lv)}">↻ AGAIN</button>
         <button class="go-btn bfont tp-alt tp-quiet" data-do="city" id="btn-tp-city">‹ BACK TO THE CITY</button>`);
+    Share.result($('tp-over').querySelector('.tp-card'), { ...meta, big: `${lv.name} cleared ${_starText(st)}` });
 }
 function _backToCity() {
     if (_trial) { _trial.dispose(); _trial = null; }

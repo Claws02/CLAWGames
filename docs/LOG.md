@@ -3,6 +3,15 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-31 · Ready for the business side (`claude/business-ready`)
+
+- **Asked:** ready for a traffic spike, easy to share, measurable, and able to take money when switched on. No new gameplay.
+- **Did:** *Address:* `src/site.js` is the one place; the pages machines read are stamped from it (`qa/biz/stamp.mjs`, `address.yml`). *Links:* `?play=<id>` and `play/<id>/` for every game, bad ids go home, invites come first. *Previews:* 1200x630 from real play (`scripts/capture-clips.js --preview`), and a tall 1080x1920 clip (`--tall`). *Sharing:* `src/arcade/Share.js` on every result, picture made on the device. *Counts:* `src/biz/count.js`, `cloudflare/count-worker` (not up). *Moving saves:* `src/biz/handoff.js` (off). *Host Pass:* `src/biz/pass*.js`, `pass.html`, `cloudflare/pass-worker` (off, not up). *Ads:* `src/biz/ads.js`, a pretend one only (off). *Pages:* privacy rewritten to match, terms and refunds marked DRAFT. Drinking mode can't be reached in an app build or with the pass or ads on.
+- **Found:** the relay Worker keeps Cloudflare's request logs, which can hold IP addresses for a few days. The privacy page says so now. Turning them off is a Cloudflare change: Caleb's yes. GitHub Pages' rules don't allow selling there, and a custom domain on Pages would strand every player's saves: `GO_LIVE.md` says what to do instead.
+- **Verified:** `qa/biz.mjs` (every game's link, sharing, switches, the servers' allowed addresses, the app build), `qa/biz/shared.mjs`, `qa/countworker.mjs`, `qa/passworker.mjs`; the older checks give what they gave before; first download 1,346.9 KB before, 1,355.3 KB after. Screens at phone, tablet and computer size in `business.yml`.
+- **Not verified:** any of it on a real phone, a real link preview in Messages, Paddle's own sandbox, the counting Worker on Cloudflare, real traffic.
+- **Left:** the list in `GO_LIVE.md`.
+
 ## 2026-12-31 · Sparkwright archived: out of the arcade, kept in the repo (`claude/archive-sparkwright`)
 
 - **Did:** Caleb asked (Dec 31) to archive Sparkwright. The solo campaign and Sparkwright Sprint are gone from the solo hub (35 cards to 33), the two-player party grid (63 games to 62), rooms and the TV's wheel. The game, its clips and its probes moved whole to `src/arcade/archive/sparkwright/` and `qa/archive/`; nothing imports them. Its own page moved too: `src/games/sparkwright/preview.html` is now `src/arcade/archive/sparkwright/preview.html`, and the old address stops working. Saves are left on players' devices; a player whose best game was the Sprint still sees its name. The TV's phone-as-controller code stays, unused: the Sprint was the only game on it, and its CI check (`tvrelay.js`) went with it.

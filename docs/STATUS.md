@@ -7,6 +7,10 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## In flight
 
+- **Ready for the business side (Dec 31, branch `claude/business-ready`):** one address setting (`src/site.js`), link previews and a direct link for all 86 games (`?play=<id>`, `play/<id>/`), SHARE on every result, private player counts, saves that can move house, the Host Pass and optional ads. Payments, ads and the save hand-off ship off; counting is on but has no server to talk to, so nothing is counted. The shared code (`src/biz`, `qa/biz`) is written here and copied unchanged into the other three games: change it here, `node qa/biz/copies.mjs --write`, copy both folders, one pull request each. Read next: [`GO_LIVE.md`](GO_LIVE.md), [`SPIKE_RUNBOOK.md`](SPIKE_RUNBOOK.md), [`HOST_PASS.md`](HOST_PASS.md).
+  **Next, each waits on Caleb's yes:** put the counting Worker up; a domain and hosting off GitHub Pages; a Paddle sandbox account to try the Host Pass for real.
+  **Names to check before spending on publicity (nobody has checked them):** CLAW Games itself, Light Cycles (a film's bikes; previews and shares already say "Neon Trails"), Chomp Champs, Little Big City, Brainrot Tower, Floor Is Lava, Yatzy, and ELEMENTAL and Snarlwood in their repos.
+
 - **Sparkwright archived (Dec 31, branch `claude/archive-sparkwright`):** Caleb asked. The campaign and Sparkwright Sprint are out of the solo hub, the party grid, rooms and the TV; the code is whole in `src/arcade/archive/sparkwright/`. Bringing it back is one `git revert`: steps in [`src/arcade/archive/README.md`](../src/arcade/archive/README.md). Possible follow-up: clips for Sweeper, Coin Rush and Sky Fall, which have none, so `qa/gamecards.js` fails its first check (it did before this too).
 
 - **One PR for all of Dec 28's TV work (branch `claude/tv-eight-more`, PR #151):** the three items below, in one merge. **Merge order:** claw-core PR #54 first (with a merge commit, so the commit pinned here is on its `main`), then #151.

@@ -1,5 +1,6 @@
 node_modules/
 www/
+clips-tall/
 dist-artifact/
 qa/shot-*.png
 qa/matchlab-*.json

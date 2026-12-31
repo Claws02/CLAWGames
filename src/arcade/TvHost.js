@@ -24,6 +24,8 @@ import * as Together from './Together.js';
 import * as Characters from './Characters.js';
 import * as TvLive from './TvLive.js';
 import * as Mix from './Mix.js';
+import * as Biz from './Biz.js';
+import * as Share from './Share.js';
 
 const $ = id => document.getElementById(id);
 const MEDALS = ['🥇', '🥈', '🥉', '4️⃣'];
@@ -75,7 +77,7 @@ function _force(kind, missing = []) {
 
 async function start() {
     $('net-hint').textContent = 'Opening a room for the TV…';
-    try { await Room.host([], { tv: true }); }
+    try { await Room.host([], { tv: true }); Biz.mark('room'); }
     catch (e) { $('net-hint').textContent = "Couldn't open a room. Check your connection and try again."; return; }
     $('net-hint').textContent = '';
     _played = []; _round = null;
@@ -300,6 +302,7 @@ function _raceBoard(on) {
 }
 
 function _paintResult(r) {
+    Biz.mark('finish');
     _raceBoard(false);
     _show('tvresult', false);
     _paintRules();
@@ -331,4 +334,5 @@ function final() {
     $('tvx-title').textContent = top.length === 1 ? `🏆 ${top[0]} IS THE CHAMP!` : '🏆 A SHARED CROWN!';
     _rows($('tvx-rows'), names, { place: _places(totals).map(p => MEDALS[p] || p + 1), pts: totals.map(t => `${t}`) });
     $('tvx-drinks').hidden = true;
+    Share.result(document.querySelector('#scr-tvresult .tv-side'), { title: 'CLAW Games on the TV', big: `${names.length} players, one champion`, recount: true });
 }

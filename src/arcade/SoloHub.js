@@ -34,10 +34,12 @@ import * as Trophies from './Trophies.js';
 import * as GameCards from './GameCards.js';
 import * as Catalog from './Catalog.js';
 import * as Arcade from './Solo.js';
+import * as Biz from './Biz.js';
 
 const $ = id => document.getElementById(id);
 export const GAMES = [Planet, Parkour, HoleCity, PottyRacer, Rebound, Orbit, ReefDrop, Mirror, IceFloe, Paths, TreasureDig, Lighthouse, Coral, Kite, PearlDiver];
 const SCREENS = [...GAMES, PrizeShelf];   // everything that mounts on the shared screen
+export const ALL = SCREENS;
 // Every game with a daily puzzle (Solo.todaysDailies picks three a day).
 const DAILY = {
     critter: { icon: '🐾', title: 'Critter Square', levels: true },
@@ -96,9 +98,10 @@ function _preview(id, own) {
 
 /** Open a game (not its daily). */
 export function play(id, opts = {}) {
-    if (id === 'critter') { _show('critter'); return; }
+    if (id === 'critter') { Biz.mark('first'); _show('critter'); return; }
     const g = SCREENS.find(x => x.meta.id === id);
     if (!g) return;
+    if (g !== PrizeShelf) Biz.mark('first');
     _show('sologame');
     leaveGame();
     _game = g;
@@ -112,7 +115,7 @@ export function play(id, opts = {}) {
 /** Today's puzzle: the same for everyone today, from the date. */
 export function playDaily(id) {
     const seed = Solo.dailySeed(id);
-    if (id === 'critter') { _show('critter'); CritterSquare.startDaily(seed, Solo.dailyLevel()); return; }
+    if (id === 'critter') { Biz.mark('first'); _show('critter'); CritterSquare.startDaily(seed, Solo.dailyLevel()); return; }
     play(id, { daily: true, seed });
 }
 

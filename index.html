@@ -18,7 +18,25 @@
         // for the INSTALL button (src/arcade/HomeScreenTip.js).
         window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__installPrompt = e; window.dispatchEvent(new Event('claw-installable')); });
     </script>
-    <title>CLAW Games</title>
+    <title>CLAW Games: party games for one phone or twelve</title>
+    <!-- site:tags -->
+    <meta name="description" content="Free party games, puzzles and board games in your browser. Share one phone, play on your own phones, or put it on the TV. Nothing to install.">
+    <link rel="canonical" href="https://claws02.github.io/CLAWGames/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="CLAW Games">
+    <meta property="og:title" content="CLAW Games: party games for one phone or twelve">
+    <meta property="og:description" content="Free party games, puzzles and board games in your browser. Share one phone, play on your own phones, or put it on the TV. Nothing to install.">
+    <meta property="og:url" content="https://claws02.github.io/CLAWGames/">
+    <meta property="og:image" content="https://claws02.github.io/CLAWGames/assets/share/home.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Six games from CLAW Games being played">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="CLAW Games: party games for one phone or twelve">
+    <meta name="twitter:description" content="Free party games, puzzles and board games in your browser. Share one phone, play on your own phones, or put it on the TV. Nothing to install.">
+    <meta name="twitter:image" content="https://claws02.github.io/CLAWGames/assets/share/home.jpg">
+    <meta name="twitter:image:alt" content="Six games from CLAW Games being played">
+    <!-- /site:tags -->
     <script src="vendor/three.min.js"></script>
     <script src="vendor/cannon.min.js"></script>
     <link rel="preload" href="assets/fonts/Nunito-Variable.woff2" as="font" type="font/woff2" crossorigin>
@@ -478,6 +496,7 @@
             document.getElementById('boot-error-why').textContent = missing.join(' and ') + ' did not load (vendor/). Check your connection and reload.';
             document.getElementById('boot-error').style.display = 'flex';
         } else {
+            const boot = () => {
             const m = document.createElement('script');
             m.type = 'module'; m.src = 'src/main.js';
             document.body.appendChild(m);
@@ -489,10 +508,15 @@
                 document.getElementById('boot-error-why').textContent = 'The app didn\'t finish loading. This usually means a new version was published a moment ago. Reload to get it.';
                 document.getElementById('boot-error').style.display = 'flex';
             }, 10000);
+            };
+            // Saved progress arriving from the game's old address goes in place before anything reads it (src/biz/handoff.js; off until SITE.on.move).
+            if (/[#&]save=/.test(location.hash)) import('./src/biz/handoff.js').then(H => H.arrive()).catch(() => {}).then(boot); else boot();
         }
-        // On GitHub Pages: a service worker that always asks the network first
-        // (sw.js), so after a merge a phone never runs half the old release.
-        if ('serviceWorker' in navigator && (location.hostname.endsWith('github.io') || /[?&]sw\b/.test(location.search))) {
+        // On the web, at any of our addresses: a service worker that always asks the
+        // network first (sw.js), so after a merge a phone never runs half the old
+        // release. Not in the apps (capacitor://localhost, https://localhost) or on a
+        // test server (?sw turns it on there).
+        if ('serviceWorker' in navigator && ((location.protocol === 'https:' && location.hostname !== 'localhost') || /[?&]sw\b/.test(location.search))) {
             navigator.serviceWorker.register('sw.js').catch(() => {});
         }
     </script>

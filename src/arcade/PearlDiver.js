@@ -13,6 +13,7 @@
 // paddling in a shiny helmet that trails bubbles and flashes red when air is low.
 // ============================================================
 import * as Solo from './SoloStats.js';
+import * as Share from './Share.js';
 import * as Audio from '../claw-core/engine/AudioManager.js';
 
 export const meta = { id: 'pearl', icon: '🫧', title: 'Pearl Diver', blurb: 'Hold to dive, let go to float. Grab pearls, dodge jellyfish, and come up for air.' };
@@ -165,10 +166,11 @@ function _overlay(head, kind) {
         _el.querySelector('#pd-t').innerHTML = `<b class="pd-score">${_s.score}</b> points · ${_s.pearls} pearl${_s.pearls === 1 ? '' : 's'} · ${Math.round(_s.t)} s down`;
         _el.querySelector('#pd-best').textContent = kind === 'best' ? '🏅 NEW BEST!' : `Best: ${b} points`;
         _el.querySelector('#btn-pd-go').textContent = 'DIVE AGAIN';
+        Share.result(_el.querySelector('#pd-over .pd-card'), { ...meta, big: `${_s.score} points` });
     } else if (kind === 'resume') {
         _el.querySelector('#pd-t').textContent = 'Tap to carry on.';
         _el.querySelector('#pd-best').textContent = '';
-        _el.querySelector('#btn-pd-go').textContent = 'CARRY ON';
+        _el.querySelector('#btn-pd-go').textContent = 'CARRY ON'; _el.querySelector('.share-btn')?.remove();
     } else {
         _el.querySelector('#pd-best').textContent = b == null ? '' : `Best: ${b} points`;
     }

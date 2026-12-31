@@ -18,6 +18,8 @@ import { MG_INFO, MG_NET_INFO, MG_PARALLEL } from '../claw-core/config/MinigameR
 import { pointsFor } from './Party.js';
 import { SEAT_STYLE } from '../host/ArcadeState.js';
 import * as DrinkCard from './DrinkCard.js';
+import * as Drinks from './Drinks.js';
+import * as Biz from './Biz.js';
 import * as Store from './Store.js';
 import * as Profiles from './Profiles.js';
 import * as Toast from './Toast.js';
@@ -116,7 +118,7 @@ export function init(show, goHome) {
     paintPlays();
     $('btn-net-host').addEventListener('click', async () => {
         _hint('Opening a room…');
-        try { await Room.host(_names(), { watch: !Store.load('hostPlays', true), chars: _chars(_names()) }); _show('room'); _paintRoom(); _hint(''); }
+        try { await Room.host(_names(), { watch: !Store.load('hostPlays', true), chars: _chars(_names()) }); Biz.mark('room'); _show('room'); _paintRoom(); _hint(''); }
         catch (e) { _hint("Couldn't open a room. Check your connection and try again."); }
     });
     $('btn-net-join').addEventListener('click', _join);
@@ -125,7 +127,8 @@ export function init(show, goHome) {
         if (code) Share.share(`🦀 Join my CLAW Games room ${code}: ${JoinQr.joinUrl(code)}`);
     });
 
-    Room.on('roster', () => { if (!_tvHere()) _paintRoom(); });
+    let seated = false;
+    Room.on('roster', () => { if (!seated && Room.role() === 'client' && Room.status() === 'seated') { seated = true; Biz.mark('join'); } if (!_tvHere()) _paintRoom(); });
     Room.on('round', r => { if (!_tvHere()) { _pending = r; _force(null); _showCard(); } });
     Room.on('readyCount', (k, n, missing = []) => {
         if (_tvHere() || (!Room.isWatching() && !$('btn-nc-ready').disabled)) return;
@@ -133,6 +136,7 @@ export function init(show, goHome) {
     });
     // A live-room game: this device runs it for the room if it's the host (the TV or this phone).
     Room.on('go', () => { if (Room.isHost() && Room.simRound?.()) import('../games/live/Host.js').then(H => H.begin()).catch(e => { console.error('[live] host', e); Room.finishSim([]); }); });
+    Room.on('go', () => { Biz.mark('first'); if (Room.isHost() && Room.isTv()) return; });
     Room.on('go', () => {
         if (_tvHere()) return;
         _force(null);
@@ -280,6 +284,8 @@ async function _join() {
             if (Room.role() !== 'client' || Room.status() !== 'seeking') return;
             $('room-hint').textContent = Room.relayState() === 'cap'
                 ? "Still looking for that room. The relay that links phones on different networks is used up for this month, so join the host's Wi-Fi if you can."
+                : Room.relayState() === 'error'
+                ? "Still looking for that room. We're very busy today, so phones on different networks may not find each other. Join the host's Wi-Fi if you can. Everything on one phone still works."
                 : "Still looking for that room. Is the host's screen on? Check the code, or refresh this page and join again.";
         }, 12000);
     } catch (e) { _hint("Couldn't join. Check the code and your connection."); }
@@ -550,7 +556,8 @@ function _showResult(r) {
     // Decided while this phone was still playing (it started late, or the
     // host's grace period ran out): take the game down first.
     _abortGame();
-    if (r.n !== _countedRound) { _countedRound = r.n; if (!Room.isWatching()) { Stats.recordTogether(); Trophies.announce(600); } }
+    const fresh = r.n !== _countedRound;
+    if (fresh) { _countedRound = r.n; if (!Room.isWatching()) { Stats.recordTogether(); Trophies.announce(600); } }
     _show('netresult', false);
     const me = Room.mySeat();
     const won = Array.isArray(r.won) ? r.won : [];   // a crew can win together
@@ -567,6 +574,8 @@ function _showResult(r) {
         bar: r.totals.map(t => (t / top) * 100),
         pts: r.totals.map((t, i) => `${t}<small>${r.live ? '' : `${r.scores[i]} pts · `}+${r.pay[i]}${d ? ` · 🍺 ${d.sips[i]}` : ''}</small>`),
     });
+    const mine = Room.mySeats().map(i => place[i]).filter(p => p !== undefined), nth = mine.length ? Math.min(...mine) + 1 : 0;
+    if (fresh || !document.querySelector('#scr-netresult .share-btn')) Share.result($('scr-netresult'), { id: r.type, title: Share.titleOf(MG_INFO[r.type].title), big: r.crew ? (won.includes(me) ? 'My crew won!' : 'A close one') : !nth ? `${r.names.length} players` : nth === 1 ? `1st of ${r.names.length}!` : `${nth}${['th', 'st', 'nd', 'rd'][nth > 3 ? 0 : nth]} of ${r.names.length}`, recount: !fresh }, $('btn-nr-next'));
     if (d) {
         $('nr-game').innerHTML += '<br>' + drinkLine(r);
         // Once per round, on every phone: who drinks, and how much.
@@ -591,7 +600,7 @@ export function drinkLine(r) {
 /** The room's DRINK card for a result (phones pass their own seats as `me`). */
 export function showDrinks(r, me = []) {
     const d = r.drinks;
-    if (!d) return;
+    if (!d || !Drinks.allowed()) return;
     DrinkCard.show({ names: r.names, sips: d.sips, give: d.give, rule: d.rule, rules: r.rules || [], me, colors: r.names.map((_, i) => color(i)) });
 }
 
@@ -599,7 +608,7 @@ export function showDrinks(r, me = []) {
 export function paintDrinkToggle(btn) {
     if (!btn) return;
     const on = Room.mode() === 'drinking';
-    btn.hidden = !Room.isHost();
+    btn.hidden = !Room.isHost() || !Drinks.allowed();
     btn.textContent = on ? '🍺 DRINKING MODE: ON' : '🍺 DRINKING MODE: OFF';
     btn.classList.toggle('on', on);
     btn.setAttribute('aria-pressed', String(on));

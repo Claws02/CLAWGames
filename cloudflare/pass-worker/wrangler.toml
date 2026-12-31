@@ -1,0 +1,21 @@
+# CLAW PASS. Not on Cloudflare yet. How to put it there: README.md. The two secrets are NOT here.
+name = "claw-pass"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+SANDBOX = "1"                      # "0" only for real money
+PRICE_IDS = ""                     # Paddle's price id(s) for the Host Pass, comma separated (pri_…)
+GAMES = "claw-games,hundred-block-dash,elemental"
+DAY_ROOMS = "40"                   # rooms one code may dress up in a day
+ALLOWED_ORIGINS = "https://claws02.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "claw-pass"
+database_id = ""                   # filled in when the database is made
+
+[observability]
+enabled = false

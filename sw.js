@@ -7,8 +7,9 @@
 // goes to the network with a revalidation (an unchanged file is a cheap 304)
 // and the copy is kept only so the arcade still opens offline.
 //
-// Registered from index.html on github.io only (and with ?sw for QA): the
-// Capacitor builds and the local server don't use it.
+// Registered from index.html on the web, at any of the game's addresses, old or
+// new (and with ?sw for QA): the Capacitor builds and the local server don't use it.
+// Each address keeps a cache of its own, as browsers do.
 // ============================================================
 const CACHE = 'claw-games';
 

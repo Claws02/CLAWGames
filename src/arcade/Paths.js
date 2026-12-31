@@ -150,7 +150,7 @@ function _win() {
     _el.querySelector('#pp-done').hidden = false;
     _el.querySelector('#pp-done-t').textContent = _fmt(t);
     _el.querySelector('#pp-done-best').textContent = _daily ? Solo.dailyLine(res, "Today's pool") : isBest ? '🏅 NEW BEST TIME!' : `Best: ${_fmt(Solo.best(`paths:${_p.level}`))}`;
-    if (_daily) _el.querySelector('#pp-done').insertBefore(Share.button(Share.dailyText('🦑 Rock Pool Paths', `${LEVELS[_p.level].label.toLowerCase()} in ${_fmt(t)}`)), _el.querySelector('#btn-pp-again'));
+    Share.result(_el.querySelector('#pp-done'), { ...meta, big: `${LEVELS[_p.level].label.toLowerCase()} in ${_fmt(t)}`, daily: _daily && '🦑 Rock Pool Paths' }, _el.querySelector('#btn-pp-again'));
     _el.querySelector('#btn-pp-again').textContent = _daily ? 'AN EXTRA POOL' : 'ANOTHER POOL';
     _el.querySelector('#pp-done').scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
 }
