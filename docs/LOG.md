@@ -3,6 +3,13 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-31 · Sparkwright archived: out of the arcade, kept in the repo (`claude/archive-sparkwright`)
+
+- **Did:** Caleb asked (Dec 31) to archive Sparkwright. The solo campaign and Sparkwright Sprint are gone from the solo hub (35 cards to 33), the two-player party grid (63 games to 62), rooms and the TV's wheel. The game, its clips and its probes moved whole to `src/arcade/archive/sparkwright/` and `qa/archive/`; nothing imports them. Its own page moved too: `src/games/sparkwright/preview.html` is now `src/arcade/archive/sparkwright/preview.html`, and the old address stops working. Saves are left on players' devices; a player whose best game was the Sprint still sees its name. The TV's phone-as-controller code stays, unused: the Sprint was the only game on it, and its CI check (`tvrelay.js`) went with it.
+- **Fixed on the way:** `qa/aimgames.js` and `qa/dailygames.js` still expected 29 solo cards; they now expect the real 33.
+- **Verified (Node, no browser):** the arcade's real modules, loaded against a stand-in page, list no Sparkwright anywhere; a save with it as favourite, recent, high score, last dealt and best game loads and deals on; the level checker (7 levels, 0 errors, 0 warnings), device tests (5) and both baseline audits (0 FAIL) pass from the new place; `npm run build:web` resolves every import; undoing the archive commit gives back exactly the old `main`.
+- **Left:** `npm run smoke`, `qa/solo.js`, `qa/gamecards.js`, `qa/aimgames.js`, `qa/dailygames.js` need a local browser and weren't run; the PR's own checks boot the app in Chromium for the TV and rooms. `qa/gamecards.js` will still fail its first check, as on `main`: Sweeper, Coin Rush and Sky Fall have no clip.
+
 ## 2026-12-28 · One pull request for the day's TV work (`claude/tv-eight-more`)
 
 - **Did:** Caleb asked (Dec 28) for one PR per repo. This branch now holds PR #149 (the six 12-player games back), PR #150 (four live-room games) and PR #151 (eight more games at twelve), with every commit kept; the entries for each are below. Conflicts were in this file and STATUS only. `src/claw-core` is on the tip of claw-core PR #54, which is on claw-core's `main` once that PR is merged with a merge commit: merge #54 first.

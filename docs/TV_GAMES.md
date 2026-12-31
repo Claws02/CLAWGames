@@ -29,7 +29,7 @@ Four games were built for a TV and a room of phones from the start, and also run
 | **Two thumbs (1)** | Tank Clash | **The TV runs it** (PR 3): the phone's pad takes two fingers, each its own pointer on the TV (move on the left, fire on the right). |
 | **A pick that must stay hidden (1)** | Shell Game | **The TV runs it** (PR 1b, claw-core #51): on a TV a pick dims all three buttons until the reveal. Proof below of why it couldn't as it was. |
 | **Secrets (2)** | Liar's Dice, Code Breaker | **Can't** as one screen (proof below). **Other way, done (PR 4):** the TV shows the table, each phone shows only its own dice or code. |
-| **Phone-only (4)** | Trivia, Higher or Lower, Stop the Clock, Sparkwright Sprint | **Can't through the touchpad** (proof below). **Other way, done (PR 6):** the question, card, clock or run is on the TV; each phone is answer buttons, a STOP button or a controller. |
+| **Phone-only (4)** | Trivia, Higher or Lower, Stop the Clock, Sparkwright Sprint (archived Dec 31: off the TV and out of the arcade; the controller code stays, unused) | **Can't through the touchpad** (proof below). **Other way, done (PR 6):** the question, card, clock or run is on the TV; each phone is answer buttons, a STOP button or a controller. |
 
 ### Board games: why the touchpad alone fails, and the change
 
