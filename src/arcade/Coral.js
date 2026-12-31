@@ -13,6 +13,7 @@
 // the size of the merge, and a celebration for every new biggest creature.
 // ============================================================
 import { create, drop, step, bodies, clampX, canDrop, KINDS, NAMES, RADII, COLORS, TANK_W, TANK_H, LINE_Y, DROP_Y, BUBBLE, BUBBLE_R, TOP } from './CoralPhysics.js';
+import * as Share from './Share.js';
 import * as Solo from './SoloStats.js';
 import * as Audio from '../claw-core/engine/AudioManager.js';
 
@@ -269,6 +270,7 @@ function _end() {
     _el.querySelector('#cm-over').hidden = false;
     _el.querySelector('#cm-over-t').innerHTML = `<b class="pd-score">${_g.score}</b> points · biggest: ${KINDS[_g.best]} ${NAMES[_g.best]}`;
     _el.querySelector('#cm-over-best').textContent = isBest && _g.score ? '🏅 NEW BEST!' : `Best: ${Solo.best(BEST)} points`;
+    Share.result(_el.querySelector('#cm-over .pd-card'), { ...meta, big: `${_g.score} points` });
 }
 
 /** Probes: the tank, and the game itself (to choose what drops next). */

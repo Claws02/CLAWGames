@@ -8,8 +8,10 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'www');
+// Not here on purpose: play/ (web links), terms.html and refunds.html (web sales), and pass.html with what sells the Host
+// Pass. Apple and Google have rules of their own for selling inside an app: docs/HOST_PASS.md. qa/biz.mjs checks the build.
 const SHIP = ['index.html', 'privacy.html', 'credits.html', 'css', 'src', 'vendor', 'assets'];
-const SKIP = [/\/archived(\/|$)/, /\/\./, /\.md$/, /_template(3d)?\.js$/];
+const SKIP = [/\/archived(\/|$)/, /\/\./, /\.md$/, /_template(3d)?\.js$/, /\/biz\/passpage\.js$/, /\/assets\/share\/tall(\/|$)/];
 
 // `git pull` doesn't move submodules: bring src/claw-core to the commit this
 // checkout records, so a build never ships an older claw-core than main has.

@@ -15,6 +15,7 @@
 // Namespaces, not named imports: a phone with an older cached module still boots.
 import * as SoloStats from '../../arcade/SoloStats.js';
 import * as Store from '../../arcade/Store.js';
+import * as Share from '../../arcade/Share.js';
 import * as Audio from '../../claw-core/engine/AudioManager.js';
 import * as Play from './Play.js';
 import * as City from './City.js';
@@ -266,6 +267,7 @@ function _results(res, r) {
         <div class="hc-row"><button class="hc-btn" type="button" data-act="home"><span class="hc-bi">🏛️</span><span class="hc-bt">City Hall</span></button>
         <button class="hc-btn" type="button" data-act="up"><span class="hc-bi">⬆️</span><span class="hc-bt">Upgrades${ups.length ? `<small>${esc(ups[0].name)} is ready</small>` : ''}</span></button></div>`,
     o => {
+        Share.result(o.querySelector('.hc-row').parentNode, { ...meta, big: `A ${size.toFixed(1)}× hole swallowed ${fmt(eaten)}` });
         o.querySelector('.hc-go').addEventListener('click', () => { sfx('click'); _start({ daily: res.daily }); });
         _on(o, '[data-act="home"]', () => _home());
         _on(o, '[data-act="up"]', () => _upgrades());

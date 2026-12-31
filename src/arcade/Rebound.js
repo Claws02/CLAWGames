@@ -187,7 +187,6 @@ function _settled() {
         const res = Solo.solveDaily('rebound');
         Solo.won();
         _el.querySelector('#rb-done-best').textContent = Solo.dailyLine(res, "Today's tank");
-        _el.querySelector('#rb-done').insertBefore(Share.button(Share.dailyText('🦪 Rebound', `${_s.flicks} flick${_s.flicks === 1 ? '' : 's'} (par ${_lv.par}) ${'★'.repeat(st)}${'☆'.repeat(3 - st)}`)), _el.querySelector('#btn-rb-next'));
         _el.querySelector('#btn-rb-next').textContent = 'THE LEVELS';
         _el.querySelector('#btn-rb-levels').hidden = true;
     } else {
@@ -201,6 +200,7 @@ function _settled() {
             : last ? 'Perfect! That was the deepest tank.' : worldEnd ? `Perfect! On to the ${WORLDS[LEVELS[_li + 1].world]}…` : 'Perfect!';
         _el.querySelector('#btn-rb-next').textContent = last ? 'ALL LEVELS' : 'NEXT LEVEL';
     }
+    Share.result(_el.querySelector('#rb-done'), { ...meta, big: `${_daily ? '' : `Tank ${_li + 1}: `}${_s.flicks} flick${_s.flicks === 1 ? '' : 's'} (par ${_lv.par}) ${'★'.repeat(st)}${'☆'.repeat(3 - st)}`, daily: _daily && '🦪 Rebound' }, _el.querySelector('#btn-rb-next'));
     _el.querySelector('#rb-done').scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
 }
 

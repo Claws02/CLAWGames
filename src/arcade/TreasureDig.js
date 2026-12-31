@@ -161,7 +161,7 @@ function _win() {
     _el.querySelector('#td-done').hidden = false;
     _el.querySelector('#td-done-h').textContent = `${'★'.repeat(st)}${'☆'.repeat(3 - st)} ALL FOUND!`;
     _el.querySelector('#td-done-t').textContent = `${digs} digs`;
-    if (s.daily) _el.querySelector('#td-done').insertBefore(Share.button(Share.dailyText('💰 Treasure Dig', `${digs} digs ${'★'.repeat(st)}${'☆'.repeat(3 - st)}`)), _el.querySelector('#btn-td-again'));
+    Share.result(_el.querySelector('#td-done'), { ...meta, big: `${digs} digs ${'★'.repeat(st)}${'☆'.repeat(3 - st)}`, daily: s.daily && '💰 Treasure Dig' }, _el.querySelector('#btn-td-again'));
     _el.querySelector('#td-done-best').textContent = s.daily ? Solo.dailyLine(firstDaily, "Today's beach")
         : isBest ? '🏅 NEW BEST!' : `Best: ${Solo.best('treasure')} digs · ★★★ in ${STARS[0]} or fewer`;
     _el.querySelector('#td-done').scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });

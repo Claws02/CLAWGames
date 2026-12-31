@@ -187,7 +187,7 @@ function _win() {
     _el.querySelector('#if-done-h').textContent = `${stars3} FISH!`;
     _el.querySelector('#if-done-t').textContent = `${_moves} slide${_moves === 1 ? '' : 's'} · par ${_p.par}`;
     _el.querySelector('#if-done-best').textContent = _daily ? Solo.dailyLine(res, "Today's floe") : st === 3 ? 'In par: perfect!' : `★★★ in ${_p.par} slides`;
-    if (_daily) _el.querySelector('#if-done').insertBefore(Share.button(Share.dailyText('🐧 Ice Floe', `${_moves} slides (par ${_p.par}) ${stars3}`)), _el.querySelector('#btn-if-again'));
+    Share.result(_el.querySelector('#if-done'), { ...meta, big: `${_moves} slides (par ${_p.par}) ${stars3}`, daily: _daily && '🐧 Ice Floe' }, _el.querySelector('#btn-if-again'));
     _el.querySelector('#btn-if-again').textContent = _daily ? 'AN EXTRA FLOE' : 'ANOTHER FLOE';
     _el.querySelector('#if-done').scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
 }

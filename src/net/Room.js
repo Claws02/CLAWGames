@@ -128,6 +128,7 @@ let _hostSeated = true;     // the host's own players are seats 0.. (false for a
 let _mode = 'party';        // 'party' | 'drinking'
 let _rules = [];            // drinking: [{ name, rule }] for the rest of the room
 let _totals = [];
+let _pass = null;           // the host's look for the room: { note, look } (src/biz/pass.js; every phone checks the note)
 let _n = 0;
 let _tick = null;
 let _collided = false;
@@ -152,6 +153,7 @@ export const hostSeated = () => _hostSeated;
 /** This phone hosts and sits out: it runs the room, the guests play. */
 export const isWatching = () => _role === 'host' && !_tv && !_hostSeated;
 export const mode = () => _mode;
+const _modeOf = m => (m === 'drinking' && Drinks.allowed() ? 'drinking' : 'party');
 /** A client's standing: 'seeking' | 'waiting' (for the next round) | 'seated' | 'refused'. */
 export const status = () => (_role === 'host' ? 'seated' : _status);
 /** A client lost its host and is trying to get it back. */
@@ -161,10 +163,15 @@ export const signal = () => (typeof T.signal === 'function' ? T.signal() : { str
 /** Host: drinking mode on or off for the room, from the next result on. */
 export function setDrinking(on) {
     if (!isHost()) return;
-    _mode = on ? 'drinking' : 'party';
+    _mode = on && Drinks.allowed() ? 'drinking' : 'party';
     _broadcastRoster();
 }
 export const rules = () => _rules.slice();
+/** The room's look, as the host sent it: unchecked (PassRoom.js checks it). */
+export const pass = () => _pass;
+/** Host: how the room looks, or null. */
+export function setPass(p) { if (isHost()) { _pass = p || null; _broadcastRoster(); _emit('pass', _pass); } }
+function _setPass(p) { const was = JSON.stringify(_pass); _pass = p && typeof p === 'object' ? { note: String(p.note || '').slice(0, 600), look: p.look } : null; if (JSON.stringify(_pass) !== was) _emit('pass', _pass); }
 const _isMe = s => s.peer === SELF || (!!s.peer && s.peer === T.selfId());
 export const seats = () => _seats.map(s => ({ name: s.name, char: s.char || null, me: _isMe(s), away: !!s.away }));
 export const mySeat = () => seats().findIndex(s => s.me);
@@ -230,7 +237,7 @@ export async function host(names, opts = {}) {
     _role = 'host'; _tv = snap ? !!snap.tv : !!opts.tv; _hostSeated = snap ? !!snap.hostSeated : !_tv && !opts.watch;
     _last = null; _waiting = new Map();
     if (snap) {
-        _rid = snap.rid; _mode = snap.mode || 'party'; _rules = snap.rules || []; _n = snap.n || 0;
+        _rid = snap.rid; _mode = _modeOf(snap.mode); _rules = snap.rules || []; _n = snap.n || 0;
         // Everyone else is away until their phone says hello again.
         _seats = snap.seats.map(s => (s.pid === SELF ? { peer: SELF, pid: SELF, name: s.name, char: _char(s.char), away: false }
             : { peer: null, pid: s.pid, name: s.name, char: _char(s.char), away: true, awayAt: -1e9 }));
@@ -299,6 +306,7 @@ async function _teardown(forget) {
     if (forget && _role === 'host') forgetResumable();
     _tick = null; _reconnect = null; _kicked = 0; _meAwaySince = 0;
     _round = null; _last = null; _role = null; _hostPeer = null; _rid = null; _seats = []; _totals = []; _tv = false; _rules = [];
+    if (_pass) { _pass = null; _emit('pass', null); }
     _waiting = new Map(); _reactAt = new Map(); _tvGame = null; _status = null; _refusal = null; _cur = null; _readyN = _goN = _scoredN = _resN = 0; _sent = []; _collided = false;
     _ghosts.clear(); _ghostN = 0; _raceReset(0);
     _offs.splice(0).forEach(off => { try { off(); } catch (e) {} });
@@ -310,6 +318,7 @@ function _broadcastRoster() {
     const list = _seats.map(s => ({ name: s.name, char: s.char || null, away: !!s.away, peer: s.peer === SELF ? T.selfId() : s.peer }));
     _send(MSG.ROSTER, {
         seats: list, totals: _totals, tv: _tv, hostSeated: _hostSeated, mode: _mode, rules: _rules,
+        ...(_pass ? { pass: _pass } : {}),
         rid: _rid, proto: PROTO, round: _round ? _round.n : _tvGame ? _tvGame.n : 0, last: _last ? _last.n : 0,
     });
     _save();
@@ -885,7 +894,7 @@ function _onRoster(m, peer) {
     if (!_hostPeer) { _hostPeer = peer; _rid = m.rid || null; }
     _seats = (m.seats || []).map(s => ({ peer: s.peer, name: s.name, char: _char(s.char), away: !!s.away }));
     _totals = m.totals || [];
-    _tv = !!m.tv; _hostSeated = m.hostSeated ?? !_tv; _mode = m.mode || 'party'; _rules = m.rules || [];
+    _tv = !!m.tv; _hostSeated = m.hostSeated ?? !_tv; _mode = _modeOf(m.mode); _rules = Drinks.allowed() ? m.rules || [] : []; _setPass(m.pass);
     if (_reconnect) { clearTimeout(_reconnect); _reconnect = null; _emit('reconnected'); }
     const seated = mySeat() >= 0;
     if (seated) _status = 'seated';
@@ -1053,6 +1062,7 @@ function _onMsg(m, peer) {
         _resN = m.n;
         if (_tvGame && _tvGame.n <= m.n) _tvGame = null;
         _totals = m.totals || _totals; _rules = m.rules || _rules;
+        if (!Drinks.allowed()) { m.drinks = null; m.rules = []; _rules = []; }
         _emit('result', m);
     }
 }

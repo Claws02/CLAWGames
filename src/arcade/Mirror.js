@@ -11,6 +11,7 @@
 // flicker when lit.
 // ============================================================
 import * as Logic from './MirrorLogic.js';
+import * as Share from './Share.js';
 import * as Levels from './MirrorLevels.js';
 import * as Solo from './SoloStats.js';
 import * as Audio from '../claw-core/engine/AudioManager.js';
@@ -175,6 +176,7 @@ function _win() {
     _el.querySelector('#ml-done-t').textContent = `${_taps} tap${_taps === 1 ? '' : 's'} · par ${_lv.par}`;
     _el.querySelector('#ml-done-best').textContent = isBest && before ? '🏅 More stars than before!' : st < 3 ? `★★★ in ${_lv.par} tap${_lv.par === 1 ? '' : 's'}` : 'Perfect!';
     _el.querySelector('#btn-ml-next').textContent = _i + 1 < LEVEL_COUNT ? 'NEXT LEVEL' : 'ALL LEVELS';
+    Share.result(_el.querySelector('#ml-done'), { ...meta, big: `Level ${_i + 1} in ${_taps} tap${_taps === 1 ? '' : 's'} ${'★'.repeat(st)}${'☆'.repeat(3 - st)}` }, _el.querySelector('#btn-ml-next'));
     _el.querySelector('#ml-done').scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
 }
 

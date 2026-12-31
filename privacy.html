@@ -11,22 +11,48 @@
 <main class="doc">
 <p class="back"><a href="./">‹ Back to CLAW Games</a></p>
 <h1>Privacy</h1>
-<p class="when">Last updated December 15, 2026</p>
+<p class="when">Last updated December 31, 2026</p>
 
-<p class="lead">CLAW Games has no accounts, no ads, no analytics and no tracking. What you do in the games stays on your device.</p>
+<!-- if:!counts -->
+<p class="lead">CLAW Games has no accounts, no ads, no analytics and no tracking. What you do in the game stays on your device.</p>
+<!-- /if:!counts --><!-- if:counts -->
+<p class="lead">CLAW Games has no accounts and never tracks you. What you do in the game stays on your device. We count how many people play, and never who.</p>
+<!-- /if:counts -->
 
 <h2>What stays on your device</h2>
 <p>The game saves these in your browser's or the app's own storage, on your device only: the players you add (a name you type and a character), scores, trophies, daily puzzle streaks, prizes, game progress, your settings, and a short list of the last ten errors the app hit (to help fix bugs). None of it is sent to us or anyone else. Clearing the site's data, or deleting the app, removes all of it.</p>
 
 <h2>Playing together on several phones</h2>
-<p>When phones join a room (Together, or hosting on a TV), they connect to each other directly. To find each other they first go through public services run by other people: Nostr relays and WebTorrent trackers (to swap connection details) and STUN servers from Google, Twilio and Cloudflare (to work out how to reach your phone). Those services see your device's IP address and the room code. They don't see the game, your scores or the players' names, which go only between the phones in the room. If a TURN relay is set up for networks that block direct connections, game traffic may pass through it.</p>
+<p>When phones join a room (Together, or hosting on a TV), they connect to each other directly. To find each other they first go through public services run by other people: Nostr relays and WebTorrent trackers (to swap connection details) and STUN servers from Google, Twilio and Cloudflare (to work out how to reach your phone). Those services see your device's IP address and the room code. They don't see the game, your scores or the players' names, which go only between the phones in the room.</p>
+<p>Some networks block direct connections. For those, each phone in a room asks our small server on Cloudflare for a pass to Cloudflare's relay, and the game's messages may travel through it. They are encrypted between the phones, so the relay can't read them. Cloudflare keeps a technical log of those requests for a few days, which can include the IP address they came from. We use it only to find faults.</p>
 <p>The other phones in your room see the player names you choose and the scores.</p>
 
+<h2>Sharing a result</h2>
+<p>A Share button makes a picture on your device and opens your phone's own share sheet, or copies the text. We don't get a copy. You choose who sees it. The picture shows the game and the score, not your name.</p>
+<!-- if:counts -->
+
+<h2>Counting players</h2>
+<p>So that we know which games people play, the web version sends one or two small messages per visit to our own counting server, which runs on Cloudflare. A message says only: which game it is; that there was a visit; whether a first game was started; how many were finished; whether a room was opened, a friend joined, or something was shared; whether this device also played yesterday (yes or no); and one word for the link that brought you, like "qr" or "search".</p>
+<p>It has no name, no cookie, no account, no device id and no score, and nothing you type. We don't store IP addresses, keep request logs, or work out who anyone is. Cloudflare has to see your IP address to deliver the message, as every website's host does. To answer "played yesterday?", your browser keeps the day and time of your last visit on your device. The apps don't count anything, and the web version doesn't either if your browser asks sites not to track you (Global Privacy Control or Do Not Track).</p>
+<!-- /if:counts --><!-- if:move -->
+
+<h2>Moving to our new address</h2>
+<p>If you open the game at its old address, it can carry your saved progress to the new one. It travels inside the link your own browser opens, in a part that browsers never send to a server. You're asked first, the old copy stays, and progress you already have at the new address isn't overwritten.</p>
+<!-- /if:move --><!-- if:pass -->
+
+<h2>The Host Pass</h2>
+<p>The Host Pass is an optional purchase. Paddle.com sells it and handles the payment. They get what you type into their checkout, like your email and card, and use it as their own privacy policy says. We never see your card. Our server keeps Paddle's number for the purchase, whether it was refunded, how many rooms used it today, and a scrambled form of your restore code. It keeps no name and no email. Paddle's checkout loads only after you press Buy. The other phones in your room see the look you chose, never the code.</p>
+<!-- /if:pass --><!-- if:ads -->
+
+<h2>Ads you choose to watch</h2>
+<p>An ad plays only when you ask for one, to get something to wear. They are never personalized, and nothing is collected to choose them. Right now the only "ad" is our own test card.</p>
+<!-- /if:ads -->
+
 <h2>The website</h2>
-<p>The web version is hosted on GitHub Pages. GitHub may log visitors' IP addresses for security, as described in GitHub's own privacy statement. The game itself loads nothing from other sites: its code, fonts and pictures come from the same place.</p>
+<p>The web version is hosted on GitHub Pages. GitHub may log visitors' IP addresses for security, as described in GitHub's own privacy statement. The game's code, fonts and pictures all come from the same place.</p>
 
 <h2>Children</h2>
-<p>We don't collect personal information from anyone, including children under 13.</p>
+<p>We assume that children play. So we don't collect personal information from anyone, build profiles, or show personalized ads. The names you type for players stay on your device and in your room: a first name or a nickname is best.</p>
 
 <h2>Changes and questions</h2>
 <p>If this changes, the date at the top changes with it. Questions: email <a href="mailto:clawengineering@gmail.com">clawengineering@gmail.com</a>, or open an issue at <a href="https://github.com/Claws02/CLAWGames/issues">github.com/Claws02/CLAWGames/issues</a>.</p>

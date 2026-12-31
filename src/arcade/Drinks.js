@@ -10,6 +10,8 @@
 // (a tie for last draws lots). Rules aren't dealt twice until the deck runs out.
 // ============================================================
 import * as Store from './Store.js';
+import { SITE } from '../site.js';
+import { native } from '../biz/address.js';
 
 export const RULES = [
     'Drink with your left hand only',
@@ -31,12 +33,15 @@ export const RULES = [
 const TAPS = 5, TAP_MS = 2500;
 let _taps = [];
 
-export const mode = () => (Store.load('drinkMode', false) ? 'drinking' : 'party');
+/** Never in an app, and never on a page that sells something or shows ads: there it can't be turned on, and a saved setting is ignored. */
+export const allowed = () => !native() && !SITE.on.pass && !SITE.on.ads;
+export const mode = () => (allowed() && Store.load('drinkMode', false) ? 'drinking' : 'party');
 export const isOn = () => mode() === 'drinking';
 export const setOn = on => Store.save('drinkMode', !!on);
 
 /** One tap on the crab. True when this tap flips the mode. */
 export function tap(now = Date.now()) {
+    if (!allowed()) return false;
     _taps = _taps.filter(t => now - t < TAP_MS);
     _taps.push(now);
     if (_taps.length < TAPS) return false;

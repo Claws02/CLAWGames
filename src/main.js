@@ -49,6 +49,11 @@ import * as WakeLock from './arcade/WakeLock.js';
 import * as CritterSquare from './arcade/CritterSquare.js';
 import * as SoloHub from './arcade/SoloHub.js';
 import * as Settings from './arcade/Settings.js';
+import * as Share from './arcade/Share.js';
+import * as Biz from './arcade/Biz.js';
+import { SITE } from './site.js';
+import * as PlayLinks from './arcade/PlayLinks.js';
+import * as Catalog from './arcade/Catalog.js';
 
 
 MinigameManager.init(null);
@@ -175,6 +180,7 @@ function play(type, onDone, via = 'quick', opts = {}) {
     const who = Seats.table();
     state.botDifficulty = tier;
     Seats.applyToState();
+    Biz.mark('first');
     $('arcade').hidden = true;
     MinigameManager.triggerStandalone(type, table[1], count, {
         bots: table, solo: !!opts.solo,
@@ -204,8 +210,19 @@ function play(type, onDone, via = 'quick', opts = {}) {
                 setTimeout(() => DrinkCard.show({ ...d, names, rules: Drinks.localRules(), bots: table, colors: SEAT_STYLE.map(st => st.hex) }), 700);
             }
             (onDone || (() => show(_current, false)))(winnerId, standings);
+            if (via !== 'party' && !Party.party.active) _shareStrip(type, won, table, count, gr, winnerId);
         },
     });
+}
+
+// After a game from Quick Play, the wheel or the clubhouse: what happened, with SHARE, at the top of the screen it comes back to.
+function _shareStrip(type, won, table, count, gr, winnerId) {
+    const title = PlayLinks.find(type)?.title || MG_INFO[type].title;
+    const humans = table.filter(b => !b).length, golf = gr && !gr.challenge ? gr.toPar[0] : null;
+    const big = gr?.challenge ? (gr.success ? `Trick shot! ${'★'.repeat(gr.stars)}` : 'So close to a trick shot')
+        : golf !== null ? (golf === 0 ? 'Level par' : golf < 0 ? `${-golf} under par` : `${golf} over par`)
+        : !won ? 'It was a draw!' : table[winnerId] ? 'The bots won this one' : humans > 1 ? `${count} players, one winner` : 'I beat the bots!';
+    Share.strip($('scr-' + _current), { id: type, title, big }, `${MG_INFO[type].icon} ${big}`);
 }
 
 // A game's time limit (MinigameManager's watchdog) doesn't count while the phone is locked: see HiddenTime.js.
@@ -237,9 +254,11 @@ function openQuickGrid() {
 // players only, Caleb, Dec 16: playing alone is what SOLO GAMES is for.)
 function playArcadeSolo(type) {
     Seats.applyToState();
+    Biz.mark('first');
     Solo.play(type, Seats.seatName(0), res => {
         show('soloresult');
         Solo.paintResult(res, () => playArcadeSolo(type), () => show('solo'));
+        Share.result($('scr-soloresult'), { id: type, solo: true, title: PlayLinks.find(type)?.title || MG_INFO[type].title, big: Solo.fmt(type, res.score) }, $('btn-so-again'));
         if (res.isBest) Toast.show(`🏆 New high score on ${MG_INFO[type].title}!`, '#2fd67b');
     });
 }
@@ -274,7 +293,8 @@ function playPartyGame(type, via = 'party') {
         if (Party.finished()) {
             Stats.recordParty(Party.ranking().some(r => r.place === 0 && !r.bot));
             Trophies.announce(1400);
-            show('podium', false); PartyScreens.paintPodium(); return;
+            show('podium', false); PartyScreens.paintPodium();
+            Share.result($('scr-podium'), { title: 'CLAW Games party', big: `${Party.party.length} games, one champion` }, document.querySelector('#scr-podium .wr-btns')); return;
         }
         showStandings();
     }, via);
@@ -347,5 +367,20 @@ show('home', false);
 // A join link (?join=ABCD, the QR on a host's phone or the TV) lands on Play
 // Together and joins straight away when this phone has a name.
 // So does a reloaded tab that was hosting: its REOPEN ROOM button is there.
+const _search = location.search;
 const invited = !window.CLAW_NO_P2P && Together.followInvite();
 if (!invited && RoomNS.resumable?.()) show('together');
+// A link to one game (?play=bowling) opens it. An invite comes first; a link to a game that isn't there is the home screen.
+else if (!invited && SITE.on.links) PlayLinks.follow({
+    solo: id => { show('solo'); SoloHub.play(id); },
+    arcade: type => { show('solo'); playArcadeSolo(type); },
+    room: g => { if (window.CLAW_NO_P2P) return; show('together'); Toast.show(`${g.icon} ${g.title} is for a room of friends: open one, then pick it.`); },
+    party: type => {
+        MODES.quick();
+        // More saved seats than this game takes: two for this one, and the table stays as it was.
+        const was = Seats.seats.count; if (Catalog.whyNot(type, was)) Seats.seats.count = 2;
+        const human = Seats.seats.bots.slice(); if (Seats.humans() === 0) Seats.seats.bots[0] = false;
+        play(type, () => { Seats.seats.count = was; Seats.seats.bots = human; show('grid', false); openQuickGrid(); });
+    },
+});
+Biz.boot(_search);

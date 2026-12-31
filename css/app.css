@@ -1157,7 +1157,13 @@ body.tv #tv-seats { display: grid; grid-template-columns: repeat(auto-fill, minm
 .ps-pick em { font-style: normal; font-size: 10px; font-weight: 900; color: #fde047; }
 
 /* ---------- Share ---------- */
-.share-btn { width: 100%; margin-top: 6px; }
+.share-btn { width: 100%; margin-top: 6px; min-height: 48px; }
+.pd-card .share-btn, .tp-card .share-btn { margin-top: 10px; }
+#scr-soloresult .share-btn, #scr-netresult .share-btn, #scr-podium .share-btn { width: auto; align-self: center; }
+/* After a Quick Play game: what happened, and SHARE, at the top of the list it comes back to. */
+.result-strip { display: flex; align-items: center; gap: 12px; border: var(--line); border-radius: var(--radius); background: var(--paper); box-shadow: 0 4px 0 var(--ink); padding: 8px 10px 8px 14px; }
+.result-strip b { flex: 1; font-size: 17px; line-height: 1.25; color: var(--ink); }
+.result-strip .share-btn { width: auto; margin: 0; flex: none; font-size: 22px; padding: 4px 14px; }
 
 /* ---------- Rebound worlds ---------- */
 .rb-world { margin-bottom: 10px; }

@@ -1,0 +1,26 @@
+# CLAW COUNT. How to put it on Cloudflare: README.md. The four secrets are NOT here:
+# a var with a secret's name would delete that secret.
+name = "claw-count"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+# Requests today over ALL Workers in the account. The free plan has 100,000 a day; ELEMENTAL's own cap is 70,000.
+STOP_AT = "40000"   # over this it keeps nothing, and tells browsers to be quiet until tomorrow
+OFF_AT = "50000"    # over this it takes itself off the internet until 00:05 UTC
+GAMES = "claw-games,hundred-block-dash,snarlwood,elemental"
+# Where the games are played: add a new address beside the old one, never instead of it.
+ALLOWED_ORIGINS = "https://claws02.github.io"
+
+[triggers]
+crons = ["5 0 * * *"]
+
+[[analytics_engine_datasets]]
+binding = "COUNTS"
+dataset = "claw_counts"
+
+# No request logs: they would keep the players' addresses.
+[observability]
+enabled = false

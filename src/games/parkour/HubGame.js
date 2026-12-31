@@ -8,6 +8,7 @@
 // ============================================================
 // Namespaces, not named imports: a phone with an older cached module still boots.
 import * as Store from '../../arcade/Store.js';
+import * as Share from '../../arcade/Share.js';
 import * as Seats from '../../arcade/Seats.js';
 import * as Characters from '../../arcade/Characters.js';
 import * as Arcade from '../../host/ArcadeState.js';
@@ -66,6 +67,7 @@ export function mount(el) {
     _camp = createCampaign(_wrap, {
         store, sfx, hero: img, heroSheet: sheet, heroEmoji: emoji,
         onExit: () => document.querySelector('#scr-sologame [data-back]')?.click(),
+        onCard: (el, r, course) => Share.result(el, { ...meta, big: `${course.name} ${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}` }),
     });
     window.__ppkCampaign = _camp;   // qa/parkour.js reads it
 }

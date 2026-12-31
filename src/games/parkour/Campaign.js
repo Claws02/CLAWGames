@@ -37,7 +37,7 @@ const BONUS_AFTER = BONUS[0]?.after || null;   // the course that opens the gold
 const PUZZLE_AFTER = PUZZLE[0]?.after || null; // …and the purple one
 const JUNGLE_AFTER = JUNGLE[0]?.after || null; // …and the Swing Room's Jungle door
 
-export function createCampaign(root, { store, onExit, unlockAll = false, sfx = null, hero = null, heroSheet = null, heroEmoji = '🦀' } = {}) {
+export function createCampaign(root, { store, onExit, onCard = null, unlockAll = false, sfx = null, hero = null, heroSheet = null, heroEmoji = '🦀' } = {}) {
     const progress = createProgress(store, { courses: COURSES, bonus: BONUS, puzzle: PUZZLE, jungle: JUNGLE, unlockAll });
     const bonusOpen = () => !BONUS.length ? false : unlockAll || progress.isUnlocked(BONUS[0].id);
     const puzzleOpen = () => !PUZZLE.length ? false : unlockAll || progress.isUnlocked(PUZZLE[0].id);
@@ -212,6 +212,7 @@ export function createCampaign(root, { store, onExit, unlockAll = false, sfx = n
             onExit: () => toHub(id),
             exitTitle: isBonus(id) ? 'Back to the Swing Room' : isPuzzle(id) ? 'Back to the Puzzle Wing' : isJungle(id) ? 'Back to the Jungle' : null,
             onWin: r => { rec = progress.record(course, r); },
+            onCard: (el, r) => onCard?.(el, r, course),
             cardExtra: () => {
                 const out = [];
                 if ((isBonus(id) || isJungle(id)) && rec?.unlocked) out.push(`Rope course ${num(rec.unlocked.id)} is open: ${rec.unlocked.name}!`);

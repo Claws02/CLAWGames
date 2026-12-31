@@ -24,6 +24,7 @@
 // Namespaces, not named imports: a phone with an older cached module still boots.
 import * as SoloStats from '../../arcade/SoloStats.js';
 import * as Store from '../../arcade/Store.js';
+import * as Share from '../../arcade/Share.js';
 import * as Audio from '../../claw-core/engine/AudioManager.js';
 import * as Sim from './Sim.js';
 import * as Draw from './Draw.js';
@@ -738,6 +739,7 @@ function _card(r, t, head) {
             h('button', { class: 'a', type: 'button', 'data-a': 'again', onclick: () => _start(), text: t.opened ? 'Next stage ▶' : '↻ Again' }))));
     if (t.stars.length) sfx('mg_win');
     _wrap.append(o);
+    if (r.over !== 'quit') Share.result(o.querySelector('.pr-card'), { ...meta, big: r.over === 'finish' ? `${st.name}: made it!` : `${t.dist} m through ${st.name}` });
 }
 
 function _stopRun() {

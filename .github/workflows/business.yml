@@ -1,0 +1,121 @@
+# The business side: links, previews, sharing, player counts, saves moving house, the Host Pass, ads, policies.
+#
+# - checks:    no browser. The shared code is the same in every game's copy; the pages say what src/site.js says;
+#              counting, the save hand-off, the Host Pass and its server (with forged, late and repeated payment
+#              messages), every game's direct link, and every switch in its off position.
+# - looks:     the new buttons and pages in a real browser, at phone, tablet and computer sizes, pictures in the log.
+# - pictures:  by hand (Actions tab), or a push to a claude/ branch whose message says [pictures] or
+#              [pictures:bowling,pig]: makes the 1200x630 link previews from real play and commits them to that branch.
+#              Never on main.
+name: Business checks
+
+on:
+  pull_request:
+  push:
+    branches: ['claude/business*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts jsdom@26
+      - name: Shared code and pages
+        if: always()
+        run: node qa/biz/copies.mjs --others && node --no-warnings qa/biz/stamp.mjs --check
+      - name: Counting, saves, pass, ads, sharing
+        if: always()
+        run: node --no-warnings qa/biz/shared.mjs && node --no-warnings qa/countworker.mjs && node --no-warnings qa/passworker.mjs
+      - name: Links, result screens, switches, the app build
+        if: always()
+        run: node scripts/build-web.js && node --no-warnings qa/biz.mjs
+
+  looks:
+    if: "!contains(github.event.head_commit.message, '[pictures')"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.56
+          npx playwright install --with-deps chromium
+      - name: Static server
+        run: |
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+      - run: node qa/bizlooks.js
+        env:
+          QA_LOG_PICS: '1'
+
+  pictures:
+    if: github.ref != 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[pictures')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright and Chromium
+        run: |
+          npm install --no-save playwright@1.56
+          npx playwright install --with-deps chromium
+      - name: Static server
+        run: |
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+      - name: Make them
+        env:
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          IDS=$(printf '%s' "$HEAD_MSG" | grep -o '\[pictures:[a-z0-9,]*\]' | head -1 | sed 's/\[pictures:\(.*\)\]/\1/')
+          rm -f assets/share/*.jpg
+          node scripts/capture-clips.js --preview --shard=${{ matrix.shard }}/5 $IDS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: share-${{ matrix.shard }}
+          path: assets/share
+          if-no-files-found: ignore
+
+  keep-pictures:
+    needs: pictures
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: share-*
+          merge-multiple: true
+          path: assets/share
+      - name: Commit them to this branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/share
+          git diff --cached --quiet && exit 0
+          git commit -m 'Link preview pictures, from real play'
+          git pull --rebase && git push

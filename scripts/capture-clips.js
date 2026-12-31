@@ -6,14 +6,20 @@
 // and src/arcade/Clips.js lists which games have one.
 //
 // usage: (static server on :8140)   node scripts/capture-clips.js [id,id,…]
-// needs ffmpeg on the PATH.
+//   --tall      1080x1920 clips for social posts, into clips-tall/ (not in the repo, not in any build). The game's
+//               clock is stepped a frame at a time and each frame is a sharp screenshot, so a slow computer
+//               makes a smooth clip, just later. TALL_SECS=8 for longer.
+//   --preview   the 1200x630 pictures link previews and shared results use: assets/share/<id>.jpg, and home.jpg
+// needs ffmpeg on the PATH (not for --preview).
 // ============================================================
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 let chromium;
 try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
 const BASE = process.env.QA_BASE || 'http://127.0.0.1:8140/index.html';
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'assets', 'clips'), TMP = path.join(require('os').tmpdir(), 'claw-clips');
-const SIZE = 320, SECS = 3.6, FPS = 20, VW = 412, VH = 892;
+const TALL = process.argv.includes('--tall'), PREVIEW = process.argv.includes('--preview');
+const SIZE = 320, SECS = 3.6, FPS = 20, VW = TALL ? 432 : 412, VH = TALL ? 768 : 892;
+const TALL_OUT = path.join(ROOT, 'clips-tall'), SHARE_OUT = path.join(ROOT, 'assets', 'share'), TALL_SECS = +(process.env.TALL_SECS || 6), TALL_FPS = 30, SHOTS = {};
 
 // ---- party games: where the action is (the middle of the square, as a fraction of the
 // screen's height; split-screen games read best from player 1's half, the bottom) and how long
@@ -125,8 +131,17 @@ const SOLO = {
 };
 
 async function record(browser, id, kind) {
-    const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, hasTouch: true, recordVideo: { dir: TMP, size: { width: VW, height: VH } } });
+    const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, hasTouch: true, ...(TALL ? { deviceScaleFactor: 2.5 } : PREVIEW ? { deviceScaleFactor: 2 } : { recordVideo: { dir: TMP, size: { width: VW, height: VH } } }) });
     const p = await ctx.newPage();
+    if (TALL) await p.clock.install();
+    // The seconds of play worth keeping: filmed as they pass, or (tall) stepped through frame by frame, or (preview) one moment of them.
+    const keep = async ms => {
+        if (TALL) {
+            const dir = path.join(TMP, `tall-${id}`); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+            await p.clock.pauseAt(new Date(await p.evaluate(() => Date.now()) + 50));
+            for (let i = 0; i < TALL_SECS * TALL_FPS; i++) { await p.clock.runFor(1000 / TALL_FPS); await p.screenshot({ path: path.join(dir, `${String(i).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 92 }); }
+        } else if (PREVIEW) { await p.waitForTimeout(ms * 0.55); SHOTS[id] = { all: await p.screenshot({ type: 'jpeg', quality: 90 }) }; } else await p.waitForTimeout(ms);
+    };
     const t0 = Date.now();
     await p.addInitScript(() => { try { localStorage.clear(); localStorage.setItem('claw.solo', JSON.stringify({ tokens: 9 })); } catch (e) {} });
     await p.goto(BASE); await p.waitForFunction(() => !!window.__claw);
@@ -153,7 +168,7 @@ async function record(browser, id, kind) {
         }
         await p.waitForTimeout((o.delay || 2.5) * 1000);   // past the countdown, into the action
         start = (Date.now() - t0) / 1000;
-        await p.waitForTimeout((SECS + 0.6) * 1000);
+        await keep((SECS + 0.6) * 1000);
         if (tapper) clearInterval(tapper);
         const cy = (o.y ?? 0.5) * VH;
         box = [0, Math.max(0, Math.min(VH - VW, cy - VW / 2)), VW, VW];
@@ -169,7 +184,7 @@ async function record(browser, id, kind) {
             else { const x = 60 + Math.random() * 290, y = 300 + Math.random() * 400, el = document.elementFromPoint(x, y); if (el) for (const t of ['pointerdown', 'pointerup', 'click']) el.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y })); }
         }).catch(() => {}), 700);
         start = (Date.now() - t0) / 1000;
-        await p.waitForTimeout((SECS + 0.6) * 1000);
+        await keep((SECS + 0.6) * 1000);
         clearInterval(tap);
         box = [0, (VH - VW) / 2, VW, VW];
     } else {
@@ -182,10 +197,19 @@ async function record(browser, id, kind) {
         await p.waitForTimeout(250);
         start = (Date.now() - t0) / 1000;
         box = await p.evaluate(sel => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }, S.sel);
-        await Promise.race([run, p.waitForTimeout((SECS + 0.8) * 1000)]);
-        await p.waitForTimeout(Math.max(0, (SECS + 0.6) * 1000 - ((Date.now() - t0) / 1000 - start) * 1000));
+        if (TALL || PREVIEW) await keep((SECS + 0.6) * 1000);
+        else {
+            await Promise.race([run, p.waitForTimeout((SECS + 0.8) * 1000)]);
+            await p.waitForTimeout(Math.max(0, (SECS + 0.6) * 1000 - ((Date.now() - t0) / 1000 - start) * 1000));
+        }
         if (box) { const s = Math.min(box[2], box[3]); box = [box[0] + (box[2] - s) / 2, box[1] + (S.top ? 0 : (box[3] - s) / 2), s, s]; }
         else box = [0, (VH - VW) / 2, VW, VW];
+    }
+    if (PREVIEW) { SHOTS[id].box = box; await ctx.close(); return SHOTS[id].all.length; }
+    if (TALL) {
+        await ctx.close(); fs.mkdirSync(TALL_OUT, { recursive: true }); const dir = path.join(TMP, `tall-${id}`), out = path.join(TALL_OUT, `${id}.mp4`);
+        execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(TALL_FPS), '-i', path.join(dir, '%04d.jpg'), '-vf', 'scale=1080:1920:flags=lanczos', '-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-crf', '19', '-preset', 'medium', '-movflags', '+faststart', out]);
+        fs.rmSync(dir, { recursive: true, force: true }); return fs.statSync(out).size;
     }
     const vid = await p.video().path();
     await ctx.close();
@@ -198,20 +222,57 @@ async function record(browser, id, kind) {
     return fs.statSync(path.join(OUT, `${id}.mp4`)).size;
 }
 
+// ---- the live-room games (src/games/live/), for their previews: a TV and five phones in one room, as qa/liverooms.js does it
+async function room(browser, type) {
+    const ctx = await browser.newContext({ hasTouch: true }), url = `${BASE}?net=local`, phones = [];
+    const open = async (w, h, u = url) => { const p = await ctx.newPage(); await p.setViewportSize({ width: w, height: h }); await p.goto(u); await p.waitForFunction(() => !!window.__claw); return p; };
+    const tv = await open(1280, 720); await tv.click('[data-go="together"]'); await tv.click('#btn-net-tv');
+    await tv.waitForFunction(() => /^[A-Z0-9]{4}$/.test(document.getElementById('tv-code').textContent)); const code = await tv.textContent('#tv-code');
+    for (const name of ['Ann', 'Bob', 'Cy', 'Dee', 'Eli', 'Fay']) { const p = await open(390, 844, url.replace('?net=local', `?join=${code}&net=local`)); await p.fill('#net-name', name); await p.click('#btn-net-join'); phones.push(p); }
+    await tv.waitForFunction(() => import('./src/net/Room.js').then(R => R.seats().length === 6), null, { timeout: 30000, polling: 250 });
+    await tv.evaluate(t => { window.__clawQuick = true; return import('./src/net/Room.js').then(R => R.startRound(t)); }, type);
+    for (const p of phones) { await p.waitForSelector('#scr-netcard:not([hidden])', { timeout: 20000 }); await p.click('#btn-nc-ready'); }
+    await tv.waitForSelector('#live-tv', { timeout: 30000 });
+    await tv.waitForFunction(() => import('./src/games/live/Host.js').then(H => { const g = H.running(); return !!g && g.st !== 'count' && g.st !== 'wait'; }), null, { timeout: 40000, polling: 200 }).catch(() => {});
+    await tv.waitForTimeout(6000); SHOTS[type] = { all: await tv.screenshot({ type: 'jpeg', quality: 90 }), box: [280, 0, 720, 720], w: 1280 }; await ctx.close(); return SHOTS[type].all.length;
+}
+
+// ---- link previews: the game's name beside a real moment of it, 1200x630 ------------
+const HOME = ['bowling', 'planet', 'minigolf', 'parkour', 'kartgp', 'sumospheres'];
+async function previews(browser, names) {
+    fs.mkdirSync(SHARE_OUT, { recursive: true });
+    const p = await (await browser.newContext({ viewport: { width: 1200, height: 630 } })).newPage();
+    const font = f => `data:font/woff2;base64,${fs.readFileSync(path.join(ROOT, 'assets', 'fonts', f)).toString('base64')}`, esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const crop = (s, w, h) => { const [x, y, side] = [s.box[0], s.box[1], s.box[2]], k = Math.max(w, h) / side; return `<div style="width:${w}px;height:${h}px;overflow:hidden;position:relative"><img src="data:image/jpeg;base64,${s.all.toString('base64')}" style="position:absolute;width:${(s.w || VW) * k}px;left:${-x * k - (Math.max(w, h) - w) / 2}px;top:${-y * k - (Math.max(w, h) - h) / 2}px"></div>`; };
+    const css = `@font-face{font-family:B;src:url(${font('BebasNeue-Regular.woff2')})}@font-face{font-family:N;font-weight:200 1000;src:url(${font('Nunito-Variable.woff2')})}*{box-sizing:border-box;margin:0}body{width:1200px;height:630px;overflow:hidden;display:flex;color:#fff;font-family:N;background:linear-gradient(160deg,#ffd23f,#ff9f1c 30%,#ff5fa2 65%,#8b5cf6)}.l{flex:1;padding:52px 40px 48px 56px;display:flex;flex-direction:column;justify-content:center;gap:18px}.i{font-size:104px;line-height:1}.t{font-family:B;line-height:.95;-webkit-text-stroke:12px #2b1240;paint-order:stroke fill;letter-spacing:.02em}.s{align-self:flex-start;font:900 30px N;color:#ffd23f;background:#2b1240;border-radius:16px;padding:8px 20px}.r{border-left:12px solid #2b1240}`;
+    const shoot = async (file, html) => { await p.setContent(`<style>${css}</style>${html}`); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(80); for (const q of [84, 72, 60]) { await p.screenshot({ path: file, type: 'jpeg', quality: q }); if (fs.statSync(file).size < 290 * 1024) break; } };
+    for (const [id, s] of Object.entries(SHOTS)) {
+        const g = names.find(n => n.id === id); if (!g || !s.box) continue; const longest = Math.max(...g.title.split(' ').map(w => w.length)), size = Math.min(132, Math.floor(1000 / Math.max(longest, 6)), g.title.length > 16 ? 104 : 132);
+        await shoot(path.join(SHARE_OUT, `${id}.jpg`), `<div class="l"><div class="i">${g.icon}</div><div class="t" style="font-size:${size}px">${esc(g.title)}</div><div class="s">CLAW Games · free to play</div></div><div class="r">${crop(s, 630, 630)}</div>`);
+    }
+    if (HOME.every(id => SHOTS[id]?.box)) await shoot(path.join(SHARE_OUT, 'home.jpg'), `<div class="l"><div class="t" style="font-size:148px">CLAW<br><span style="color:#ffd23f">Games</span></div><div class="s">Party games for one phone or twelve</div></div><div class="r" style="display:grid;grid-template-columns:repeat(2,315px);gap:0">${HOME.map(id => crop(SHOTS[id], 315, 210)).join('')}</div>`);
+}
+
 (async () => {
     fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(TMP, { recursive: true });
     const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] });
     const probe = await browser.newPage(); await probe.goto(BASE); await probe.waitForFunction(() => !!window.__claw);
     const party = await probe.evaluate(async () => (await import('/src/arcade/Catalog.js')).allTypes(false));
     const arcade = await probe.evaluate(async () => (await import('/src/arcade/Solo.js')).GAMES);
+    const names = await probe.evaluate(async () => (await import('/src/arcade/PlayLinks.js')).list().map(g => ({ id: g.id, icon: g.icon, title: g.title })));
     await probe.close();
-    const only = process.argv[2] ? process.argv[2].split(',') : null;
+    const ids = process.argv.slice(2).find(a => !a.startsWith('--')), only = ids ? ids.split(',') : null;
     const jobs = [...Object.keys(SOLO).map(id => [id, 'solo']), ...party.map(id => [id, 'party']), ...arcade.filter(id => !party.includes(id)).map(id => [id, 'arcade'])].filter(([id]) => !only || only.includes(id));
+    if (PREVIEW) for (const id of await (async () => { const q = await browser.newPage(); await q.goto(BASE); await q.waitForFunction(() => !!window.__claw); const r = await q.evaluate(async () => (await import('/src/arcade/PlayLinks.js')).list().filter(g => g.kind === 'room').map(g => g.id)); await q.close(); return r; })()) if (!only || only.includes(id)) jobs.push([id, 'room']);
+    // --shard=1/4: a quarter of them (the six on the front picture always together, in the first)
+    const sh = /--shard=(\d+)\/(\d+)/.exec(process.argv.join(' ')); if (sh) { let k = 0; const mine = jobs.filter(([id]) => (HOME.includes(id) ? 1 : 1 + (k++ % +sh[2])) === +sh[1]); jobs.length = 0; jobs.push(...mine); }
     for (const [id, kind] of jobs) {
-        try { const b = await record(browser, id, kind); console.log(`ok   ${id.padEnd(13)} ${kind}  ${Math.round(b / 1024)} KB`); }
+        try { const b = kind === 'room' ? await room(browser, id) : await record(browser, id, kind); console.log(`ok   ${id.padEnd(13)} ${kind}  ${Math.round(b / 1024)} KB`); }
         catch (e) { console.log(`FAIL ${id} ${e.message.slice(0, 160)}`); }
     }
+    if (PREVIEW) await previews(browser, names);
     await browser.close();
+    if (PREVIEW || TALL) return;
     const have = fs.readdirSync(OUT).filter(f => f.endsWith('.mp4')).map(f => f.slice(0, -4)).sort();
     fs.writeFileSync(path.join(ROOT, 'src', 'arcade', 'Clips.js'), `// ============================================================
 // CLIPS — which games have a gameplay clip (assets/clips/<id>.mp4 and .jpg).

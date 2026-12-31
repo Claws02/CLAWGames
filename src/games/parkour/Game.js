@@ -4,7 +4,7 @@
 //
 //   const g = createGame(root, opts)   g.destroy()  g.restart()  g.toLastFlag()  g.pause(on)  g.flash(text)  g.world
 //   opts: level, title, hero (Image|null), heroSheet (HeroSprites sheet|null), heroEmoji, sfx(type), onExit()
-//     course: onWin(result) → card; cardExtra(result) → [lines]; onNext(), nextLabel
+//     course: onWin(result) → card; onCard(card's element, result): add to it; cardExtra(result) → [lines]; onNext(), nextLabel
 //     hub:    hub = { state(pt), info(pt) → {head, lines, bad?}, portalInfo(pt) → {icon,label,stars}, onEnter(pt) },
 //             spawnAt {x, y}, intro {head, lines}
 //             travel(world) → {label, title, go()} | null: the ⇄ HUD button (to the bonus door and back)
@@ -220,6 +220,7 @@ export function createGame(root, opts) {
             `<button class="again">↺ AGAIN</button><button class="go">${esc(opts.nextLabel || 'BACK TO THE TOY BOX ▶')}</button></div>`;
         card.querySelector('.again').onclick = () => restart();
         card.querySelector('.go').onclick = () => opts.onNext?.();
+        opts.onCard?.(card.querySelector('.in'), result);
         // A moment to see your character cheer at the toy chest, then the card.
         const run = w;
         cardTimer = setTimeout(() => { if (w === run && done) card.classList.add('show'); }, CHEER_MS);

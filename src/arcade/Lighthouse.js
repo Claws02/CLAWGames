@@ -124,7 +124,7 @@ function _win() {
     _el.querySelector('#lh-time').textContent = _fmt(t);
     _el.querySelector('#lh-done').hidden = false;
     _el.querySelector('#lh-done-t').textContent = `${_fmt(t)}${_hints ? ` · ${_hints} hint${_hints === 1 ? '' : 's'}` : ''}`;
-    if (_daily) _el.querySelector('#lh-done').insertBefore(Share.button(Share.dailyText('🗼 Lighthouse Beams', `${LEVELS[_p.level].label.toLowerCase()} in ${_fmt(t)}${_hints ? ` · ${_hints} hint${_hints === 1 ? '' : 's'}` : ''}`)), _el.querySelector('#btn-lh-again'));
+    Share.result(_el.querySelector('#lh-done'), { ...meta, big: `${LEVELS[_p.level].label.toLowerCase()} in ${_fmt(t)}${_hints ? ` · ${_hints} hint${_hints === 1 ? '' : 's'}` : ''}`, daily: _daily && '🗼 Lighthouse Beams' }, _el.querySelector('#btn-lh-again'));
     _el.querySelector('#lh-done-best').textContent = _daily ? Solo.dailyLine(firstDaily, "Today's coast")
         : isBest ? '🏅 NEW BEST TIME!' : _hints ? 'Solve one without hints to set a best time.' : `Best: ${_fmt(Solo.best(`lighthouse:${_p.level}`))}`;
     _el.querySelector('#lh-done').scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });

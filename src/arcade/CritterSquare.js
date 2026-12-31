@@ -196,8 +196,7 @@ function _win() {
     $('cs-tray').hidden = true;   // nothing left to place: the card takes its spot
     $('cs-done').scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     $('cs-done-t').textContent = `${_fmt(t)}${_hints ? ` · ${_hints} hint${_hints === 1 ? '' : 's'}` : ''}`;
-    $('cs-done').querySelector('.share-btn')?.remove();
-    if (_daily) $('cs-done').insertBefore(Share.button(Share.dailyText('🐾 Critter Square', `${LEVELS[_p.level].label.toLowerCase()} in ${_fmt(t)}${_hints ? ` · ${_hints} hint${_hints === 1 ? '' : 's'}` : ''}`)), $('btn-cs-again'));
+    Share.result($('cs-done'), { id: 'critter', title: 'Critter Square', big: `${LEVELS[_p.level].label.toLowerCase()} in ${_fmt(t)}${_hints ? ` · ${_hints} hint${_hints === 1 ? '' : 's'}` : ''}`, daily: _daily && '🐾 Critter Square' }, $('btn-cs-again'));
     $('cs-done-best').textContent = _daily ? Solo.dailyLine(firstDaily, "Today's square")
         : isBest ? '🏅 NEW BEST TIME!' : _hints ? 'Solve one without hints to set a best time.' : `Best: ${_fmt(prev)}`;
     $('btn-cs-again').textContent = _daily ? 'AN EXTRA PUZZLE' : 'NEXT PUZZLE';
