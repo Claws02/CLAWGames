@@ -1,5 +1,7 @@
 # Integration into CLAWGames
 
+> **Archived Dec 31 2026.** Nothing in the app imports this folder. How to bring it back: [`archive/README.md`](../../README.md). The paths and steps below are from when it was live in `src/games/sparkwright/`.
+
 **Status: merged to `main` on Nov 25 2026** (rebased onto `main` @ 1f27fe4, claw-core @ e6e6ddb). No
 claw-core change was needed. HundredBlockDash never sees it.
 

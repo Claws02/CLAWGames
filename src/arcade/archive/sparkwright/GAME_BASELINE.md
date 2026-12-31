@@ -3,7 +3,7 @@
 Profile: embedded (runs inside the CLAWGames arcade shell; shell, CSP, credits and lockfile are audited at the repo root)
 Engine/kit: plain ES modules, canvas 2D, inside CLAWGames
 Audience: general, but a learning game can attract under-13s: no accounts, analytics or free-text names without a COPPA review first
-Last audit: 2026-12-06, `python3 claw-tools/game_audit.py src/games/sparkwright --profile embedded`: 0 FAIL / 2 WARN / 1 ACCEPTED
+Last audit: 2026-12-06, `python3 claw-tools/game_audit.py src/arcade/archive/sparkwright --profile embedded`: 0 FAIL / 2 WARN / 1 ACCEPTED
 
 ## Budgets
 - Target: 60 fps on iPhone 15 (not yet measured on device)
@@ -15,9 +15,9 @@ Last audit: 2026-12-06, `python3 claw-tools/game_audit.py src/games/sparkwright 
 ## Manual checks
 | ID | Result | Evidence / notes |
 |---|---|---|
-| C1 backgrounding | PASS (fixed 2026-12-06) | Held controls were stuck after an app switch (lost pointerup); now released on `visibilitychange`. `node qa/sparkwright-background.js` passes, and fails without the fix |
+| C1 backgrounding | PASS (fixed 2026-12-06) | Held controls were stuck after an app switch (lost pointerup); now released on `visibilitychange`. `node qa/archive/sparkwright-background.js` passes, and fails without the fix |
 | C2 pause menu order | not checked | The Field Manual pauses a shift; confirm there is a pause from any moment |
-| C6 win/fail/restart | PASS | `qa/sparkwright.js`: wrong build fails visibly, restart works, progress survives reload |
+| C6 win/fail/restart | PASS | `qa/archive/sparkwright.js`: wrong build fails visibly, restart works, progress survives reload |
 | C9 state x input | PASS (by design) | `core/World.js` is pure + deterministic; layer 5 of the checker replays tapes |
 | V3 flashing | PASS (code review) | One local flash per fuse/burn event, no full-screen flash |
 | I2 target sizes | PASS (code review) | Thumb buttons 72-84 px, small buttons 52x46 px |

@@ -32,7 +32,7 @@ const SHOTS = process.env.QA_SHOTS || '';
 
     await p.click('[data-go="solo"]'); await p.waitForSelector('#scr-solo:not([hidden])');
     const cards = await p.$$eval('#solo-list .card', els => els.map(e => e.dataset.game));
-    check(cards.length === 29 && ['orbit', 'reefdrop', 'mirror', 'snapstrike', 'kartgp', 'trivia'].every(c => cards.includes(c)) && !['cannon', 'snooker'].some(c => cards.includes(c)), `1. the hub: ${cards.length} cards (${cards.join(', ')})`);
+    check(cards.length === 33 && ['orbit', 'reefdrop', 'mirror', 'snapstrike', 'kartgp', 'trivia'].every(c => cards.includes(c)) && !['cannon', 'snooker'].some(c => cards.includes(c)), `1. the hub: ${cards.length} cards (${cards.join(', ')})`);
 
     // 2. the aim games
     const games = [['orbit', 'Orbit', 'OrbitLogic'], ['reefdrop', 'ReefDrop', 'ReefDropLogic']];

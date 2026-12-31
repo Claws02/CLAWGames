@@ -1,10 +1,10 @@
 // Sparkwright: a control held when the phone is backgrounded must be released on return.
 // Before the fix the pointerup was lost, so the player kept running after coming back.
-// Needs `npm run serve` (:8140).  Run: node qa/sparkwright-background.js
+// Needs `npm run serve` (:8140).  Run: node qa/archive/sparkwright-background.js
 let chromium;
 try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
 
-const URL = process.env.QA_URL || 'http://127.0.0.1:8140/src/games/sparkwright/preview.html?reset';
+const URL = process.env.QA_URL || 'http://127.0.0.1:8140/src/arcade/archive/sparkwright/preview.html?reset';
 
 (async () => {
     const browser = await chromium.launch();

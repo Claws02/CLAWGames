@@ -14,6 +14,9 @@ const $ = id => document.getElementById(id);
 const tint = id => SEAT_STYLE[Math.max(0, Profiles.list().findIndex(p => p.id === id)) % SEAT_STYLE.length];
 const pct = (w, p) => (p ? Math.round(w / p * 100) + '%' : '–');
 
+// Archived games (src/arcade/archive/) a saved profile can still have as its best.
+const ARCHIVED = { sparksprint: 'SPARKWRIGHT SPRINT' };
+
 let _openProfile = null;
 export function init(openProfile) { _openProfile = openProfile; }
 
@@ -75,7 +78,7 @@ export function paintProfile(id, onGone) {
         ['Played', st.plays], ['Wins', st.wins], ['Win rate', pct(st.wins, st.plays)], ['Beat bots', st.botWins],
     ].map(([k, v]) => `<div class="pf-stat"><b class="bfont">${v}</b><small>${k}</small></div>`).join('');
     $('pf-best').textContent = best && st.games[best].w
-        ? `Best game: ${MG_INFO[best]?.title || best} (${st.games[best].w} of ${st.games[best].p} won)`
+        ? `Best game: ${MG_INFO[best]?.title || ARCHIVED[best] || best} (${st.games[best].w} of ${st.games[best].p} won)`
         : '';
 
     const rivals = Profiles.rivals(id);

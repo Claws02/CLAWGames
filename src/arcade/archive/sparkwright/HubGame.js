@@ -5,8 +5,8 @@
 // Full screen like Tiny Planet; ✕ at Home Base goes back to the hub list.
 // Progress is saved with the arcade's Store under 'sparkwright'.
 // ============================================================
-import * as Store from '../../arcade/Store.js';
-import * as Audio from '../../claw-core/engine/AudioManager.js';
+import * as Store from '../../Store.js';
+import * as Audio from '../../../claw-core/engine/AudioManager.js';
 import { createCampaign } from './Campaign.js';
 import { createProgress } from './Progress.js';
 import { LEVELS } from './levels/index.js';
@@ -40,7 +40,7 @@ export function mount(el) {
         store, sfx,
         onExit: () => document.querySelector('#scr-sologame [data-back]')?.click(),
     });
-    window.__swrCampaign = _camp;   // qa/sparkwright.js reads it
+    window.__swrCampaign = _camp;   // qa/archive/sparkwright.js reads it
 }
 
 export function unmount() {

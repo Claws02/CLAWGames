@@ -17,17 +17,17 @@
 // Bots replay the solver's tape for the level (levels/tapes.js) and are
 // handicapped by skill: reported time × (1 + (1 − skill) × 0.8).
 // ============================================================
-import { state } from '../../AppHost.js';
-import * as Audio from '../../claw-core/engine/AudioManager.js';
+import { state } from '../../../AppHost.js';
+import * as Audio from '../../../claw-core/engine/AudioManager.js';
 // Namespace imports (CLAWGames shipping rule 6): a phone mixing a fresh file with a cached
 // claw-core must not fail on a missing named export.
-import * as MM from '../../claw-core/minigames/MinigameManager.js';
-import * as Solo from '../../claw-core/minigames/SoloArena.js';
+import * as MM from '../../../claw-core/minigames/MinigameManager.js';
+import * as Solo from '../../../claw-core/minigames/SoloArena.js';
 import { LEVELS } from './levels/index.js';
 import { TAPES } from './levels/tapes.js';
 import { createGame } from './Game.js';
-import * as Turn from '../board/Turn.js';
-import * as Secret from '../board/Secret.js';
+import * as Turn from '../../../games/board/Turn.js';
+import * as Secret from '../../../games/board/Secret.js';
 
 const CAP_S = 60;               // a run slower than this scores 0
 const TURN_WALL_MS = 75000;     // wall-clock backstop per turn (pauses, a phone left down)
@@ -64,7 +64,7 @@ export function start(isBot, onWin, botSkill = 0.55) {
 
 export function soloScore() { return _soloScore; }
 
-/** For qa/sparkwright.js: what is running. */
+/** For qa/archive/sparkwright.js: what is running. */
 export function debugState() { return { level: _level?.id, slots: _slots.slice(), times: { ..._times }, running: !!_game, done: _done }; }
 
 function _build() {

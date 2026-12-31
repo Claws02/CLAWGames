@@ -1,5 +1,7 @@
 # Sparkwright — context for Claude
 
+> **Archived Dec 31 2026.** Nothing in the app imports this folder. How to bring it back: [`archive/README.md`](../README.md). Lines below about playing it in the app describe it as it was.
+
 A field-engineer platformer that teaches mechanical, electrical and (later) drone engineering by making
 the concept the mechanic. Each shift is a **work order**: you build a system on a **Workbench** from
 parts with spec sheets (mass, cost, ratings), test it in the world, and get a ★★★ design review.
@@ -14,17 +16,17 @@ Play it in the app: SOLO → **Sparkwright** (the campaign: Home Base hub + ever
 ## Run / verify
 
 ```
-node src/games/sparkwright/tools/check.mjs            # all 6 layers, every level (≈30 s). Must be 0/0.
-node src/games/sparkwright/tools/check.mjs m05 --verbose   # one level, list the ★★★ builds
-node src/games/sparkwright/tools/check.mjs --write-tapes   # after a clean run: regenerate levels/tapes.js
-node src/games/sparkwright/tests/devices.test.mjs     # device maths vs hand-worked numbers
-npm run serve  →  /src/games/sparkwright/preview.html?all   # campaign preview (?all unlocks every level)
-node qa/sparkwright.js                                # campaign playthrough + arcade sprint end to end, needs :8140
-node qa/sparkwright-background.js                     # held controls release after an app switch, needs :8140
-python3 claw-tools/game_audit.py src/games/sparkwright --profile embedded   # baseline audit (record: GAME_BASELINE.md)
+node src/arcade/archive/sparkwright/tools/check.mjs            # all 6 layers, every level (≈30 s). Must be 0/0.
+node src/arcade/archive/sparkwright/tools/check.mjs m05 --verbose   # one level, list the ★★★ builds
+node src/arcade/archive/sparkwright/tools/check.mjs --write-tapes   # after a clean run: regenerate levels/tapes.js
+node src/arcade/archive/sparkwright/tests/devices.test.mjs     # device maths vs hand-worked numbers
+npm run serve  →  /src/arcade/archive/sparkwright/preview.html?all   # campaign preview (?all unlocks every level)
+node qa/archive/sparkwright.js                                # campaign playthrough + arcade sprint end to end, needs :8140
+node qa/archive/sparkwright-background.js                     # held controls release after an app switch, needs :8140
+python3 claw-tools/game_audit.py src/arcade/archive/sparkwright --profile embedded   # baseline audit (record: GAME_BASELINE.md)
 QA_ONLY=sparksprint node qa/smoke.js                  # ~100 s: smoke can't press START, human seat DNFs
-node src/games/sparkwright/tools/build-preview.mjs out.html   # one-file preview (esbuild via npx)
-node src/games/sparkwright/tools/new-level.mjs m07 "Name" elec  # scaffold a level + register it
+node src/arcade/archive/sparkwright/tools/build-preview.mjs out.html   # one-file preview (esbuild via npx)
+node src/arcade/archive/sparkwright/tools/new-level.mjs m07 "Name" elec  # scaffold a level + register it
 ```
 
 ## Map
