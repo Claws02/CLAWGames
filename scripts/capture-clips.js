@@ -245,7 +245,7 @@ async function room(browser, type) {
 // ---- link previews: the game's name beside a real moment of it, 1200x630 ------------
 // Games held sideways, and how a game's own two moments share the square: side by side, or (sideways) one above the other.
 const WIDE = ['balloonpump', 'balloontoss', 'barrage', 'blockparty', 'express', 'highnoon', 'pancakes', 'rooftop', 'sackrace'];
-const HOME = ['bowling', 'planet', 'minigolf', 'parkour', 'kartgp', 'sumospheres'];
+const HOME = ['shelf', 'clawrace', 'potty', 'turfwar', 'reefdrop', 'kite'];
 async function previews(browser, names) {
     fs.mkdirSync(SHARE_OUT, { recursive: true });
     const p = await (await browser.newContext({ viewport: { width: 1200, height: 630 } })).newPage();

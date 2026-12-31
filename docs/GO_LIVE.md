@@ -37,7 +37,7 @@ To undo any of it: change the switch or the address back in `src/site.js` and me
 
 ## Only you can do
 - Domain, Paddle account, Cloudflare plan.
-- The outside-work disclosure to your employer before anything earns money.
+- Any paperwork of your own that has to come before earning money.
 - An accountant: how sales income is reported, and whether to have a company first.
 - A lawyer: the draft terms, refunds, and that children play.
 - Trademark checks on the names in `docs/STATUS.md`, "Names to check".
