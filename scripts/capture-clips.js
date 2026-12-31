@@ -234,8 +234,9 @@ async function room(browser, type) {
     await tv.waitForFunction(() => /^[A-Z0-9]{4}$/.test(document.getElementById('tv-code').textContent)); const code = await tv.textContent('#tv-code');
     for (const name of ['Ann', 'Bob', 'Cy', 'Dee', 'Eli', 'Fay']) { const p = await open(390, 844, url.replace('?net=local', `?join=${code}&net=local`)); await p.fill('#net-name', name); await p.click('#btn-net-join'); phones.push(p); }
     await tv.waitForFunction(() => import('./src/net/Room.js').then(R => R.seats().length === 6), null, { timeout: 30000, polling: 250 });
+    await Promise.all(phones.map(p => p.waitForSelector('#scr-room:not([hidden])', { timeout: 60000 }))); await tv.waitForTimeout(1500);      // everybody has been told they're in
     const dealt = await tv.evaluate(t => { window.__clawQuick = true; return import('./src/net/Room.js').then(async R => { for (let k = 0; k < 40; k++) { if (R.startRound(t)) return 'dealt'; await new Promise(r => setTimeout(r, 500)); } return `not dealt: ${R.roomNeeds(t) || 'a round is on'}`; }); }, type);
-    for (const [i, p] of phones.entries()) { await p.waitForSelector('#scr-netcard:not([hidden])', { timeout: 60000 }).catch(async e => { throw new Error(`phone ${i + 1} shows ${await p.evaluate(() => [...document.querySelectorAll('.screen')].filter(s => !s.hidden).map(s => s.dataset.screen).join() + ' | ' + (document.getElementById('room-hint')?.textContent || ''))}; the TV says ${dealt}`); }); await p.click('#btn-nc-ready'); }
+    await Promise.all(phones.map((p, i) => p.waitForSelector('#scr-netcard:not([hidden])', { timeout: 60000 }).catch(async e => { throw new Error(`phone ${i + 1} shows ${await p.evaluate(() => [...document.querySelectorAll('.screen')].filter(s => !s.hidden).map(s => s.dataset.screen).join() + ' | ' + (document.getElementById('room-hint')?.textContent || ''))}; the TV says ${dealt}`); }))); for (const p of phones) await p.click('#btn-nc-ready');
     await tv.waitForSelector('#live-tv', { timeout: 30000 });
     await tv.waitForFunction(() => import('./src/games/live/Host.js').then(H => { const g = H.running(); return !!g && g.st !== 'count' && g.st !== 'wait'; }), null, { timeout: 40000, polling: 200 }).catch(() => {});
     await tv.waitForTimeout(6000); SHOTS[type] = { all: await tv.screenshot({ type: 'jpeg', quality: 90 }), box: [280, 0, 720, 720], w: 1280 }; await ctx.close(); return SHOTS[type].all.length;
@@ -276,7 +277,7 @@ async function previews(browser, names) {
     // --shard=1/4: a quarter of them (the six on the front picture always together, in the first)
     const sh = /--shard=(\d+)\/(\d+)/.exec(process.argv.join(' ')); if (sh) { let k = 0; const mine = jobs.filter(([id]) => (HOME.includes(id) ? 1 : 1 + (k++ % +sh[2])) === +sh[1]); jobs.length = 0; jobs.push(...mine); }
     for (const [id, kind] of jobs) {
-        try { const b = kind === 'room' ? await room(browser, id) : await record(browser, id, kind); console.log(`ok   ${id.padEnd(13)} ${kind}  ${Math.round(b / 1024)} KB`); }
+        try { const b = await Promise.race([kind === 'room' ? room(browser, id) : record(browser, id, kind), new Promise((_, no) => setTimeout(() => no(new Error('took too long')), TALL ? 1800e3 : 240e3))]); console.log(`ok   ${id.padEnd(13)} ${kind}  ${Math.round(b / 1024)} KB`); }
         catch (e) { console.log(`FAIL ${id} ${e.message.slice(0, 160)}`); }
     }
     if (PREVIEW) await previews(browser, names);
