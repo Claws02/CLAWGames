@@ -1,0 +1,17 @@
+ready after 2 s
+pictures 1080,1920, the game draws 540 960 2 1080x1920
+0 s of it after 4 s {"over":false,"hp":[281,281,281,281]}
+1 s of it after 27 s {"over":false,"hp":[263,281,271,281]}
+2 s of it after 55 s {"over":false,"hp":[235,281,261,281]}
+3 s of it after 86 s {"over":false,"hp":[213,281,261,281]}
+4 s of it after 116 s {"over":false,"hp":[199,259,261,281]}
+5 s of it after 148 s {"over":false,"hp":[151,248,261,281]}
+6 s of it after 183 s {"over":false,"hp":[130,248,261,281]}
+7 s of it after 212 s {"over":false,"hp":[107,248,249,281]}
+8 s of it after 244 s {"over":false,"hp":[81,248,240,281]}
+9 s of it after 280 s {"over":false,"hp":[73,248,237,281]}
+10 s of it after 318 s {"over":false,"hp":[37,248,230,281]}
+11 s of it after 348 s {"over":false,"hp":[37,248,214,281]}
+12 s of it after 376 s {"over":false,"hp":[37,248,214,281]}
+loudest 0.756
+done after 423 s
