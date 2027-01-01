@@ -124,17 +124,25 @@ jobs:
         with:
           pattern: films-*
           merge-multiple: true
-          path: assets/films
+          path: /tmp/films
       - name: Commit them to this branch
         run: |
-          node -e "
-            const fs=require('fs'),d='assets/films/',j=d+'players.json',m=fs.existsSync(j)?JSON.parse(fs.readFileSync(j)):{};
-            for(const f of fs.readdirSync(d))if(f.endsWith('.players')){m[f.slice(0,-8)]=+fs.readFileSync(d+f,'utf8');fs.unlinkSync(d+f);}
-            fs.writeFileSync(j,JSON.stringify(Object.fromEntries(Object.entries(m).sort())));"
-          node scripts/film-together.js --list
+          [ -d /tmp/films ] || exit 0
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add assets/films src/arcade/Films.js
-          git diff --cached --quiet && exit 0
-          git commit -m 'Play Together films, from real play'
-          for i in 1 2 3; do git pull --rebase -X theirs && git push && break; sleep 3; done
+          # Onto the newest commit each time: another batch of films may have landed meanwhile.
+          for i in 1 2 3 4; do
+            git fetch -q origin "$GITHUB_REF_NAME" && git reset -q --hard FETCH_HEAD
+            mkdir -p assets/films && cp -r /tmp/films/. assets/films/
+            node -e "
+              const fs=require('fs'),d='assets/films/',j=d+'players.json',m=fs.existsSync(j)?JSON.parse(fs.readFileSync(j)):{};
+              for(const f of fs.readdirSync(d))if(f.endsWith('.players')){m[f.slice(0,-8)]=+fs.readFileSync(d+f,'utf8');fs.unlinkSync(d+f);}
+              fs.writeFileSync(j,JSON.stringify(Object.fromEntries(Object.entries(m).sort())));"
+            node scripts/film-together.js --list
+            git add assets/films src/arcade/Films.js
+            git diff --cached --quiet && exit 0
+            git commit -q -m 'Play Together films, from real play'
+            git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep 3
+          done
+          exit 1
