@@ -1,0 +1,11 @@
+ready after 3 s
+pictures 1080,1920, the game draws 540 960 2 1080x1920 1080x1920
+0 s of it after 4 s {"at":[0.5,-7],"phase":"rise","caught":0}
+1 s of it after 30 s {"at":[-5.7,-8],"phase":"led","caught":0}
+2 s of it after 55 s {"at":[-4.8,-9.1],"phase":"led","caught":0}
+3 s of it after 81 s {"at":[1.7,-11.6],"phase":"led","caught":0}
+4 s of it after 106 s {"at":[9,-9.4],"phase":"led","caught":0}
+5 s of it after 131 s {"at":[3,-5.1],"phase":"led","caught":0}
+6 s of it after 156 s null
+loudest 0.439
+done after 182 s
