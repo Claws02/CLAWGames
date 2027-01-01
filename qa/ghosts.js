@@ -75,8 +75,7 @@ const MOD = { kartgp: 'KartGrandPrix', speedboat: 'SpeedBoat', riftdive: 'RiftDi
         const pts = await tv.$$eval('#tvx-rows .st-pts', els => els.map(e => e.textContent));
         check(pts.length === 3, `${type}: the room has a result: ${pts.join(' | ')}`);
         await Promise.all(phones.map(p => p.waitForFunction(() => !document.getElementById('scr-netresult').hidden, null, { timeout: 15000 })));
-        await Promise.all(phones.map(p => p.click('#btn-nr-next').catch(() => {})));
-        await tv.evaluate(() => window.__claw.show('tvroom', false));
+        await tv.evaluate(() => import('/src/arcade/TvHost.js').then(T => T.run('room')));
     }
     check(!errs.length, `no page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`);
     await browser.close();

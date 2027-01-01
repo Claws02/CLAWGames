@@ -14,7 +14,7 @@
 // ============================================================
 import * as Room from '../net/Room.js';
 import * as SoloArena from '../claw-core/minigames/SoloArena.js';
-import { MG_INFO, MG_NET_INFO, MG_PARALLEL } from '../claw-core/config/MinigameRegistry.js';
+import { MG_INFO, MG_PARALLEL } from '../claw-core/config/MinigameRegistry.js';
 import { pointsFor } from './Party.js';
 import { SEAT_STYLE } from '../host/ArcadeState.js';
 import * as DrinkCard from './DrinkCard.js';
@@ -27,6 +27,8 @@ import * as Confirm from './Confirm.js';
 import * as Stats from './Stats.js';
 import * as Trophies from './Trophies.js';
 import * as Pad from './Pad.js';
+import * as Captain from './Captain.js';
+import * as Intro from './Intro.js';
 import * as JoinQr from './JoinQr.js';
 import * as Share from './Share.js';
 import * as HomeScreenTip from './HomeScreenTip.js';
@@ -44,12 +46,9 @@ let _handoff = null;       // pass the phone: the next player's game, on the car
 // The TV tab hosts the room; its screens are TvHost's, not these.
 const _tvHere = () => Room.isHost() && Room.isTv();
 
-// HundredBlockDash's copy opens two of these with board-economy text ("every
-// coin is REAL money"). There's no money in the arcade.
-const descOf = type => (MG_NET_INFO[type] || MG_INFO[type].desc).replace(/^\S+ PAYDAY — [^.]*\.\s*/, '');
-
 // The name used last time; failing that, the first player made on this phone.
 export function prefill() {
+    $('scr-together').classList.remove('invited');   // (followInvite puts it back for a scanned code)
     const el = $('net-name');
     if (!el.value) el.value = Store.load('netName', '') || Profiles.list()[0]?.name || '';
     _paintResume();
@@ -99,7 +98,9 @@ function _signalBanner(text) {
 
 export function init(show, goHome) {
     setInterval(_watchSignal, 2000);
-    _show = show; _home = goHome;
+    _show = (name, push) => { show(name, push); Captain.moved(); };
+    _home = goHome;
+    Captain.init({ surprise, memorable: _memorable, color, close: () => { leave(); goHome(); } });
     Room.setScorer(pointsFor);
     prefill();
     // A join link (?join=ABCD) is followed by followInvite(), called by main.js
@@ -129,31 +130,30 @@ export function init(show, goHome) {
 
     let seated = false;
     Room.on('roster', () => { if (!seated && Room.role() === 'client' && Room.status() === 'seated') { seated = true; Biz.mark('join'); } if (!_tvHere()) _paintRoom(); });
-    Room.on('round', r => { if (!_tvHere()) { _pending = r; _force(null); _showCard(); } });
+    Room.on('round', r => { if (!_tvHere()) { _pending = r; Pad.close?.(); _showCard(); } });
     Room.on('readyCount', (k, n, missing = []) => {
         if (_tvHere() || (!Room.isWatching() && !$('btn-nc-ready').disabled)) return;
-        $('nc-wait').textContent = `${k} of ${n} phones ready${missing.length ? ` · waiting for ${missing.join(', ')}` : ''}…`;
+        $('nc-wait').textContent = `${k} of ${n} phones ready${missing.length ? ` · waiting for ${_few(missing)}` : ''}…`;
     });
     // A live-room game: this device runs it for the room if it's the host (the TV or this phone).
     Room.on('go', () => { if (Room.isHost() && Room.simRound?.()) import('../games/live/Host.js').then(H => H.begin()).catch(e => { console.error('[live] host', e); Room.finishSim([]); }); });
     Room.on('go', () => { Biz.mark('first'); if (Room.isHost() && Room.isTv()) return; });
     Room.on('go', () => {
         if (_tvHere()) return;
-        _force(null);
+        Intro.stop();
         if (Room.isWatching()) { $('nc-wait').textContent = '🎮 PLAYING… look at the other phones!'; return; }
         _play();
     });
     Room.on('scoreCount', (k, n, missing = []) => {
         if (_tvHere()) return;
-        const t = `${k} of ${n} scores in${missing.length && k ? ` · waiting for ${missing.join(', ')}` : ''}`;
+        const t = `${k} of ${n} scores in${missing.length && k ? ` · waiting for ${_few(missing)}` : ''}`;
         if (Room.isWatching()) $('nc-wait').textContent = `🎮 PLAYING… ${t}`;
-        else if (!_playing && !$('scr-netresult').hidden && $('btn-nr-next').hidden) $('nr-wait').textContent = t;
+        else if (!_playing && !$('scr-netresult').hidden && _waiting) $('nr-wait').textContent = t;
+        _paintFinish();
     });
-    // The host's way past a phone that never answers.
-    Room.on('stall', (kind, missing) => { if (!_tvHere()) _force(kind, missing); });
-    Room.on('result', r => { if (!_tvHere()) { Pad.close?.(); _force(null); _showResult(r); } });
+    Room.on('result', r => { if (!_tvHere()) { Pad.close?.(); _showResult(r); } });
     // The TV runs this one itself: this phone is a touchpad for its players (DESIGN §13).
-    Room.on('live', L => { if (_tvHere()) return; _abortGame(); Pad.open?.(L, Room.seats().map(s => s.name), Room.seats().map((_, i) => color(i))); });
+    Room.on('live', L => { if (_tvHere()) return; _abortGame(); Intro.stop(); Pad.open?.(L, Room.seats().map(s => s.name), Room.seats().map((_, i) => color(i))); });
     Room.on('priv', (seat, card) => { if (!_tvHere()) Pad.secret?.(seat, card); });
     // The room is over (the host closed it): a reload mustn't go looking for it.
     Room.on('closed', msg => { _forgetInvite(); HomeScreenTip.hideArrow(); Pad.close?.(); _banner(null); Toast.show(msg); _abortGame(); _home(); });
@@ -164,8 +164,18 @@ export function init(show, goHome) {
     Room.on('collision', () => Toast.show(Room.isHost()
         ? `Another room is using ${Room.code()}. Close this one and host a new room.`
         : 'Two rooms are using this code. Ask your host to open a new room.', '#ef4444'));
-    // The host lost the round (it reloaded mid-game): back to the room.
-    Room.on('dropped', () => { _abortGame(); _show('room'); _paintRoom(); Toast.show('That round was lost when the host dropped out. Next one!'); });
+    // The round is off: the captain skipped it, or the host lost it (it reloaded mid-game). Back to the room.
+    const dropped = msg => { _pending = null; _abortGame(); Pad.close?.(); Captain.closeSheet(); _show('room'); _paintRoom(); if (msg) Toast.show(msg); };
+    Room.on('dropped', ({ skipped } = {}) => dropped(!skipped ? 'That round was lost when the host dropped out. Next one!' : Room.isCaptain() ? '' : 'Called off. The captain is picking another.'));
+    Room.on('cancelled', () => { if (!_tvHere()) dropped(''); });
+    Room.on('note', m => Toast.show(m));
+    Room.on('captain', (i, name, mine) => {
+        if (_tvHere()) return;
+        if (Room.isCaptain()) { if (_wasCaptain !== true && Room.seats().length > 1) Toast.show("👑 You're the captain now: you pick the games."); }
+        else { Captain.closeSheet(); if (_wasCaptain && name) Toast.show(`👑 ${name} is the captain now`); }
+        _wasCaptain = Room.isCaptain();
+        _paintRoom();
+    });
     Room.on('resumed', () => { if (!Room.isTv()) { _show('room'); _paintRoom(); } });
     $('btn-net-resume')?.addEventListener('click', async () => {
         const snap = Room.resumable();
@@ -174,8 +184,10 @@ export function init(show, goHome) {
         try { await Room.host([], { resume: snap }); _hint(''); }
         catch (e) { _hint("Couldn't reopen the room. Check your connection and try again."); }
     });
-    $('btn-nc-force')?.addEventListener('click', () => { if (_forceKind === 'ready') Room.startNow(); else Room.finishNow(); _force(null); });
-    $('btn-nr-finish')?.addEventListener('click', () => { Room.finishNow(); _force(null); });
+    $('btn-nc-force').addEventListener('click', () => Captain.op('start'));
+    $('btn-nc-skip').addEventListener('click', () => Captain.op('skip'));
+    $('btn-nr-finish').addEventListener('click', () => Captain.op('end'));
+    $('btn-room-hat').addEventListener('click', () => { Room.askHat(); $('btn-room-hat').disabled = true; setTimeout(() => { $('btn-room-hat').disabled = false; }, 4000); });
     $('btn-room-refresh')?.addEventListener('click', () => location.reload());
 
     $('btn-nc-ready').addEventListener('click', () => {
@@ -184,11 +196,8 @@ export function init(show, goHome) {
         $('nc-wait').textContent = 'Waiting for everyone…';
         Room.ready();
     });
-    $('btn-nr-next').addEventListener('click', () => {
-        if (Room.isCaptain()) Room.command();   // the TV spins the next one
-        _show('room'); _paintRoom();
-    });
-    $('btn-room-spin').addEventListener('click', () => Room.command());
+    // The captain picks the next game right on the results. This is the way back to the code and the players.
+    $('btn-nr-next').addEventListener('click', () => { Captain.choosing(); _show('room'); _paintRoom(); });
     $('btn-room-drink').addEventListener('click', () => Room.setDrinking(Room.mode() !== 'drinking'));
 }
 
@@ -247,23 +256,21 @@ function _paintReacts() {
     if (on && scr && _reactBar.parentElement !== scr) scr.appendChild(_reactBar);
 }
 
-// START / FINISH WITHOUT THEM: shown to the host once a round has waited on
-// somebody for a while (Room 'stall'); kind null hides it.
-let _forceKind = null;
-function _force(kind, missing = []) {
-    _forceKind = kind;
-    const who = missing.length ? missing.join(', ') : 'them';
-    const card = $('btn-nc-force'), fin = $('btn-nr-finish');
-    if (!card || !fin) return;
-    card.hidden = !(kind === 'ready' || (kind === 'score' && Room.isWatching()));
-    card.textContent = kind === 'ready' ? `▶ START WITHOUT ${who.toUpperCase()}` : `⏹ FINISH WITHOUT ${who.toUpperCase()}`;
-    fin.hidden = !(kind === 'score' && !Room.isWatching());
-    fin.textContent = `⏹ FINISH WITHOUT ${who.toUpperCase()}`;
+// Three names, then how many more: twelve of them won't fit a phone.
+const _few = list => (list.length > 3 ? `${list.slice(0, 2).join(', ')} and ${list.length - 2} more` : list.join(', '));
+
+// The captain's way past a phone that hasn't finished (theirs has).
+let _waiting = false, _wasCaptain = null;
+function _paintFinish() {
+    const b = $('btn-nr-finish'), w = Captain.waiting();
+    b.hidden = !(_waiting && Captain.isMe() && w.length);
+    b.textContent = w.length && w.length < 3 ? `⏹ FINISH WITHOUT ${w.join(' AND ').toUpperCase()}` : '⏹ FINISH WITHOUT THEM';
 }
 
 /** Leaving any Play Together screen leaves the room. */
 export async function leave() {
-    _abortGame();
+    _abortGame(); Intro.stop(); Captain.closeSheet(); Pad.close?.();
+    _waiting = false; _wasCaptain = null;
     HomeScreenTip.hideArrow();
     _forgetInvite();   // left on purpose: a reload mustn't rejoin
     JoinQr.paint($('room-qr'), '');
@@ -297,7 +304,7 @@ async function _join() {
 // mid-game still finds its way back. With a name on this phone it joins
 // straight away; otherwise it's the name, then one tap.
 const INVITE_KEY = 'claw.invite';
-const _forgetInvite = () => { try { sessionStorage.removeItem(INVITE_KEY); } catch (e) {} };
+const _forgetInvite = () => { $('scr-together')?.classList.remove('invited'); try { sessionStorage.removeItem(INVITE_KEY); } catch (e) {} };
 
 /** At boot: follow a join link. True when it took the phone to Play Together. */
 export function followInvite() {
@@ -314,6 +321,7 @@ export function followInvite() {
     }
     if (!Room.codeOk(code)) { _forgetInvite(); return false; }
     _show('together');
+    $('scr-together').classList.add('invited');   // scanned: your name, JOIN, and nothing in the way
     $('net-code').value = code;
     // A fresh scan stops for one tap: the name may be someone else's (a
     // borrowed phone), and pass-the-phone players are added before joining.
@@ -331,7 +339,7 @@ function _rows(host, names, extra, away = []) {
     host.innerHTML = names.map((name, i) =>
         `<div class="st-row${away[i] ? ' away' : ''}"><span class="st-place">${extra ? extra.place[i] : ''}</span>` +
         `<span class="st-dot" style="background:${color(i)}">${Room.mySeats().includes(i) ? '⭐' : away[i] ? '💤' : '📱'}</span>` +
-        `<span class="st-name">${_esc(name)}${i === 0 ? (Room.isTv() ? ' (captain)' : Room.hostSeated() ? ' (host)' : '') : ''}${away[i] ? ' <small>away</small>' : ''}</span>` +
+        `<span class="st-name">${_esc(name)}${i === Room.captainSeat() ? ' 👑' : ''}${away[i] ? ' <small>away</small>' : ''}</span>` +
         `<span class="st-bar"><i style="width:${extra ? extra.bar[i] : 0}%;background:${color(i)}"></i></span>` +
         `<span class="st-pts bfont">${extra ? extra.pts[i] : (Room.totals()[i] || 0)}</span></div>`).join('');
 }
@@ -384,8 +392,20 @@ function _paintRoom() {
     HomeScreenTip.showArrow();   // iPhone: point at Share while there's time to spare
     const seats = Room.seats();
     _rows($('room-seats'), seats.map(s => s.name), null, seats.map(s => s.away));
-    const host = Room.isHost();
-    // The host's way to take somebody out: tap their row.
+    const host = Room.isHost(), tv = Room.isTv(), seated = Room.role() === 'client' && Room.status() === 'seated', captain = Captain.isMe();
+    const room = $('scr-room');
+    room.classList.toggle('with-tv', tv); room.classList.toggle('going', seats.length > 1);
+    // With a big screen: a guest's phone says who they are and who's choosing, and that's all it needs to.
+    const me = seats.find(s => s.me), cap = seats[Room.captainSeat()];
+    const you = $('room-you');
+    you.hidden = !(tv && seated && me) || captain;   // (the captain's panel says it all)
+    if (me) {
+        you.style.setProperty('--c', color(seats.indexOf(me)));
+        $('room-you-name').textContent = `YOU'RE IN, ${seats.filter(s => s.me).map(s => s.name).join(' & ').toUpperCase()}`;
+        $('room-you-say').textContent = cap ? `👑 ${cap.name} is picking the game. Watch the big screen.` : 'Watch the big screen.';
+    }
+    $('btn-room-hat').hidden = !(tv && seated && !captain);
+    // The host's way to take somebody out: tap their row. (With a big screen it's in the captain's ⚙ ROOM.)
     $('room-seats').querySelectorAll('.st-row').forEach((row, i) => {
         if (!host || seats[i].me) return;
         row.classList.add('tappable');
@@ -395,38 +415,15 @@ function _paintRoom() {
     // A guest sees drinking mode but can't change it: say whose call it is.
     const note = $('room-drink-note');
     if (note) {
-        note.hidden = host || Room.role() !== 'client' || Room.status() !== 'seated';
-        note.textContent = `🍺 Drinking mode is the host's call: ${Room.mode() === 'drinking' ? 'ON' : 'OFF'}`;
+        note.hidden = host || captain || !seated || !Drinks.allowed();
+        note.textContent = `🍺 Drinking mode is ${tv ? "the captain's" : "the host's"} call: ${Room.mode() === 'drinking' ? 'ON' : 'OFF'}`;
     }
     $('room-host-panel').hidden = !host;
-    $('room-captain').hidden = !Room.isCaptain();
     paintDrinkToggle($('btn-room-drink'));
     const rules = $('room-rules');
     rules.innerHTML = Room.mode() === 'drinking' ? rulesHTML(Room.rules()) : '';
     rules.hidden = !rules.innerHTML;
-    if (host) {
-        const g = $('room-games');
-        g.innerHTML = '';
-        const shared = Room.sharedPhone();
-        const mk = (type, icon, title) => {
-            const el = document.createElement('div');
-            const needs = Room.roomNeeds?.(type) || '';
-            el.className = 'card' + (seats.length < 2 || needs ? ' blocked' : '');
-            el.dataset.type = type;
-            const warn = shared && _memorable(type);
-            if (warn) { el.classList.add('warn'); el.title = 'A shared phone sees the answers to whoever plays second'; }
-            el.innerHTML = `<span class="ci">${icon}</span><span class="cn">${title}</span>${warn ? '<span class="cw">⚠ SHARED PHONE</span>' : ''}${needs ? `<span class="cw">${needs.toUpperCase()}</span>` : ''}`;
-            el.addEventListener('click', () => {
-                if (Room.seats().length < 2) return;
-                if (needs) return Toast.show(`${title}: ${needs.toLowerCase()}`);
-                Room.startRound(type === 'random' ? surprise() : type);
-            });
-            g.appendChild(el);
-        };
-        mk('random', '🎲', 'SURPRISE ME');
-        // The games everyone is in at once come first, then the ones each phone plays for a score.
-        [...MG_PARALLEL.filter(isRoomGame), ...MG_PARALLEL.filter(t => !isRoomGame(t))].forEach(t => mk(t, MG_INFO[t].icon, MG_INFO[t].title));
-    }
+    Captain.moved();
     const st = Room.status(), refused = Room.role() === 'client' && st === 'refused';
     $('btn-room-refresh') && ($('btn-room-refresh').hidden = !(refused && _refusal() === 'update'));
     $('room-hint').textContent = refused
@@ -435,9 +432,8 @@ function _paintRoom() {
             : 'This room is full (12 players). You will be let in if a seat comes free.')
         : Room.role() === 'client' && st === 'waiting' ? "A round is on right now. You're in from the next one!"
         : Room.role() === 'client' && st === 'seeking' ? 'Connecting to the host…'
-        : Room.isTv()
-        ? (seats.length < 2 ? 'Waiting for more players to join on the TV…'
-            : Room.isCaptain() ? "You're the captain: spin the wheel from here, or on the TV." : 'Watch the TV: the wheel picks the game.')
+        : tv
+        ? (seats.length < 2 && !captain ? 'Waiting for more players…' : '')
         : seats.length < 2
         ? (host ? `Friends: scan the QR with your camera (or tap Play Together and JOIN with ${Room.code()}). Keep this phone on: the room lives here.` : 'Connecting to the host…')
         : (host ? `${seats.length} players in. Pick a game! Keep this phone on: the room lives here.${Room.sharedPhone() ? ' A phone is shared: games marked ⚠ show the answers to whoever plays second, so SURPRISE ME skips them.' : ''} Tap a player to remove them.` : 'Waiting for the host to pick a game…');
@@ -449,24 +445,28 @@ const _refusal = () => _lastRefusal;
 
 // ---- round -------------------------------------------------------------------------
 function _showCard() {
-    const r = _pending;
+    const r = _pending, tv = Room.isTv(), room = isRoomGame(r.type);
     HomeScreenTip.hideArrow();
+    _waiting = false;
     _show('netcard', false);
     $('nc-round').textContent = `ROUND ${r.n}`;
-    $('nc-icon').textContent = MG_INFO[r.type].icon;
-    $('nc-title').textContent = MG_INFO[r.type].title;
-    $('nc-desc').textContent = descOf(r.type);
+    $('nc-turn').hidden = true; $('nc-intro').hidden = false;
+    // Who plays, where the game seats fewer than the room.
+    const names = Room.seats().map(s => s.name), sat = r.sat, mine = Room.mySeats(), watch = !!sat && !mine.some(i => sat.includes(i));
+    // The film is on the big screen. With no big screen, it's here.
+    Intro.paint($('nc-intro'), r.type, { phones: !r.tv && !room, film: !tv, who: sat ? `${sat.map(i => names[i]).join(' and ')} play this one${watch ? '. You watch, and play one of the next.' : '. The others watch.'}` : '' });
     $('btn-nc-ready').disabled = false;
     _handoff = null; $('btn-nc-ready').textContent = "I'M READY";
-    // A host sitting out watches the round go by: no ready, no game.
-    $('btn-nc-ready').hidden = Room.isWatching();
-    if (Room.isWatching()) { $('nc-wait').textContent = "You're running the room: the other phones play. Waiting for them to get ready…"; return; }
-    $('nc-wait').textContent = isRoomGame(r.type)
-        ? 'Everyone is in this one together, and starts at the same moment.'
-        : Room.mySeats().length > 1
-        ? 'Everyone plays the same challenge. This phone gets passed round its players. Top score wins.'
-        : 'Everyone plays the same challenge at once. Top score wins.';
     _paintReacts();
+    // A host sitting out, or a player whose turn it isn't: no ready, no game.
+    $('btn-nc-ready').hidden = Room.isWatching() || watch;
+    if (Room.isWatching()) { $('nc-wait').textContent = "You're running the room: the other phones play. Waiting for them to get ready…"; return; }
+    $('nc-wait').textContent = watch ? '👀 Watch the big screen!'
+        : r.tv ? 'Play it on the big screen. This phone is your controller.'
+        : room ? 'Everyone is in this one together, and starts at the same moment.'
+        : mine.length > 1
+        ? 'Everyone plays the same challenge. This phone gets passed round its players. Top score wins.'
+        : 'Everyone plays the same challenge at once, on their own phone. Top score wins.';
 }
 
 // Each player on this phone plays the same seed in turn; one report at the end.
@@ -485,6 +485,7 @@ function _play() {
             $('nr-game').textContent = mine.length > 1 ? mine.map((n, i) => `${n} ${Math.round(scores[i])}`).join(' · ') : 'Waiting for the other phones…';
             $('nr-rows').innerHTML = '';
             $('btn-nr-next').hidden = true;
+            _waiting = true; _paintFinish();
             $('nr-wait').textContent = mine.length > 1 ? 'Waiting for the other phones…' : '';
             Room.reportScore(scores);
             return;
@@ -512,10 +513,12 @@ function _play() {
 function _passTo(name, go) {
     _show('netcard', false);
     $('nc-round').textContent = `ROUND ${_pending.n}`;
+    Intro.stop();
+    $('nc-intro').hidden = true; $('nc-turn').hidden = false;
     $('nc-title').textContent = `📱 ${name}'s turn`;
     $('nc-desc').textContent = `Pass the phone to ${name}.`;
     const b = $('btn-nc-ready');
-    b.disabled = false; b.textContent = `I'M ${name.toUpperCase()}, GO!`;
+    b.hidden = false; b.disabled = false; b.textContent = `I'M ${name.toUpperCase()}, GO!`;
     $('nc-wait').textContent = '';
     _handoff = go;
 }
@@ -558,7 +561,9 @@ function _showResult(r) {
     _abortGame();
     const fresh = r.n !== _countedRound;
     if (fresh) { _countedRound = r.n; if (!Room.isWatching()) { Stats.recordTogether(); Trophies.announce(600); } }
+    _waiting = false;
     _show('netresult', false);
+    _paintFinish();
     const me = Room.mySeat();
     const won = Array.isArray(r.won) ? r.won : [];   // a crew can win together
     $('nr-title').textContent = r.crew && won.length > 1 && won.includes(me) ? 'YOUR CREW WINS!' : r.title ? r.title : r.winner < 0 ? 'A TIE!' : r.winner === me ? 'YOU WIN!' : `${r.names[r.winner]} WINS!`;
@@ -581,9 +586,9 @@ function _showResult(r) {
         // Once per round, on every phone: who drinks, and how much.
         if (r.n !== _drankRound) { _drankRound = r.n; showDrinks(r, Room.mySeats()); }
     }
-    $('btn-nr-next').hidden = !(Room.isHost() || Room.isCaptain());
-    $('btn-nr-next').textContent = Room.isCaptain() ? '🎡 SPIN THE NEXT ONE →' : 'NEXT GAME →';
-    $('nr-wait').textContent = Room.isHost() || Room.isCaptain() ? '' : Room.isTv() ? 'Watch the TV for the next game…' : 'Waiting for the host to pick the next game…';
+    const cap = Room.seats()[Room.captainSeat()];
+    $('btn-nr-next').hidden = !Room.isHost();
+    $('nr-wait').textContent = Captain.isMe() ? '' : Room.isTv() ? `👑 ${cap ? cap.name : 'The captain'} is picking the next game. Watch the big screen.` : 'Waiting for the host to pick the next game…';
     _paintReacts();
 }
 

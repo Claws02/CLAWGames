@@ -31,7 +31,6 @@ export function begin() {
     };
     if (Room.isTv() || Room.isWatching()) {
         g.screen = new Screen({ type: r.type, big: true, def });
-        g.screen.root.appendChild(_quit());
     }
     g.timer = setInterval(() => _tick(g), 16);
     return true;
@@ -42,6 +41,7 @@ export function stop() {
 }
 Room.on('result', () => stop());
 Room.on('closed', () => stop());
+Room.on('cancelled', () => stop());   // the captain called it off
 Room.on('simInput', (seat, m) => {
     const g = _g; if (!g || !m) return;
     if (m.k === 'in') { g.in.add(seat); return; }
@@ -88,16 +88,5 @@ function _finish(g) {
     stop(); Room.finishSim(res.scores, { title, won: res.won, crew });
 }
 
-// The TV's way out of a game nobody wants to finish: two clicks, the scores so far count.
-function _quit() {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'live-quit bfont'; b.textContent = 'END GAME';
-    b.style.cssText = 'position:absolute;right:12px;bottom:12px;min-height:44px;padding:6px 14px;border:3px solid #2b1240;border-radius:14px;background:#fff8ee;color:#2b1240;font-size:20px;opacity:.55;cursor:pointer;';
-    let armed = 0;
-    b.addEventListener('click', () => {
-        const g = _g; if (!g) return;
-        if (Date.now() - armed > 3000) { armed = Date.now(); b.textContent = 'CLICK AGAIN TO END'; b.style.opacity = 1; setTimeout(() => { b.textContent = 'END GAME'; b.style.opacity = 0.55; }, 3000); return; }
-        _finish(g);
-    });
-    return b;
-}
+/** End the game now; the scores so far count (the captain's END IT NOW). */
+export function finish() { if (_g) _finish(_g); return true; }

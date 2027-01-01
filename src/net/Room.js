@@ -13,15 +13,24 @@
 //   client → host   HELLO  {names, pid, proto}   on joining, to every new peer, and every few s until seated
 //   host   → one    REFUSE {reason}              'update' (another build), 'full', or 'removed' (by the host)
 //   host   → one    WAIT   {reason}              'round': you're in from the next one
-//   host   → all    ROSTER {seats, totals, tv, hostSeated, mode, rules, rid, proto, round, last}
-//   host   → all    ROUND  {type, seed, n}       a game is announced (and again to phones that lag)
+//   host   → all    ROSTER {seats, totals, tv, hostSeated, mode, rules, rid, proto, round, last, cap, skip}
+//                                                cap: the captain's seat; skip: the last round called off
+//   host   → all    ROUND  {type, seed, n, tv?, sat?}  a game is announced (and again to phones that lag);
+//                                                tv: the TV will run it, for the seats in sat (left out: everybody),
+//                                                and the last vote brings LIVE instead of GO
 //   any    → host   READY  {n}                   my card is read (one per phone)
 //   host   → all    GO     {n}                   the last vote landed (or the host started anyway)
 //   any    → host   SCORE  {n, scores}           my players' games ended, in seat order
 //   any    → host   SYNC   {n, scores}           "I sent my scores: where's the result?"
 //   host   → all    RESULT {type, scores, pay, totals, n, drinks?, rules}
 //   any    → all    BYE    {}                    leaving on purpose (a host's BYE closes the room)
-//   captain → TV    CMD    {}                    "spin / play it / next" from the couch
+//   captain → TV    CMD    {op, arg}            the captain's phone runs the room (TvHost's OPS): pick a game,
+//                                                start, skip, settings, players, closing
+//   TV     → captain CTL   {d}                  what the captain's phone should offer right now; sent on every
+//                                                change and repeated each tick, to the captain's phone only
+//   any    → TV     HAT    {}                   "I'll be captain": theirs at once if the captain's phone has
+//                                                gone, else the captain is asked, and silence is a yes
+//   TV     → one    NOTE   {m}                  a line for one phone to show
 //   any    → TV     REACT  {e}                   an emoji, floated up the TV from the sender's row
 //   TV     → all    LIVE   {n, type, seats}      the TV is running this game itself (DESIGN §13):
 //                                                phones whose seats are listed become touchpads
@@ -80,13 +89,14 @@ import * as Drinks from '../arcade/Drinks.js';
 
 export const MAX_SEATS = 12;
 const V = 1;                  // the envelope: never change it
-export const PROTO = 3;
+export const PROTO = 4;
 export const REACTIONS = ['👏', '😂', '😱', '🔥', '😭', '🎉'];
-const REACT_GAP_MS = 600;     // per phone: a held-down thumb can't flood the TV       // the protocol: bump on any change an older build would get wrong (3: races)
+const REACT_GAP_MS = 600;     // per phone: a held-down thumb can't flood the TV       // the protocol: bump on any change an older build would get wrong (3: races; 4: the captain's phone runs a TV room, and every game is announced)
 const MSG = {
     HELLO: 'hello', REFUSE: 'refuse', WAIT: 'wait', ROSTER: 'roster', ROUND: 'round', READY: 'ready', GO: 'go',
     SCORE: 'score', SYNC: 'sync', RESULT: 'result', BYE: 'bye', CMD: 'cmd', GHOST: 'ghost', PICK: 'pick', CALL: 'call',
     REACT: 'react', LIVE: 'live', PAD: 'pad', PING: 'ping', PONG: 'pong', PRIV: 'priv', ANS: 'ans', KEY: 'key', SIM: 'sim', SIN: 'sin',
+    CTL: 'ctl', HAT: 'hat', NOTE: 'note',
 };
 const CAPS = ['live', 'priv', 'ask', 'keys', 'sim'];
 /** The keys a phone's controller can press on the TV (KEY): a platformer's, and a parts tray's. */
@@ -130,6 +140,16 @@ let _rules = [];            // drinking: [{ name, rule }] for the rest of the ro
 let _totals = [];
 let _pass = null;           // the host's look for the room: { note, look } (src/biz/pass.js; every phone checks the note)
 let _n = 0;
+let _skip = 0;              // the last round called off (no result)
+// Who runs a TV room from their phone. The first phone in, until they pass it on. If that phone goes quiet
+// somebody else stands in (_acting), and it's theirs again when they're back.
+let _cap = null, _acting = null, _capShown = -1, _wasCap = false;
+let _ctl = null;            // host: what the captain's phone is offered; client (captain): the last one heard
+let _hat = null;            // host: somebody asking to be captain: { pid, name, until }
+const _pongAt = new Map();  // host: peer → when it last answered a ping
+const CAP_AWAY_MS = 8000;   // the captain's phone dropped off this long ago: somebody stands in
+const CAP_QUIET_MS = 10000; // ...or it is still linked but hasn't answered for this long (a locked phone)
+const HAT_MS = 12000;       // how long the captain has to say no
 let _tick = null;
 let _collided = false;
 // client
@@ -183,8 +203,10 @@ export const phoneOf = i => (_seats[i] ? _seats.map((s, k) => (s.peer === _seats
 /** Does some phone carry more than one player (pass the phone)? */
 export const sharedPhone = () => { const n = {}; return _seats.some(s => (n[s.peer] = (n[s.peer] || 0) + 1) > 1); };
 const _livePeers = () => [...new Set(_live().map(s => s.peer))];
-// The phone that drives a TV room: whoever sat down first.
-export const isCaptain = () => _tv && mySeat() === 0;
+/** The seat that runs the room: a TV room's captain, or the phone that opened it (-1: nobody in). */
+export const captainSeat = () => (_tv ? (_role === 'host' ? _capSeat() : _capShown) : _hostSeated && _seats.length ? 0 : -1);
+/** Is this the captain's phone (a TV room)? */
+export const isCaptain = () => _tv && _role === 'client' && mySeats().includes(_capShown);
 export const totals = () => _totals.slice();
 export const codeOk = raw => T.isValidCode(raw);
 
@@ -237,7 +259,7 @@ export async function host(names, opts = {}) {
     _role = 'host'; _tv = snap ? !!snap.tv : !!opts.tv; _hostSeated = snap ? !!snap.hostSeated : !_tv && !opts.watch;
     _last = null; _waiting = new Map();
     if (snap) {
-        _rid = snap.rid; _mode = _modeOf(snap.mode); _rules = snap.rules || []; _n = snap.n || 0;
+        _rid = snap.rid; _cap = snap.cap || null; _mode = _modeOf(snap.mode); _rules = snap.rules || []; _n = snap.n || 0;
         // Everyone else is away until their phone says hello again.
         _seats = snap.seats.map(s => (s.pid === SELF ? { peer: SELF, pid: SELF, name: s.name, char: _char(s.char), away: false }
             : { peer: null, pid: s.pid, name: s.name, char: _char(s.char), away: true, awayAt: -1e9 }));
@@ -283,8 +305,75 @@ export function react(e) {
     if (_role === 'client' && _hostPeer && _tv && REACTIONS.includes(e)) _send(MSG.REACT, { e }, _hostPeer);
 }
 
-/** Captain → TV: "do the next thing" (spin, play it, next round). */
-export function command() { if (_role === 'client' && _hostPeer) _send(MSG.CMD, {}, _hostPeer); }
+/** Captain → TV: do this (TvHost's OPS). */
+export function command(op = 'next', arg = null) { if (isCaptain() && _hostPeer) _send(MSG.CMD, { op, arg }, _hostPeer); }
+/** What the captain's phone may do right now (null on any other phone). */
+export const control = () => (isCaptain() ? _ctl : null);
+/** Ask to be captain. */
+export function askHat() { if (_role === 'client' && _hostPeer && _tv && !isCaptain()) _send(MSG.HAT, {}, _hostPeer); }
+
+// ---- TV: the captain ----------------------------------------------------------------
+const _seatOf = pid => (pid ? _seats.findIndex(s => s.pid === pid && !s.bye) : -1);
+function _here(pid) {
+    const s = _seats[_seatOf(pid)];
+    if (!s || !s.peer) return false;
+    const now = _now();
+    if (s.away) return now - (s.awayAt || 0) < CAP_AWAY_MS;
+    return now - (_pongAt.get(s.peer) ?? now) < CAP_QUIET_MS;
+}
+function _capSeat() { const a = _seatOf(_acting); return a >= 0 ? a : _seatOf(_cap); }
+// Keep the room in somebody's hands: on every change of seats, and every tick.
+function _mindCaptain() {
+    if (_role !== 'host' || !_tv) return;
+    const was = _capSeat(), stand = not => _seats.find(s => s.pid !== not && !s.bye && !s.away && _here(s.pid))?.pid || null;
+    if (_seatOf(_cap) < 0) { _cap = (_seatOf(_acting) >= 0 ? _acting : null) || stand(null) || _seats.find(s => !s.bye)?.pid || null; _acting = null; }
+    else if (_here(_cap)) _acting = null;
+    else if (!_acting || !_here(_acting)) _acting = stand(_cap);
+    const at = _capSeat();
+    if (at !== was || at !== _capShown) { _capShown = at; _hat = null; _emit('captain', at, at >= 0 ? _seats[at].name : '', !!_acting); return true; }
+    return false;
+}
+/** TV: hand the room to seat i. */
+export function makeCaptain(i) {
+    const s = _seats[i];
+    if (!isHost() || !_tv || !s || s.bye) return false;
+    _cap = s.pid; _acting = null; _hat = null;
+    _pongAt.set(s.peer, _now());
+    _mindCaptain(); _broadcastRoster();
+    return true;
+}
+/** TV: somebody asked to be captain: yes or no. */
+export function answerHat(yes) {
+    const h = _hat; _hat = null;
+    if (!h) return;
+    const i = _seatOf(h.pid);
+    if (yes && i >= 0) makeCaptain(i);
+    else { if (i >= 0 && _seats[i].peer) _send(MSG.NOTE, { m: 'The captain is keeping the job for now.' }, _seats[i].peer); _emit('hat', null); }
+}
+/** TV: who is asking to be captain: { name, left (seconds) }, or null. */
+export const hat = () => (_hat ? { name: _hat.name, left: Math.max(0, Math.ceil((_hat.until - _now()) / 1000)) } : null);
+function _onHat(peer) {
+    const i = _seats.findIndex(s => s.peer === peer && !s.away && !s.bye);
+    if (i < 0 || !_tv || i === _capSeat()) return;
+    const c = _seats[_capSeat()];
+    if (!c || c.away || !_here(c.pid)) { makeCaptain(i); return; }
+    if (_hat) return;
+    _hat = { pid: _seats[i].pid, name: _seats[i].name, until: _now() + HAT_MS };
+    _send(MSG.NOTE, { m: `Asking ${c.name}…` }, peer);
+    _emit('hat', hat());
+}
+/** TV: what the captain's phone should offer now. Kept, and sent again each tick. */
+export function sendControl(d) { if (isHost() && _tv) { _ctl = d; _ctlTo(); } }
+function _ctlTo() {
+    const s = _seats[_capSeat()];
+    if (_ctl && s && s.peer && !s.away) _send(MSG.CTL, { d: _ctl }, s.peer);
+}
+/** Host: every score back to nothing, and the house rules with them. */
+export function resetScores() {
+    if (!isHost()) return;
+    _totals = _seats.map(() => 0); _rules = [];
+    _broadcastRoster();
+}
 
 /** Leave on purpose: the room is told (a host's leaving closes it for everyone). */
 export async function leave() {
@@ -307,6 +396,7 @@ async function _teardown(forget) {
     _tick = null; _reconnect = null; _kicked = 0; _meAwaySince = 0;
     _round = null; _last = null; _role = null; _hostPeer = null; _rid = null; _seats = []; _totals = []; _tv = false; _rules = [];
     if (_pass) { _pass = null; _emit('pass', null); }
+    _cap = _acting = _ctl = _hat = null; _capShown = -1; _wasCap = false; _skip = 0; _pongAt.clear();
     _waiting = new Map(); _reactAt = new Map(); _tvGame = null; _status = null; _refusal = null; _cur = null; _readyN = _goN = _scoredN = _resN = 0; _sent = []; _collided = false;
     _ghosts.clear(); _ghostN = 0; _raceReset(0);
     _offs.splice(0).forEach(off => { try { off(); } catch (e) {} });
@@ -315,11 +405,13 @@ async function _teardown(forget) {
 
 function _broadcastRoster() {
     if (_role !== 'host') return;
+    _mindCaptain();
     const list = _seats.map(s => ({ name: s.name, char: s.char || null, away: !!s.away, peer: s.peer === SELF ? T.selfId() : s.peer }));
     _send(MSG.ROSTER, {
         seats: list, totals: _totals, tv: _tv, hostSeated: _hostSeated, mode: _mode, rules: _rules,
         ...(_pass ? { pass: _pass } : {}),
-        rid: _rid, proto: PROTO, round: _round ? _round.n : _tvGame ? _tvGame.n : 0, last: _last ? _last.n : 0,
+        rid: _rid, proto: PROTO, round: _round ? _round.n : _tvGame ? _tvGame.n : 0, last: _last ? _last.n : 0, skip: _skip,
+        ...(_tv ? { cap: _capSeat() } : {}),
     });
     _save();
     _emit('roster', seats());
@@ -330,7 +422,7 @@ function _save() {
     if (_role !== 'host') return;
     try {
         sessionStorage.setItem(SNAP_KEY, JSON.stringify({
-            code: T.roomCode(), rid: _rid, tv: _tv, hostSeated: _hostSeated, mode: _mode, rules: _rules, n: _n, at: Date.now(),
+            code: T.roomCode(), rid: _rid, tv: _tv, hostSeated: _hostSeated, mode: _mode, rules: _rules, n: _n, cap: _cap, at: Date.now(),
             seats: _seats.map(s => ({ pid: s.pid, name: s.name, char: s.char || null })), totals: _totals,
         }));
     } catch (e) { /* not kept: a reload starts afresh */ }
@@ -362,6 +454,16 @@ function _onHello(m, peer) {
         return;
     }
     const want = _list(m.names || m.name), chars = _charList(m.chars, want.length);
+    // A phone whose tab was closed comes back as a stranger with the same names: if those players have dropped
+    // off (or it's the captain, silent so long that somebody is standing in), it's them. (The captain's phone running out of battery is a captain who should get the job back.)
+    const gone = _seats.filter(s => (s.away || (s.pid === _cap && _acting && !_here(_cap))) && !s.bye && s.peer !== SELF && !_banned.has(s.pid)), key = l => l.map(n => n.toLowerCase()).sort().join('\n');
+    const old = want.length && gone.map(s => s.pid).find(p => key(_seats.filter(s => s.pid === p).map(s => s.name)) === key(want));
+    if (old) {
+        _seats.forEach(s => { if (s.pid === old) s.pid = pid; });
+        if (_cap === old) _cap = pid;
+        if (_acting === old) _acting = pid;
+        return _onHello(m, peer);
+    }
     const caps = Array.isArray(m.caps) ? m.caps.filter(c => typeof c === 'string').slice(0, 8) : [];
     if (_round || _tvGame) {
         _waiting.set(peer, { pid, names: want, chars, caps });
@@ -425,9 +527,21 @@ function _catchUp(peer) {
     _send(MSG.ROUND, _roundMsg(r), peer);
     if (r.started) _send(MSG.GO, { n: r.n }, peer);
 }
+// Does peer hold a player of this round? (A TV game can seat fewer than the room.)
+const _plays = (r, peer) => !r.sat || r.sat.some(i => _seats[i]?.peer === peer);
 
 // Every few seconds: a phone that hasn't answered the round gets it again.
 function _hostTick() {
+    if (_tv) {
+        // Is the captain still there? A locked phone stays linked for a while: only silence tells.
+        const s = _seats[_capSeat()], c = _seats[_seatOf(_cap)];
+        // Only those two are asked, so only their silence means anything: a captain who passed it on can still stand in later.
+        for (const q of _seats) if (q !== s && q !== c) _pongAt.delete(q.peer);
+        for (const q of new Set([s, c])) if (q && q.peer && !q.away) { if (!_pongAt.has(q.peer)) _pongAt.set(q.peer, _now()); _send(MSG.PING, { i: 0, t0: _now() }, q.peer); }
+        if (_hat && _now() > _hat.until) answerHat(true);
+        if (_mindCaptain()) _broadcastRoster();
+        _ctlTo();
+    }
     if (_tvGame) { _send(MSG.LIVE, _liveMsg()); _privTo(); }
     const r = _round;
     if (!r) return;
@@ -452,7 +566,7 @@ function _missing(r) {
     const out = [], seen = new Set();
     _seats.forEach(s => {
         if (seen.has(s.peer)) return;
-        const waiting = r.started ? !r.scores.has(s) : !s.away && !r.ready.has(s.peer);
+        const waiting = r.started ? !r.scores.has(s) : !s.away && !r.ready.has(s.peer) && _plays(r, s.peer);
         if (waiting) { seen.add(s.peer); out.push(s.name + (s.away ? ' 💤' : '')); }
     });
     return out;
@@ -463,19 +577,37 @@ function _missing(r) {
 export const ROUND_CAP_MS = 90000;
 const GRACE_MS = 8000;
 
-export function startRound(type) {
-    if (!isHost() || _seats.length < 2 || _round || _tvGame || roomNeeds(type)) return false;
+/** opts.tv: the TV will run it (TvLive), for the room seats in opts.sat, or everybody. */
+export function startRound(type, { tv = false, sat = null } = {}) {
+    if (!isHost() || _seats.length < 2 || _round || _tvGame || (tv ? !_tv || !liveReady() : roomNeeds(type))) return false;
+    const seats = tv && Array.isArray(sat) ? [...new Set(sat)].filter(i => Number.isInteger(i) && i >= 0 && i < _seats.length) : null;
+    if (seats && seats.length < 2) return false;
     const seed = (Math.random() * 0xffffffff) >>> 0;
     _n++;
-    const race = RACES.includes(type) && raceable();
-    _round = { type, seed, n: _n, race, ready: new Set(), scores: new Map(), started: false, progressAt: _now(), stalled: false };
+    const race = !tv && RACES.includes(type) && raceable();
+    _round = { type, seed, n: _n, race, tv, sat: seats, ready: new Set(), scores: new Map(), started: false, progressAt: _now(), stalled: false };
     _send(MSG.ROUND, _roundMsg(_round));
     _ghosts.clear(); _ghostN = _n;
     _raceReset(_n);
-    _emit('round', { type, seed, n: _n, race });
+    _emit('round', { type, seed, n: _n, race, tv, sat: seats });
     _hostReady(null);
     return true;
 }
+/** Host: call the round off, whatever it's doing: no result, no points. */
+export function cancelRound() {
+    if (!isHost() || (!_round && !_tvGame)) return false;
+    if (_round?.timer) clearTimeout(_round.timer);
+    _skip = (_round || _tvGame).n;
+    _round = null; _tvGame = null; _pingStop();
+    _settle();
+    _emit('cancelled', _skip);
+    _broadcastRoster();
+    return true;
+}
+/** Host: the round on now: { type, n, tv, started }, or null. */
+export const roundOn = () => (_round ? { type: _round.type, n: _round.n, tv: !!_round.tv, started: _round.started } : _tvGame ? { type: _tvGame.type, n: _tvGame.n, tv: true, started: true } : null);
+/** Host: who has tapped ready in the round announced, by seat. */
+export const readySeats = () => _seats.map(s => !!_round && (_round.started || _round.ready.has(s.peer)));
 
 // ---- live-room games: one game on the host, every phone in it at once -------------
 // Capture the Pearl and friends (src/games/live/) aren't a score each: the host (the
@@ -566,12 +698,22 @@ function _hostReady(peer) {
         if (!r.ready.has(peer)) r.progressAt = _now();
         r.ready.add(peer);
     }
-    const peers = _livePeers();
+    const peers = _livePeers().filter(p => _plays(r, p));
     _emit('readyCount', peers.filter(p => r.ready.has(p)).length, peers.length, _missing(r));
     if (peers.length && peers.every(p => r.ready.has(p))) _go(r);
 }
 
 function _go(r) {
+    if (r.tv) {
+        // The TV runs this one: its players' phones turn into pads, the rest watch.
+        _round = null;
+        _tvGame = { type: r.type, n: r.n, seats: r.sat || _seats.map((_, i) => i) };
+        _send(MSG.LIVE, _liveMsg());
+        _broadcastRoster();
+        _pingStart();
+        _emit('tvgo', live());
+        return;
+    }
     r.started = true; r.progressAt = _now(); r.stalled = false;
     _send(MSG.GO, { n: r.n });
     _emit('go', { type: r.type, seed: r.seed });
@@ -650,7 +792,8 @@ function _result(r, scores, winner, extra = {}) {
 }
 
 // ---- live rounds: the TV runs the game, the phones are touchpads ------------------
-const _liveMsg = () => ({ n: _tvGame.n, type: _tvGame.type, seats: _tvGame.seats });
+// go: everyone has said they're ready already, so a pad opens ready to play.
+const _liveMsg = () => ({ n: _tvGame.n, type: _tvGame.type, seats: _tvGame.seats, ...(_tvGame.asks ? {} : { go: 1 }) });
 
 /** Does every seated phone understand live rounds? (An older build would sit there.) */
 export const liveReady = () => _seats.length > 0 && _seats.every(s => s.peer === SELF || (s.caps || []).includes('live'));
@@ -674,7 +817,7 @@ export function startLive(type, sat = null) {
     const seats = Array.isArray(sat) ? [...new Set(sat)].filter(i => Number.isInteger(i) && i >= 0 && i < _seats.length) : all;
     if (seats.length < 2) return false;
     _n++;
-    _tvGame = { type, n: _n, seats };
+    _tvGame = { type, n: _n, seats, asks: true };   // dealt cold (probes): each phone still taps READY
     _send(MSG.LIVE, _liveMsg());
     _broadcastRoster();
     _pingStart();
@@ -704,6 +847,8 @@ function _hostPong(peer, m) {
     const t0 = Number(m.t0), rtt = _now() - t0;
     if (!Number.isFinite(t0) || rtt < 0 || rtt > 5000) return;
     const list = _rtts.get(peer) || [];
+    _pongAt.set(peer, _now());
+    if (!m.i) return;   // only asking if the captain is there
     list.push(rtt); if (list.length > PING_KEEP) list.shift();
     _rtts.set(peer, list);
 }
@@ -894,6 +1039,7 @@ function _onRoster(m, peer) {
     if (!_hostPeer) { _hostPeer = peer; _rid = m.rid || null; }
     _seats = (m.seats || []).map(s => ({ peer: s.peer, name: s.name, char: _char(s.char), away: !!s.away }));
     _totals = m.totals || [];
+    _capShown = _tv || m.tv ? (Number.isInteger(m.cap) ? m.cap : 0) : -1;
     _tv = !!m.tv; _hostSeated = m.hostSeated ?? !_tv; _mode = _modeOf(m.mode); _rules = Drinks.allowed() ? m.rules || [] : []; _setPass(m.pass);
     if (_reconnect) { clearTimeout(_reconnect); _reconnect = null; _emit('reconnected'); }
     const seated = mySeat() >= 0;
@@ -903,10 +1049,16 @@ function _onRoster(m, peer) {
     // of the link dropped and came back under the same id (WebRTC can do that after a relay
     // outage), so nothing here said hello again. Say it now, or the seat stays away for good.
     if (seated && _meAway()) _hello(_hostPeer);
+    if (isCaptain() !== _wasCap) { _wasCap = isCaptain(); if (!_wasCap) _ctl = null; _emit('captain', _capShown, _seats[_capShown]?.name || '', _wasCap); }
+    // The captain called the round off: back to the room, nothing scored.
+    if (m.skip > _resN && ((_cur && _cur.n === m.skip) || (_tvGame && _tvGame.n === m.skip))) {
+        _resN = m.skip; _tvGame = null;
+        _emit('dropped', { n: m.skip, skipped: true });
+    }
     // The round this phone was in is gone (the host reloaded mid-round): back to the room.
     if (_cur && m.round !== undefined && ['card', 'ready', 'playing', 'scored'].includes(_phase())
         && m.round !== _cur.n && (m.last || 0) < _cur.n) {
-        _resN = _cur.n;
+        _resN = _cur.n; _tvGame = null;
         _emit('dropped', { ..._cur });
     }
     _emit('roster', seats());
@@ -952,7 +1104,7 @@ export function raceable() {
     for (const s of _seats) if (!s.bye) per.set(s.peer, (per.get(s.peer) || 0) + 1);
     return per.size >= 2 && [...per.values()].every(n => n === 1);
 }
-function _roundMsg(r) { return { type: r.type, seed: r.seed, n: r.n, ...(r.race ? { race: true } : {}) }; }
+function _roundMsg(r) { return { type: r.type, seed: r.seed, n: r.n, ...(r.race ? { race: true } : {}), ...(r.tv ? { tv: 1, ...(r.sat ? { sat: r.sat } : {}) } : {}) }; }
 function _raceReset(n) { _raceN = n; _wins = {}; _calls.clear(); _picks.clear(); _raceTimers.splice(0).forEach(clearTimeout); }
 
 /** This phone's answer for round `round` of the race (seat: the player). ms < 0 or Infinity: no answer. */
@@ -1021,6 +1173,8 @@ function _onMsg(m, peer) {
     if (m.t === MSG.WAIT) { if (_status !== 'seated' && _status !== 'waiting') { _status = 'waiting'; _emit('waiting', m.reason); } return; }
     // The TV timing how far this phone is: answer at once.
     if (m.t === MSG.PING) { _send(MSG.PONG, { i: m.i, t0: m.t0 }, _hostPeer); return; }
+    if (m.t === MSG.NOTE) { _emit('note', String(m.m || '').slice(0, 120)); return; }
+    if (m.t === MSG.CTL) { if (isCaptain() && m.d && typeof m.d === 'object') { _ctl = m.d; _emit('ctl', _ctl); } return; }
     if (mySeat() < 0) return;   // not playing (yet): only the roster matters
     if (m.t === MSG.LIVE) {
         if (m.n <= _resN || (_tvGame && _tvGame.n === m.n)) return;
@@ -1028,7 +1182,7 @@ function _onMsg(m, peer) {
         _privSeen.clear();
         // This phone's players in it, or none: then it watches this one (watch: who plays).
         const mine = mySeats().filter(i => _tvGame.seats.includes(i));
-        _emit('live', { n: m.n, type: m.type, seats: mine, ...(mine.length ? {} : { watch: _tvGame.seats.slice() }) });
+        _emit('live', { n: m.n, type: m.type, seats: mine, go: !!m.go, ...(mine.length ? {} : { watch: _tvGame.seats.slice() }) });
         return;
     }
     if (m.t === MSG.PRIV) {
@@ -1042,14 +1196,14 @@ function _onMsg(m, peer) {
     }
     if (m.t === MSG.SIM) { if (_cur && m.n === _cur.n && _goN === m.n && _resN < m.n && m.d) _emit('sim', m.d); return; }
     if (m.t === MSG.ROUND) {
-        if (!MG_PARALLEL.includes(m.type)) return;
+        if (!m.tv && !MG_PARALLEL.includes(m.type)) return;
         if (_cur && _cur.n === m.n) {
             // Sent again: this phone already has it. Repeat our READY if the host can't have heard it.
             if (_readyN === m.n && _goN !== m.n) _send(MSG.READY, { n: m.n }, _hostPeer);
             return;
         }
         if (_cur && m.n < _cur.n) return;
-        _cur = { type: m.type, seed: m.seed, n: m.n, race: !!m.race };
+        _cur = { type: m.type, seed: m.seed, n: m.n, race: !!m.race, tv: !!m.tv, sat: Array.isArray(m.sat) ? m.sat : null };
         _ghosts.clear(); _ghostN = m.n;
         _raceReset(m.n);
         _emit('round', { ..._cur });
@@ -1087,7 +1241,9 @@ function _hostMsg(m, peer) {
         if (!mine.length) return;
         mine.forEach(s => { s.bye = true; s.away = true; s.awayAt = -1e9; });
         _seatsChanged();
-    } else if (m.t === MSG.CMD && _tv && _seats[0] && !_seats[0].away && _seats[0].peer === peer) _emit('cmd');
+    } // Only the captain's phone runs the room.
+    else if (m.t === MSG.CMD) { const c = _tv ? _seats[_capSeat()] : null; if (c && !c.away && c.peer === peer) _emit('cmd', String(m.op || 'next').slice(0, 16), m.arg ?? null); }
+    else if (m.t === MSG.HAT) _onHat(peer);
     else if (m.t === MSG.PAD) _hostPad(peer, m);
     else if (m.t === MSG.ANS) _hostAns(peer, m);
     else if (m.t === MSG.KEY) _hostKey(peer, m);

@@ -49,6 +49,10 @@ A **shared** game is added by hand to each table in
 
 A shared game also needs a row in HBD's `qa/surfaces.js`.
 
+A game Play Together can deal also needs its words in `src/arcade/HowTo.js` (what it is,
+how you win, one to three controls) and its film: push with `[films:<type>]` in the commit
+message (`docs/TOGETHER.md`). `node qa/howto.mjs` fails until both are there.
+
 A game with no clock that can run long should call `extendWatchdog(ms)` from
 `MinigameManager` at each turn, as Mini Golf and Yatzy do, so a slow game is
 never called a tie while someone is still playing it.

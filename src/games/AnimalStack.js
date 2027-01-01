@@ -423,7 +423,8 @@ function _botStep(dt) {
 }
 
 // ── Render ──────────────────────────────────────────────────────────────────
-const _scale = () => _W / VIEW_W;
+// As wide as a phone held upright needs, but never less than nine metres tall: on an iPad or a TV the pile was off the bottom.
+const _scale = () => Math.min(_W / VIEW_W, _H / 9);
 const _viewH = () => _H / _scale();
 // World (metres, y up) to the frame's pixels. Ground sits 30% up from the bottom.
 function _sx(x) { return _W / 2 + x * _scale(); }

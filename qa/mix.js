@@ -119,13 +119,13 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FAIL'} ${msg}`); if 
     await tv.goto(BASE + '?net=local'); await tv.waitForFunction(() => !!window.__claw);
     await tv.click('[data-go="together"]');
     await tv.click('#btn-net-tv');
-    await tv.waitForSelector('#tv-mix .mix-preset', { timeout: 15000 });
-    const tvPresets = await tv.$$eval('#tv-mix .mix-preset', e => e.map(x => x.dataset.preset));
-    ok(tvPresets.includes('quick') && !tvPresets.includes('board'), `the TV room offers the mixes that fit its games (${tvPresets.join(', ')})`);
-    await tv.click('#tv-mix .mix-preset[data-preset="quick"]');
+    await tv.waitForFunction(() => /^[A-Z0-9]{4}$/.test(document.getElementById('tv-code').textContent), null, { timeout: 15000 });
+    // The captain's phone picks the mix (qa/captain.js taps it); the big screen keeps it and deals by it.
+    const mix = id => tv.evaluate(id => import('/src/arcade/TvHost.js').then(H => H.run('mix', { preset: id })), id);
+    await mix('quick');
     const tvPool = await tv.evaluate(async () => { const H = await import('/src/arcade/TvHost.js'), M = await import('/src/arcade/Mix.js'); const p = H.pool(); return { n: p.length, ok: p.every(t => M.lengthOf(t) === 'quick') }; });
-    ok(tvPool.n > 0 && tvPool.ok, `QUICK FIRE on the TV: its wheel deals ${tvPool.n} quick games`);
-    await tv.click('#tv-mix .mix-preset[data-preset="everything"]');
+    ok(tvPool.n > 0 && tvPool.ok, `QUICK FIRE on the big screen: its wheel deals ${tvPool.n} quick games`);
+    await mix('everything');
     await tv.click('#scr-tvroom [data-back]');
     await tv.click('.confirm-yes').catch(() => {});
 

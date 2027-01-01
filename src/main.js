@@ -90,8 +90,8 @@ function openProfile(id) {
 }
 
 async function back() {
-    // The TV's wheel backs out to the TV room, not out of it.
-    if (TvHost.active() && _current === 'wheel') { show('tvroom', false); return TvHost.repaint(); }
+    // The big screen's wheel backs out to its room, not out of it.
+    if (TvHost.active() && _current === 'wheel') return TvHost.run('skip');
     // Backing out of the room leaves it (a host leaving closes it for everyone).
     if (['room', 'netcard', 'netresult', 'tvroom', 'tvround', 'tvresult'].includes(_current)) {
         if (Room_isHost() && !(await Confirm.ask('Close the room for everyone?', 'CLOSE IT'))) return;
@@ -343,7 +343,8 @@ PlayersScreen.init(openProfile);
 Together.init(show, goHome);
 CritterSquare.init();
 SoloHub.init(show, { arcade: playArcadeSolo, arcadeGames: Solo.GAMES });
-TvHost.init(show, () => _current);
+// The captain's CLOSE THE ROOM, on the big screen (they've already said they're sure).
+TvHost.init(show, () => _current, () => { Together.leave(); TvHost.stop(); goHome(); });
 TvLive.init();
 DeskKeys.init();   // computers: body.desk, the keyboard as each seat's thumb, Escape = back
 // The Easter egg: five quick taps on the crab flip party mode ⇄ drinking mode.

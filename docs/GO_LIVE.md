@@ -24,7 +24,7 @@ For when Caleb has a domain. Every step marked **you** is his; the rest Claude c
 10. Leave the old address up for at least a year.
 
 ## 4. See how many play
-11. Put the counting Worker up (`cloudflare/count-worker/README.md`), set `counts:` in `src/site.js`.
+11. The counting Worker is up since Dec 31 (`cloudflare/count-worker/README.md`). When the address changes, add the new one to its `ALLOWED_ORIGINS`.
 
 ## 5. Sell the Host Pass
 12. **You:** the questions in the list at the end of this page, then a Paddle account. Try it in the sandbox first (`cloudflare/pass-worker/README.md`).

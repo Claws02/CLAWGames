@@ -41,7 +41,7 @@ const GAMES = (process.env.QA_GAMES || 'snapstrike,steadyhand').split(',');
     const both = async fn => Promise.all([host, guest].map(fn));
     await both(p => p.waitForFunction(() => document.querySelectorAll('#room-seats .st-row').length === 2, null, { timeout: 15000 }));
     check(true, `room ${code}: host and guest both see 2 seats`);
-    check(!(await guest.isVisible('#room-host-panel')) && await host.isVisible('#room-host-panel'), 'only the host gets the game picker');
+    check(!(await guest.isVisible('#cap-panel')) && await host.isVisible('#cap-panel'), 'only the host gets the game picker');
 
     for (const [i, type] of GAMES.entries()) {
         const t0 = Date.now();
@@ -72,7 +72,7 @@ const GAMES = (process.env.QA_GAMES || 'snapstrike,steadyhand').split(',');
             check(gScore === 0 || (res[1].title === 'YOU WIN!' && res[0].title === 'Bob WINS!'),
                 `idle host loses to a guest who scored ${gScore}`);
         }
-        check(await host.isVisible('#btn-nr-next') && !(await guest.isVisible('#btn-nr-next')), 'only the host can start the next game');
+        check(await host.isVisible('#btn-cap-surprise') && !(await guest.isVisible('#btn-cap-surprise')), 'only the host can start the next game');
         await host.click('#btn-nr-next');
         await host.waitForFunction(() => !document.getElementById('scr-room').hidden);
     }
