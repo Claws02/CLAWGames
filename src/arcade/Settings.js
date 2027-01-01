@@ -56,6 +56,11 @@ export function set(patch) {
     return get();
 }
 
+/** Sound on or off from somewhere else (the captain's phone, for the big screen). */
+export function sound(on) { set({ sound: !!on }); }
+/** Is there sound now? A game's own mute button counts. */
+export function soundOn() { try { return !Audio.isMuted(); } catch (e) { return _s.sound; } }
+
 // ---- the Settings screen -----------------------------------------------------
 const $ = id => document.getElementById(id);
 let _wired = false;

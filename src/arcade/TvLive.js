@@ -79,12 +79,14 @@ let _on = null;                  // { type, n, done, targets: Map(seat → eleme
 // instead, where nobody waits.
 const _turns = new Map();   // player name → { played, last } on this TV
 let _deal = 0;
-/** Would `type` seat a turn of this room? (how many play; 0: it can't) */
-export function seatsFor(type, n = Room.seats().length) {
+/** Would `type` seat a turn of this room? (how many play; 0: it can't)
+ *  any: the captain picked it, so a turn of two is fine in a room of any size. */
+export function seatsFor(type, n = Room.seats().length, any = false) {
     const min = MG_PROFILE[type]?.seats?.[0] || 2, cap = _maxOn(type);
     if (!cap || n < min) return 0;
     if (n <= cap) return n;
     if (MG_PARALLEL.includes(type)) return 0;
+    if (any) return cap;
     return cap >= 4 || n === cap + 1 ? cap : 0;
 }
 /** Which room seats play `type` now: the k who've played least, longest ago first. */
@@ -102,14 +104,19 @@ function _played(sat, seats) {
 }
 
 /** Can the TV run `type` for this room now (everyone, or by turns)? */
-export function fits(type, n = Room.seats().length) {
+export function fits(type, n = Room.seats().length, any = false) {
     // A game with secrets needs every phone to show its player's (an older build can't).
     // A quiz needs every phone to show its answer buttons.
-    return seatsFor(type, n) >= 2 && !!Room.liveReady?.() && (!SECRET.has(type) || !!Room.privReady?.()) && (!QUIZ.has(type) || !!Room.askReady?.()) && (!RELAY.has(type) || !!Room.keysReady?.());
+    return seatsFor(type, n, any) >= 2 && !!Room.liveReady?.() && (!SECRET.has(type) || !!Room.privReady?.()) && (!QUIZ.has(type) || !!Room.askReady?.()) && (!RELAY.has(type) || !!Room.keysReady?.());
 }
 /** The live games this room could be dealt. */
 export const pool = () => (_roster(), GAMES.filter(t => fits(t)));
 export const playing = () => !!_on;
+/** Who would play `type` in this room now: room seats, or null for everybody. (Room.startRound's sat.) */
+export function turnOf(type) {
+    const n = Room.seats().length, k = seatsFor(type, n, true);
+    return k >= n ? null : pickSeats(k);
+}
 /** The room seats in the game on now, by game player (probes). */
 export const seated = () => (_on ? _on.sat.slice() : []);
 
@@ -117,15 +124,16 @@ export const seated = () => (_on ? _on.sat.slice() : []);
  * Run `type` on the TV for every seat. onDone(result) after Room has sent the
  * RESULT (or with null if it could not start).
  */
-export function play(type, onDone, { force = false } = {}) {
+export function play(type, onDone, { force = false, on = null } = {}) {
     // Only a game the TV runs, for a room it seats (a wrong deal fails clean).
     // force (probes: qa/tvsweep.js surveys every game): any game, at what it seats on a phone.
     const cap = force ? (QUIZ.has(type) ? 12 : Layout.setScreen && SCREEN[type] ? SCREEN[type] : Math.min(MG_PROFILE[type]?.seats?.[1] || 2, 4)) : _maxOn(type);
     const room = Room.seats(), want = room.length;
-    // The whole room, or (a bigger room than the game seats) a turn of it.
-    const k = force ? (want <= cap ? want : 0) : seatsFor(type, want);
-    const sat = k >= 2 ? pickSeats(k, room) : null;
-    if (_on || !sat || !Room.startLive?.(type, sat.length < want ? sat : null)) { onDone?.(null); return false; }
+    // on: the room has already been told and everybody is ready (Room 'tvgo'): go straight in.
+    // Otherwise the whole room, or (a bigger room than the game seats) a turn of it.
+    const k = on ? on.seats.length : force ? (want <= cap ? want : 0) : seatsFor(type, want);
+    const sat = on ? on.seats.slice() : k >= 2 ? pickSeats(k, room) : null;
+    if (_on || !sat || (!on && !Room.startLive?.(type, sat.length < want ? sat : null))) { onDone?.(null); return false; }
     _played(sat, room);
     // Game player i is room seat sat[i].
     const seats = sat.map(i => room[i]), n = seats.length, turn = n < want;
@@ -142,26 +150,27 @@ export function play(type, onDone, { force = false } = {}) {
         const c = colors[sat[i]];
         if ((turn || i >= 4) && c) { p.hex = c; p.color = parseInt(c.slice(1), 16); }
     });
-    _on = { type, n, sat, done: false, targets: new Map(), down: new Map(), onDone, launched: false, early: new Set(),
+    _on = { type, n, sat, done: false, targets: new Map(), down: new Map(), onDone, launched: false, early: new Set(on ? seats.map((_, i) => i) : []),
             board: BOARD.has(type), quiz: QUIZ.has(type), relay: RELAY.has(type), keys: new Map(), drag: MG_PROFILE[type]?.control === 'thumb', last: new Map() };
     Turn.clear();
     // A turn: say on the TV who's up (their phones turn into pads; the rest are told to watch).
-    if (turn) Toast.show?.(`${seats.map(s => s.name).join(', ')} play this one. Everyone else watches.`);
+    if (turn && !on) Toast.show?.(`${seats.map(s => s.name).join(', ')} play this one. Everyone else watches.`);
     // Secrets (a player's dice, their code) go to that player's phone only.
     if (SECRET.has(type) || QUIZ.has(type) || RELAY.has(type)) Secret.attach((g, card) => Room.sendPriv?.(sat[g], card), g => fairness.oneWay(sat[g]), g => !!Room.seats()[sat[g]]?.away);
     document.body.classList.add('tv-live');
+    document.body.classList.toggle('tv-straight', !!on);   // the intro was Together's: claw-core's own card stays out of sight
     if (_on.board) _cursors(seats);
     $('arcade').hidden = true;
     MinigameManager.triggerStandalone(type, false, n, {
         bots: seats.map(() => false),
         onComplete: (winnerId, standings) => _end(winnerId, standings),
     });
-    _autoIntro();
+    _autoIntro(on ? 60 : RULES_MS);
     return true;
 }
 
 // The rules card: up long enough to read, then on. The hold page: straight past.
-function _autoIntro() {
+function _autoIntro(rules) {
     const press = id => { const b = $(id); if (b && b.offsetParent !== null) b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); };
     setTimeout(() => {
         if (!_on) return;
@@ -176,7 +185,7 @@ function _autoIntro() {
                 _on.early.forEach(seat => { try { MinigameManager.setReady(seat); } catch (e) {} });
             }, 400);
         }, 300);
-    }, RULES_MS);
+    }, rules);
 }
 
 function _end(winnerId, standings) {
@@ -207,7 +216,7 @@ export function abort() {
 // Screen mode off, the cursors down, the turn forgotten.
 function _tidy() {
     Layout.setScreen?.(false);
-    document.body.classList.remove('tv-live');
+    document.body.classList.remove('tv-live', 'tv-straight');
     document.getElementById('tv-cursors')?.remove();
     Turn.clear();
     Secret.attach(null);

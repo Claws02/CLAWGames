@@ -26,6 +26,7 @@ const BULBS = 28;
 const FLASHES = 4, FLASH_MS = 190;    // the winning slice blinks before the reveal
 
 let _slices = [], _angle = 0, _pick = null, _onPlay = null, _pool = null, _meta = null;
+let _auto = false, _run = 0;          // _run: a wheel opened since stops the old one's spin
 let _phase = 'idle';                  // idle | spin | reveal | landed
 let _flashIdx = -1, _flashOn = false, _bulbT = 0, _raf = 0, _lastT = 0, _lastTickAt = 0;
 
@@ -35,9 +36,15 @@ const _visible = () => !$('scr-wheel').hidden;
 /**
  * pool: optional () => [types] to deal from (a party passes its own);
  * meta: optional () => string for the line above the wheel (a party's round).
+ * opts.auto: the big screen in a room. Nobody is standing at it, so it spins by
+ * itself and plays what it lands on.
  * Vetoes are NOT reset here: the caller starts a session with Vetoes.reset().
  */
-export function open(onPlay, pool = null, meta = null) {
+export function open(onPlay, pool = null, meta = null, { auto = false } = {}) {
+    const run = ++_run;
+    _auto = auto;
+    $('scr-wheel').classList.toggle('auto', auto);
+    $('btn-spin').disabled = false;
     _onPlay = onPlay;
     _pool = pool || (() => Rotation.fresh(seats.count));
     _meta = meta;
@@ -47,6 +54,7 @@ export function open(onPlay, pool = null, meta = null) {
     _paintMeta();
     requestAnimationFrame(_layout);
     _startLoop();
+    if (auto) setTimeout(() => { if (run === _run && _visible()) _spin(); }, 700);
 }
 
 // A fresh wheel: up to MAX_SLICES of the games still due.
@@ -59,9 +67,10 @@ function _deal() {
 }
 
 function _paintMeta() {
-    const r = Rotation.progress(seats.count);
     const bits = [];
     if (_meta) bits.push(_meta());
+    if (_auto) { $('wheel-meta').innerHTML = bits.map(b => `<span>${b}</span>`).join(''); return; }   // a room deals its own pool, with no vetoes
+    const r = Rotation.progress(seats.count);
     bits.push(`🚫 ${Vetoes.left()} VETO${Vetoes.left() === 1 ? '' : 'ES'} LEFT`);
     bits.push(`🔄 ${r.done} / ${r.total} PLAYED`);
     $('wheel-meta').innerHTML = bits.filter(Boolean).map(b => `<span>${b}</span>`).join('');
@@ -177,7 +186,9 @@ function _spin() {
     // Pegs sit on the slice borders; count them in the frame the pin reads.
     const pegAt = a => Math.floor((a + arc / 2) / arc);
     let lastPeg = pegAt(from);
+    const run = _run;
     const step = now => {
+        if (run !== _run) return;
         const k = Math.min(1, (now - t0) / SPIN_MS);
         const e = 1 - Math.pow(1 - k, 5);          // ease-out quint: a long, slow crawl
         _angle = from + (to - from) * e;
@@ -200,7 +211,9 @@ function _reveal(idx) {
     _phase = 'reveal';
     _flashIdx = idx;
     let f = 0;
+    const run = _run;
     const blink = () => {
+        if (run !== _run) return;
         _flashOn = !_flashOn;
         if (_flashOn) { try { sfx('countdown'); } catch (e) {} }
         _draw();
@@ -230,6 +243,7 @@ function _showResult(type) {
     _layout();
     _confetti();
     try { sfx('mg_win'); } catch (err) {}
+    if (_auto) { const run = _run; setTimeout(() => { if (run === _run && _visible() && _pick === type) _onPlay?.(type); }, 1700); }
 }
 
 function _hideResult() {

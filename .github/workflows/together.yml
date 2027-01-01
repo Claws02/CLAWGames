@@ -16,10 +16,10 @@ permissions:
   contents: read
 
 jobs:
-  before:
-    if: contains(github.event.head_commit.message, '[before]')
+  captain:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[films')
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
       contents: write
     steps:
@@ -29,14 +29,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: |
+      - name: Words and films for every game
+        run: node qa/howto.mjs
+        continue-on-error: ${{ github.ref != 'refs/heads/main' }}
+      - name: Playwright, Chromium, a server
+        run: |
           npm install --no-save playwright@1.56
           npx playwright install --with-deps chromium
           npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
-          node qa/_before.js
-      - if: always()
-        run: bash scripts/keep-pictures.sh out before
+      - run: node qa/captain.js
+      - if: always() && github.ref != 'refs/heads/main'
+        run: bash scripts/keep-pictures.sh out captain
 
   films:
     if: github.ref != 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[films'))

@@ -2,8 +2,8 @@
 // PAD — the phone as a touchpad for a game the TV runs (docs/DESIGN.md §13).
 //
 // One pad per player on this phone (a shared phone splits its screen), each
-// in its seat colour. First a big READY (the game's ready board on the TV is
-// waiting for it), then the whole pad is the player's zone on the TV: put a
+// in its seat colour. Where the room hasn't said so already (live.go),
+// first a big READY; then the whole pad is the player's zone on the TV: put a
 // thumb down and drag exactly as on a shared phone. Touches go to the TV as
 // Room PAD messages: down and up at once, moves at most every 33 ms (the
 // latest one wins). The RESULT takes the pads down.
@@ -23,7 +23,7 @@ export const isOpen = () => !!_wrap;
 
 /**
  * Put up the pads. live: { n, type, seats } from Room 'live'; names[i] and
- * colors[i] by room seat.
+ * colors[i] by room seat. live.go: everyone has already said they're ready.
  */
 export function open(live, names, colors) {
     close();
@@ -52,7 +52,7 @@ export function open(live, names, colors) {
         return;
     }
     _wrap.innerHTML = `<div class="pad-top bfont">${info.icon} ${esc(info.title)} <small>· look at the TV</small></div>` +
-        live.seats.map(seat => `<div class="pad${quiz ? ' quiz' : ''}${relay ? ' relay' : ''}" data-seat="${seat}" style="--c:${colors[seat] || '#fff'}">` +
+        live.seats.map(seat => `<div class="pad${live.go ? ' ready' : ''}${quiz ? ' quiz' : ''}${relay ? ' relay' : ''}" data-seat="${seat}" style="--c:${colors[seat] || '#fff'}">` +
             `<div class="pad-name bfont">${esc(names[seat] || 'Player')}</div>` +
             `<div class="pad-dot"></div>` +
             `<div class="pad-priv" hidden></div>` +

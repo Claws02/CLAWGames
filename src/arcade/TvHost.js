@@ -1,24 +1,24 @@
 // ============================================================
-// TV HOST — the arcade on the big screen. Open the site in Chrome on a
-// laptop, cast the tab to the TV, and tap 📺 HOST ON A TV: this tab hosts a
-// Play Together room with no seat of its own. Phones join with the code and
-// are the controllers.
+// TV HOST — the big screen: an iPad, a TV, a laptop. It opens a room with no
+// seat of its own and then only shows things: who's in, the film of the next
+// game with how to play it, the game itself, the scores.
 //
-//   tvroom (code + who's in) → wheel → tvround (ready / playing) →
-//   tvresult (scores, drinks, rules) → wheel … → final scores
+// It has no buttons to run the room. The CAPTAIN does that from their phone
+// (Captain.js): Room hands each thing they tap to OPS below, which is the whole
+// list of what can be done. After every change the captain's phone is sent what
+// it may do next (_control). Room decides who the captain is, and finds another
+// if that phone goes quiet.
 //
-// The laptop's mouse drives these screens, and so does the captain (the
-// first phone in), whose one button means "do the next thing": spin, play
-// the landed game, or spin the next round.
+//   lobby → (wheel) → intro (film, what it is, controls, who's ready)
+//         → play → result → intro → … → final
 // ============================================================
 import * as Room from '../net/Room.js';
 import * as Wheel from './Wheel.js';
 import * as Vetoes from './Vetoes.js';
 import * as Toast from './Toast.js';
 import { MG_INFO, MG_NET_INFO, MG_PARALLEL } from '../claw-core/config/MinigameRegistry.js';
-import { rulesHTML, drinkLine, NET_COLORS, showDrinks, paintDrinkToggle } from './Together.js';
+import { rulesHTML, drinkLine, NET_COLORS, showDrinks } from './Together.js';
 import * as DrinkCard from './DrinkCard.js';
-import * as Confirm from './Confirm.js';
 // Namespace, not named: a phone with an older cached Together.js still boots.
 import * as Together from './Together.js';
 import * as Characters from './Characters.js';
@@ -26,69 +26,178 @@ import * as TvLive from './TvLive.js';
 import * as Mix from './Mix.js';
 import * as Biz from './Biz.js';
 import * as Share from './Share.js';
+import * as Drinks from './Drinks.js';
+import * as Settings from './Settings.js';
+import * as Intro from './Intro.js';
 
 const $ = id => document.getElementById(id);
-const MEDALS = ['🥇', '🥈', '🥉', '4️⃣'];
+const MEDALS = ['🥇', '🥈', '🥉'];
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const descOf = type => (MG_NET_INFO[type] || MG_INFO[type].desc).replace(/^\S+ PAYDAY — [^.]*\.\s*/, '');
 
-let _show = null, _current = () => '';
+let _show = null, _current = () => '', _close = () => {};
 // Mini Golf's four-minute rounds (twice over on a passed phone) stall a
 // party's pace; it keeps its own clubhouse mode.
 const GAMES = MG_PARALLEL.filter(t => t !== 'minigolf');
 let _played = [];          // this room's games so far: nothing repeats until all have been
-let _round = null;
+let _round = null;         // the round on, as Room announced it: { type, n, tv, sat }
+let _at = 'lobby';         // lobby | wheel | intro | play | result | final
+let _last = '';            // the last game dealt, for PLAY IT AGAIN
+let _wait = [];            // who the round is waiting for
 
 export const active = () => Room.isHost() && Room.isTv();
+/** Where the big screen is (probes). */
+export const at = () => _at;
 
-export function init(show, current) {
-    _show = show; _current = current;
+export function init(show, current, close) {
+    _show = show; _current = current; _close = close || _close;
     $('btn-net-tv').addEventListener('click', start);
-    $('btn-tv-spin').addEventListener('click', spin);
-    $('btn-tvx-next').addEventListener('click', spin);
-    $('btn-tv-end').addEventListener('click', final);
-    $('btn-tvx-end').addEventListener('click', final);
-    $('btn-tv-drink').addEventListener('click', () => Room.setDrinking(Room.mode() !== 'drinking'));
 
-    Room.on('roster', () => { if (active()) _paint(); });
-    Room.on('round', r => { if (active()) { _round = r; _force(null); _paintRound('Phones: tap I\'M READY'); } });
-    Room.on('readyCount', (k, n, missing = []) => { if (active() && k) $('tvr-status').textContent = `${k} of ${n} phones ready${missing.length ? ` · waiting for ${missing.join(', ')}` : ''}…`; });
-    Room.on('go', () => { if (active()) { _force(null); $('tvr-status').textContent = '🎮 PLAYING… look at your phones!'; _raceBoard(true); } });
-    Room.on('scoreCount', (k, n, missing = []) => { if (active()) $('tvr-status').textContent = `🎮 PLAYING… ${k} of ${n} scores in${missing.length ? ` · waiting for ${missing.join(', ')}` : ''}`; });
-    Room.on('stall', (kind, missing) => { if (active()) _force(kind, missing); });
-    Room.on('result', r => { if (active()) { _force(null); _paintResult(r); } });
-    Room.on('cmd', () => { if (active()) _captain(); });
+    Room.on('roster', () => { if (active()) { _paint(); _control(); } });
+    Room.on('captain', (i, name) => { if (active()) { if (name) Toast.show(`👑 ${name} is the captain`); _paint(); _control(); } });
+    Room.on('hat', () => { if (active()) _control(); });
+    Room.on('round', r => { if (active()) { _round = r; _wait = []; _go('intro'); _paintIntro(); } });
+    Room.on('readyCount', (k, n, missing = []) => { if (active() && _at === 'intro') { _wait = missing; _paintReady(k, n); _control(); } });
+    Room.on('go', () => { if (active()) { _wait = []; _go('play'); _paintPhones(); _raceBoard(true); } });
+    Room.on('tvgo', L => { if (active()) { _go('play'); Intro.stop(); TvLive.play(L.type, r => { if (!r) { Room.cancelRound(); Toast.show("That one didn't start. Pick another!"); _lobby(); } }, { on: L }); } });
+    Room.on('scoreCount', (k, n, missing = []) => { if (active()) { _wait = missing; _paintPhones(k, n); _control(); } });
+    Room.on('result', r => { if (active()) { _go('result'); _paintResult(r); } });
+    Room.on('cmd', (op, arg) => { if (active()) run(op, arg); });
     Room.on('react', (seat, e) => { if (active()) _float(seat, e); });
-    // A reloaded TV tab reopened its room (Together's REOPEN button).
-    Room.on('resumed', () => { if (!active()) return; _played = []; _round = null; Vetoes.reset(); document.body.classList.add('tv'); _show('tvroom'); _paint(); });
-    $('btn-tvr-force')?.addEventListener('click', () => { if (_forceKind === 'ready') Room.startNow(); else Room.finishNow(); _force(null); });
-}
-
-// START / FINISH WITHOUT THEM, once the round has waited on somebody a while.
-let _forceKind = null;
-function _force(kind, missing = []) {
-    _forceKind = kind;
-    const b = $('btn-tvr-force');
-    if (!b) return;
-    b.hidden = !kind;
-    const who = (missing.length ? missing.join(', ') : 'them').toUpperCase();
-    b.textContent = kind === 'ready' ? `▶ START WITHOUT ${who}` : `⏹ FINISH WITHOUT ${who}`;
+    // A reloaded big screen reopened its room (Together's REOPEN button).
+    Room.on('resumed', () => { if (!active()) return; _fresh(); document.body.classList.add('tv'); _lobby(); });
 }
 
 async function start() {
-    $('net-hint').textContent = 'Opening a room for the TV…';
+    $('net-hint').textContent = 'Opening a room…';
     try { await Room.host([], { tv: true }); Biz.mark('room'); }
     catch (e) { $('net-hint').textContent = "Couldn't open a room. Check your connection and try again."; return; }
     $('net-hint').textContent = '';
-    _played = []; _round = null;
-    Vetoes.reset();
+    _fresh();
     document.body.classList.add('tv');
-    _show('tvroom');
-    _paint();
+    _lobby();
+}
+function _fresh() { _played = []; _round = null; _last = ''; _wait = []; Vetoes.reset(); }
+
+/** Leaving the room (back, or the room closing). */
+export function stop() { Intro.stop(); document.body.classList.remove('tv'); _at = 'lobby'; }
+
+// ---- what the captain can do ---------------------------------------------------------
+// Each op checks that it makes sense now, so a late or repeated tap does nothing.
+const _busy = () => _at === 'intro' || _at === 'play';
+const OPS = {
+    /** Pick a game: straight to its film and how to play it. */
+    game: t => { if (_list().some(g => g[0] === t)) _deal(t); },
+    surprise: () => _deal(_surprise()),
+    wheel: () => _spin(),
+    /** Everyone's had long enough: start without whoever isn't ready. */
+    start: () => { if (_at === 'intro') Room.startNow(); },
+    /** Not this one: back to choosing, nothing scored. */
+    skip: () => { if (_busy() || _at === 'wheel') { _stopGame(); _lobby(); } },
+    /** That's long enough: score it as it stands. (A game the big screen runs itself has no score until it's over.) */
+    end: () => { if (_at === 'play' && _canEnd()) { if (Room.simRound?.()) import('../games/live/Host.js').then(H => H.finish()); else Room.finishNow(); } },
+    /** The same game over, with no film this time. */
+    again: () => { const t = _busy() && _round ? _round.type : _last; if (t) _deal(t, true); },
+    room: () => { if (!_busy()) _lobby(); },
+    final: () => { if (!_busy()) _final(); },
+    fresh: () => { if (_busy()) _stopGame(); Room.resetScores(); _played = []; _lobby(); },
+    mix: a => { if (a?.preset) _mix.setPreset(a.preset); else if (a?.kind) _mix.toggle(a.kind, a.id); },
+    drink: on => { if (Drinks.allowed()) Room.setDrinking(!!on); },
+    cheers: () => DrinkCard.hide(),
+    sound: on => Settings.sound?.(!!on),
+    remove: i => Room.remove(i),
+    captain: i => Room.makeCaptain(i),
+    hat: yes => Room.answerHat(!!yes),
+    close: () => _close(),
+    /** An emptier message than we know: the next sensible thing. */
+    next: () => { if (_at === 'intro') Room.startNow(); else if (!_busy()) _deal(_surprise()); },
+};
+export function run(op, arg) {
+    if (!active() || !Object.hasOwn(OPS, op)) return false;
+    try { OPS[op](arg); } catch (e) { console.error('[tv]', op, e); }
+    _control();
+    return true;
+}
+const _canEnd = () => !!_round && !_round.tv;
+function _stopGame() {
+    _raceBoard(false);
+    TvLive.abort();
+    Room.cancelRound();
+    _round = null;
 }
 
-/** Leaving the TV room (back, or the room closing). */
-export function stop() { document.body.classList.remove('tv'); }
+// What the captain's phone is told: where we are, and everything on offer. Small
+// enough to send on every change (about 1.5 KB with every game in it).
+function _control() {
+    if (!active()) return;
+    const names = Room.seats();
+    Room.sendControl({
+        at: _at, n: names.length, r: _round?.n || 0, cur: _busy() ? _round?.type || '' : '', tv: !!_round?.tv,
+        last: _last, wait: _wait.slice(0, 12), end: _at === 'play' && _canEnd(),
+        games: _list(), mix: { preset: _mix.state.preset, genres: _mix.state.genres, lengths: _mix.state.lengths },
+        drink: Drinks.allowed() ? Room.mode() === 'drinking' : null, cheers: DrinkCard.isOpen(),
+        sound: Settings.soundOn ? Settings.soundOn() : null, pts: Room.totals().some(Boolean), hat: Room.hat?.() || null,
+    });
+}
+
+// ---- which games ---------------------------------------------------------------------
+// The big screen's mix (Mix.js): which kind of games SURPRISE US and the wheel deal, kept on this device.
+const _mix = Mix.create('tv');
+// The big screen runs every game it can for this room; the phones play their own
+// copy only of the games it can't seat the room for (every phone at once).
+// A shared phone keeps the memorable games out of the draw (Together.fairPool).
+const _onTv = (type, any = false) => TvLive.fits(type, Room.seats().length, any);
+const _phoneGames = () => (Together.fairPool ? Together.fairPool(GAMES) : GAMES.slice()).filter(t => !_onTv(t));
+const _base = () => [...TvLive.pool(), ..._phoneGames()];
+/** Every game the captain can pick now: [type, how many play, 1 if on every phone, 1 if played], everybody-plays first. */
+function _list() {
+    const n = Room.seats().length;
+    if (n < 2) return [];
+    TvLive.pool();   // fills GAMES
+    const tv = TvLive.GAMES.filter(t => _onTv(t, true)).map(t => [t, TvLive.seatsFor(t, n, true), 0]);
+    const on = new Set(tv.map(g => g[0]));
+    const all = [...tv, ..._phoneGames().filter(t => !on.has(t)).map(t => [t, n, MG_INFO[t].room ? 0 : 1])].map(g => [...g, _played.includes(g[0]) ? 1 : 0]);
+    return [...all.filter(g => g[1] >= n), ...all.filter(g => g[1] < n).sort((a, b) => b[1] - a[1])];
+}
+function _pool() {
+    const n = Room.seats().length;
+    let games = _mix.filter(_base());
+    if (!games.length) games = _base();
+    // In a big room, deal games that everybody is in (while there are a few to choose from).
+    const all = games.filter(t => !_onTv(t) || TvLive.seatsFor(t, n) >= n);
+    if (n > 4 && all.length >= 3) games = all;
+    const left = games.filter(t => !_played.includes(t));
+    return Mix.balance(left.length ? left : games, _played[_played.length - 1]);
+}
+/** The games SURPRISE US and the wheel deal from now (probes). */
+export const pool = () => _pool();
+const _surprise = () => { const p = _pool().filter(t => t !== _last); const q = p.length ? p : _pool(); return q[Math.floor(Math.random() * q.length)]; };
+
+// Put a game up. quick: straight in, without the film (PLAY IT AGAIN).
+function _deal(type, quick = false) {
+    DrinkCard.hide();
+    if (!type) return Toast.show('No game fits this room yet.');
+    if (Room.seats().length < 2) return Toast.show('Need at least 2 players.');
+    if (_busy()) _stopGame();
+    if (_played.length >= _base().length) _played = [];
+    const tv = _onTv(type, true);
+    if (!Room.startRound(type, tv ? { tv: true, sat: TvLive.turnOf(type) } : {})) { Toast.show(Room.roomNeeds(type) || "That one can't start right now."); return _lobby(); }
+    if (!_played.includes(type)) _played.push(type);
+    _last = type;
+    if (quick) Room.startNow();
+}
+
+function _spin() {
+    DrinkCard.hide();
+    if (_busy()) _stopGame();
+    if (Room.seats().length < 2) return Toast.show('Need at least 2 players.');
+    _go('wheel');
+    _show('wheel', false);
+    Wheel.open(type => _deal(type), _pool, () => `ROUND ${(_round?.n || 0) + 1}`, { auto: true });
+}
+
+// ---- the screens ---------------------------------------------------------------------
+function _go(at) { _at = at; if (at !== 'intro') _wait = []; setTimeout(_control, 0); }
+function _lobby() { DrinkCard.hide(); Intro.stop(); _go('lobby'); _show('tvroom', false); _paint(); }
 
 // ---- reactions ---------------------------------------------------------------
 // An emoji rises from the sender's row where one is on screen, and otherwise
@@ -162,116 +271,79 @@ function _dot(i, away) {
     try { return Characters.faceHTML(char, parseInt(hex.slice(1), 16)); } catch (e) { return '📱'; }
 }
 
+// The line that says who's running things, on every screen here.
+function _captainLine(doing) {
+    const i = Room.captainSeat(), s = Room.seats()[i];
+    return s ? `<span class="tv-crown">👑</span> <b>${esc(s.name)}</b> ${doing}` : '';
+}
 function _rows(host, names, extra, away = []) {
-    host.innerHTML = names.map((name, i) =>
+    const cap = Room.captainSeat();
+    host.classList.toggle('many', names.length > 6);
+    host.innerHTML = names.map((name, i) => i).sort((a, b) => (extra?.order ? extra.order[a] - extra.order[b] : a - b)).map(i =>
         `<div class="st-row${away[i] ? ' away' : ''}" data-seat="${i}"><span class="st-place">${extra ? extra.place[i] : ''}</span>` +
         `<span class="st-dot" style="background:${NET_COLORS[i % NET_COLORS.length]}">${_dot(i, away[i])}</span>` +
-        `<span class="st-name">${esc(name)}${i === 0 ? ' <small>captain</small>' : ''}${away[i] ? ' <small>away</small>' : ''}</span>` +
-        `<span class="st-pts bfont">${extra ? extra.pts[i] : (Room.totals()[i] || 0)}</span></div>`).join('')
-        || '<p class="hint">Nobody yet…</p>';
+        `<span class="st-name">${esc(names[i])}${i === cap ? ' 👑' : ''}${away[i] ? ' <small>away</small>' : ''}</span>` +
+        `<span class="st-pts bfont">${extra ? extra.pts[i] : Room.totals()[i] || ''}</span></div>`).join('');
 }
 
 function _paintRules() {
     const html = Room.mode() === 'drinking' ? rulesHTML(Room.rules()) : '';
     document.querySelectorAll('.tv-rules').forEach(el => { el.innerHTML = html; el.hidden = !html; });
-    document.querySelectorAll('.tv-mode').forEach(el => { el.textContent = Room.mode() === 'drinking' ? '🍺 DRINKING MODE' : '🎉 PARTY MODE'; });
+    document.querySelectorAll('.tv-mode').forEach(el => { el.textContent = '🍺 DRINKING MODE'; el.hidden = Room.mode() !== 'drinking'; });
 }
 
 export function repaint() { _paint(); }
 
 function _paint() {
     _paintRules();
-    paintDrinkToggle($('btn-tv-drink'));
+    if (_at === 'intro') _paintFaces();
+    if (_at === 'result' || _at === 'final') $('tvx-cap').innerHTML = _captainLine('is picking the next game');
     if (_current() !== 'tvroom') return;
-    const u = _joinUrl();
+    const u = _joinUrl(), seats = Room.seats(), n = seats.length;
     $('tv-url').textContent = u.show;
     $('tv-url').title = u.href;
     $('tv-code').textContent = Room.code() || '····';
     _paintQr(u.href);
-    const seats = Room.seats();
     _rows($('tv-seats'), seats.map(s => s.name), null, seats.map(s => s.away));
-    // Click a player to take them out of the room (and everyone on their phone).
-    $('tv-seats').querySelectorAll('.st-row').forEach((row, i) => {
-        row.classList.add('tappable');
-        row.title = 'Click to remove from the room';
-        row.addEventListener('click', async () => {
-            const s = Room.seats()[i];
-            if (s && await Confirm.ask(`Remove ${s.name} from the room?`, 'REMOVE')) Room.remove(i);
-        });
-    });
-    // What kind of games: a panel above SPIN (built here, so a cached page has it).
-    let mixHost = $('tv-mix');
-    if (!mixHost) {
-        const panel = document.createElement('div');
-        panel.className = 'panel mix-panel';
-        panel.innerHTML = '<div class="panel-h bfont">What kind of games?</div><div id="tv-mix"></div>';
-        $('btn-tv-spin').before(panel);
-        mixHost = $('tv-mix');
-    }
-    Mix.paint(mixHost, _mix, _base(), _paint);
-    const dealt = _mix.filter(_base()).length;
-    $('btn-tv-spin').disabled = seats.length < 2 || !dealt;
-    $('btn-tv-end').hidden = !Room.totals().some(Boolean);
-    $('tv-hint').textContent = !dealt ? 'No game fits this mix: switch something on, or pick another mix.'
-        : seats.length < 2 ? 'Waiting for at least 2 players…' : `${seats.length} players in · ${dealt} games in the mix. Spin when you're ready!`;
+    // Twelve places, so it's plain there's room for more.
+    $('tv-seats').classList.add('many');
+    $('tv-seats').insertAdjacentHTML('beforeend', '<div class="st-empty" aria-hidden="true"></div>'.repeat(Math.max(0, Room.MAX_SEATS - n)));
+    $('tv-n').textContent = n ? `${n} IN` : 'WHO\'S IN?';
+    $('tv-cap').innerHTML = !n ? 'The first phone in is the <b>captain</b> and runs everything from there.'
+        : n < 2 ? _captainLine('is the captain. One more player and you can start!')
+        : _captainLine('is picking a game on their phone');
 }
 
-// ---- the wheel -------------------------------------------------------------------
-// A shared phone in the room keeps the memorable games off the wheel (Together.fairPool).
-// The TV's mix (Mix.js): which kind of games its wheel deals, kept on this device.
-const _mix = Mix.create('tv');
-// Every game the room could be dealt now: phone games, plus the games the TV runs itself when the room fits them (§13).
-// TV first: a game the TV can run for this room is dealt on the TV, and the
-// phones play their own copy only of the games the TV doesn't run (yet).
-const _onTv = type => (TvLive.fits ? TvLive.fits(type) : false);
-const _base = () => [...(TvLive.pool ? TvLive.pool() : []),
-    ...(Together.fairPool ? Together.fairPool(GAMES) : GAMES.slice()).filter(t => !_onTv(t))];
-function _pool() {
-    const games = _mix.filter(_base());
-    const left = games.filter(t => !_played.includes(t));
-    return Mix.balance(left.length ? left : games, _played[_played.length - 1]);
-}
-/** The games the wheel would deal from now (probes). */
-export const pool = () => _pool();
-
-// auto: start the wheel turning as soon as it's up (the captain's button).
-function spin(auto = false) {
-    DrinkCard.hide();
-    if (Room.seats().length < 2) return Toast.show('Need at least 2 players to spin.');
-    _show('wheel', false);
-    Wheel.open(type => {
-        if (_played.length >= _base().length) _played = [];
-        // A game the TV runs: on the big screen, the phones are touchpads. Room's RESULT paints the result.
-        if (_onTv(type)) {
-            _played.push(type);
-            return TvLive.play(type, r => { if (!r) { Toast.show('Couldn\'t start that one. Spin again!'); _show('tvroom', false); _paint(); } });
-        }
-        if (!Room.startRound(type)) { Toast.show('Need at least 2 players.'); _show('tvroom', false); return _paint(); }
-        _played.push(type);
-    }, _pool, () => `📺 ROUND ${_round ? _round.n + 1 : 1}`);
-    if (auto === true) requestAnimationFrame(() => $('btn-spin').click());
-}
-
-// The captain's one button.
-function _captain() {
-    const at = _current();
-    if (at === 'tvroom' || at === 'tvresult') return spin(true);
-    if (at !== 'wheel') return;
-    const play = $('btn-wheel-play');
-    if (!$('wheel-result').hidden && play && !play.disabled) play.click();
-    else if (!$('btn-spin').disabled) $('btn-spin').click();
-}
-
-// ---- round & result --------------------------------------------------------------
-function _paintRound(status) {
-    const r = _round;
+// ---- the intro: the film, what it is, what your thumb does, who's ready ---------------
+const _room = type => !!MG_INFO[type]?.room;
+function _paintIntro() {
+    const r = _round, n = Room.seats().length;
     _show('tvround', false);
     _paintRules();
-    $('tvr-round').textContent = `ROUND ${r.n}`;
-    $('tvr-icon').textContent = MG_INFO[r.type].icon;
-    $('tvr-title').textContent = MG_INFO[r.type].title;
-    $('tvr-desc').textContent = descOf(r.type);
-    $('tvr-status').textContent = status;
+    _raceBoard(false);
+    $('scr-tvround').classList.remove('playing');
+    Intro.paint($('tvr-intro'), r.type, { phones: !r.tv && !_room(r.type), big: true,
+        who: r.sat ? `${r.sat.map(i => Room.seats()[i]?.name).join(', ')} play this one. Everyone else watches.` : n > 2 ? `All ${n} of you play` : '' });
+    _paintFaces();
+    _paintReady(0, 0);
+}
+function _paintReady(k, n) {
+    if (_current() !== 'tvround') return;
+    _paintFaces();
+    $('tvr-status').innerHTML = n && k >= n ? 'HERE WE GO!' : 'TAP <b>I\'M READY</b> ON YOUR PHONE';
+}
+function _paintFaces() {
+    const ready = Room.readySeats?.() || [], sat = _round?.sat, seats = Room.seats();
+    $('tvr-faces').innerHTML = seats.map((s, i) => `<div class="ti-face${ready[i] ? ' on' : ''}${s.away ? ' away' : ''}${sat && !sat.includes(i) ? ' out' : ''}">` +
+        `<span class="st-dot" style="background:${NET_COLORS[i % NET_COLORS.length]}">${_dot(i, s.away)}</span><b>${esc(s.name)}</b></div>`).join('');
+}
+// Every phone is playing its own copy: the big screen says so, and who's finished.
+function _paintPhones(k = 0, n = 0) {
+    if (_current() !== 'tvround') return;
+    $('scr-tvround').classList.add('playing');
+    $('tvr-status').innerHTML = `🎮 LOOK AT YOUR PHONE!${n && k ? ` <small>${k} of ${n} finished</small>` : ''}`;
+    const late = new Set(_wait.map(w => w.replace(/ 💤$/, '')));
+    document.querySelectorAll('#tvr-faces .ti-face').forEach((f, i) => f.classList.toggle('on', !!n && !late.has(Room.seats()[i]?.name)));
 }
 
 function _places(scores) {
@@ -280,6 +352,7 @@ function _places(scores) {
     order.forEach((seat, k) => { place[seat] = k && scores[seat] === scores[order[k - 1]] ? place[order[k - 1]] : k; });
     return place;
 }
+const _orderOf = scores => { const o = []; scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a] || a - b).forEach((seat, k) => { o[seat] = k; }); return o; };
 
 // A time trial's racers report where they are (Room ghosts): the TV shows the
 // running order, finishers first by time, then by how far along.
@@ -304,35 +377,44 @@ function _raceBoard(on) {
 function _paintResult(r) {
     Biz.mark('finish');
     _raceBoard(false);
+    Intro.stop();
+    _round = null;
     _show('tvresult', false);
     _paintRules();
-    $('tvx-game').innerHTML = `${MG_INFO[r.type].icon} ${MG_INFO[r.type].title} · round ${r.n}`;
-    $('tvx-title').textContent = r.title ? r.title : r.winner < 0 ? 'A TIE!' : `${r.names[r.winner]} WINS!`;
-    const d = r.drinks;
+    $('tvx-game').textContent = `${MG_INFO[r.type].icon} ${MG_INFO[r.type].title}`;
+    $('tvx-title').textContent = r.title ? r.title : r.winner < 0 ? "IT'S A TIE!" : `${r.names[r.winner].toUpperCase()} WINS!`;
+    $('tvx-sub').textContent = 'The night so far';
+    const d = r.drinks, place = _places(r.totals);
     _rows($('tvx-rows'), r.names, {
-        place: _places(r.scores).map((p, i) => (r.sat && !r.sat.includes(i) ? '👀' : MEDALS[p] || p + 1)),
-        pts: r.totals.map((t, i) => `${t}<small>${r.live ? '' : `${r.scores[i]} pts · `}+${r.pay[i]}${d ? ` · 🍺 ${d.sips[i]}` : ''}</small>`),
+        order: _orderOf(r.totals),
+        place: place.map(p => MEDALS[p] || p + 1),
+        // The night's points, and what this round was worth. 👀: watched this one.
+        pts: r.totals.map((t, i) => `${t}<small>${r.sat && !r.sat.includes(i) ? '👀' : `+${r.pay[i]}`}${d ? ` · 🍺 ${d.sips[i]}` : ''}</small>`),
     });
+    $('tvx-cap').innerHTML = _captainLine('is picking the next game');
     const box = $('tvx-drinks');
     box.hidden = !d;
-    // The whole room sees the call, big, until the next spin.
-    if (d) showDrinks(r);
+    // The whole room sees the call, big, until the captain moves on.
     if (d) {
+        showDrinks(r);
         const drinkers = r.names.map((n, i) => (d.sips[i] ? `<div class="sip-row"><b>${esc(n)}</b> drinks <span class="bfont">${d.sips[i]}</span> ${d.sips[i] === 1 ? 'sip' : 'sips'}</div>` : '')).join('');
         box.innerHTML = `<div class="panel-h bfont">🍺 Drinks</div>${drinkers}<p>${drinkLine(r)}</p>`;
     }
+    _control();
 }
 
-function final() {
+function _final() {
     DrinkCard.hide();
+    _go('final');
     const names = Room.seats().map(s => s.name), totals = Room.totals();
     _show('tvresult', false);
     _paintRules();
     const best = Math.max(0, ...totals);
     const top = names.filter((_, i) => totals[i] === best);
     $('tvx-game').textContent = 'FINAL SCORES';
-    $('tvx-title').textContent = top.length === 1 ? `🏆 ${top[0]} IS THE CHAMP!` : '🏆 A SHARED CROWN!';
-    _rows($('tvx-rows'), names, { place: _places(totals).map(p => MEDALS[p] || p + 1), pts: totals.map(t => `${t}`) });
+    $('tvx-title').textContent = top.length === 1 ? `🏆 ${top[0].toUpperCase()} IS THE CHAMP!` : '🏆 A SHARED CROWN!';
+    $('tvx-sub').textContent = `${names.length} players`;
+    _rows($('tvx-rows'), names, { order: _orderOf(totals), place: _places(totals).map(p => MEDALS[p] || p + 1), pts: totals.map(t => `${t}`) });
     $('tvx-drinks').hidden = true;
-    Share.result(document.querySelector('#scr-tvresult .tv-side'), { title: 'CLAW Games on the TV', big: `${names.length} players, one champion`, recount: true });
+    $('tvx-cap').innerHTML = _captainLine('can keep going, or start a new night');
 }
