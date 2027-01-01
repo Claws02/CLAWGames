@@ -1,0 +1,16 @@
+ready after 66 s
+pictures 1080,1920, the game draws 540 960 2 1080x1920
+0 s of it after 70 s {"state":"play","foe":"oldsnarl","hp":1569,"size":0.98}
+1 s of it after 136 s {"state":"play","foe":"oldsnarl","hp":1557,"size":0.98}
+2 s of it after 199 s {"state":"play","foe":"oldsnarl","hp":1544,"size":0.98}
+3 s of it after 265 s {"state":"play","foe":"oldsnarl","hp":1533,"size":0.98}
+4 s of it after 324 s {"state":"play","foe":"oldsnarl","hp":1533,"size":0.98}
+5 s of it after 379 s {"state":"play","foe":"oldsnarl","hp":1529,"size":0.98}
+6 s of it after 434 s {"state":"play","foe":"oldsnarl","hp":1524,"size":0.98}
+7 s of it after 494 s {"state":"play","foe":"oldsnarl","hp":1524,"size":0.98}
+8 s of it after 556 s {"state":"play","foe":"oldsnarl","hp":1508,"size":0.98}
+9 s of it after 620 s {"state":"play","foe":"oldsnarl","hp":1496,"size":0.98}
+10 s of it after 684 s {"state":"play","foe":"oldsnarl","hp":1478,"size":0.98}
+11 s of it after 746 s {"state":"play","foe":"oldsnarl","hp":1468,"size":0.98}
+loudest 0.823
+done after 814 s
