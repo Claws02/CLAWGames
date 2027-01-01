@@ -1,17 +1,15 @@
 [
+ {"repo":"Claws02/Elemental","ref":"claude/elemental-game-design-os46tu","take":"elemental-great:air","look":"1"},
  {"repo":"Claws02/Elemental","ref":"claude/elemental-game-design-os46tu","take":"elemental-great:air:lava","look":"1"},
  {"repo":"Claws02/Elemental","ref":"claude/elemental-game-design-os46tu","take":"elemental-great:water","look":"1"},
  {"repo":"Claws02/Elemental","ref":"claude/elemental-game-design-os46tu","take":"elemental-great:earth","look":"1"},
  {"repo":"Claws02/Elemental","ref":"claude/elemental-game-design-os46tu","take":"elemental-great:fire","look":"1"},
- {"repo":"Claws02/Elemental","ref":"claude/elemental-game-design-os46tu","take":"elemental-fight:ffa","look":"1"},
- {"repo":"Claws02/CLAWGames","ref":"main","take":"potty:8:glider:6","look":"1"},
- {"repo":"Claws02/CLAWGames","ref":"main","take":"potty:4:turbo:5","look":"1"},
- {"repo":"Claws02/CLAWGames","ref":"main","take":"potty:3:monster:4","look":"1"},
- {"repo":"Claws02/CLAWGames","ref":"main","take":"hole","look":"1"},
- {"repo":"Claws02/CLAWGames","ref":"main","take":"parkour:b10","look":"1"},
- {"repo":"Claws02/CLAWGames","ref":"main","take":"parkour:j11","look":"1"},
- {"repo":"Claws02/CLAWRun","ref":"main","take":"snarlwood:fight","look":"1"},
- {"repo":"Claws02/CLAWRun","ref":"main","take":"snarlwood:snarl","look":"1"},
- {"repo":"Claws02/CLAWRun","ref":"main","take":"snarlwood:grow","look":"1"},
- {"repo":"Claws02/CLAWRun","ref":"main","take":"snarlwood:lull","look":"1"}
+ {"repo":"Claws02/CLAWGames","ref":"main","take":"potty:0:classic:3","look":"1","secs":"12"},
+ {"repo":"Claws02/CLAWGames","ref":"main","take":"potty:8:glider:6:2","look":"1","secs":"12"},
+ {"repo":"Claws02/CLAWGames","ref":"main","take":"potty:4:turbo:5:17","look":"1","secs":"10"},
+ {"repo":"Claws02/CLAWGames","ref":"main","take":"potty:3:monster:4:14","look":"1","secs":"14"},
+ {"repo":"Claws02/CLAWRun","ref":"main","take":"snarlwood:face","look":"1","secs":"5"},
+ {"repo":"Claws02/CLAWRun","ref":"main","take":"snarlwood:snarl","look":"1","secs":"16"},
+ {"repo":"Claws02/CLAWRun","ref":"main","take":"snarlwood:grow","look":"1","secs":"6"},
+ {"repo":"Claws02/CLAWRun","ref":"main","take":"snarlwood:lull","look":"1","secs":"12"}
 ]
