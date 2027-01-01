@@ -525,6 +525,8 @@ function _hostTick() {
     if (_tv) {
         // Is the captain still there? A locked phone stays linked for a while: only silence tells.
         const s = _seats[_capSeat()], c = _seats[_seatOf(_cap)];
+        // Only those two are asked, so only their silence means anything: a captain who passed it on can still stand in later.
+        for (const q of _seats) if (q !== s && q !== c) _pongAt.delete(q.peer);
         for (const q of new Set([s, c])) if (q && q.peer && !q.away) { if (!_pongAt.has(q.peer)) _pongAt.set(q.peer, _now()); _send(MSG.PING, { i: 0, t0: _now() }, q.peer); }
         if (_hat && _now() > _hat.until) answerHat(true);
         if (_mindCaptain()) _broadcastRoster();

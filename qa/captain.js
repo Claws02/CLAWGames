@@ -92,6 +92,23 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
     await tv.setViewportSize({ width: 820, height: 1180 }); await tv.waitForTimeout(300); await shot(tv, '03-intro-ipad-tall');
     const c3 = await cut(tv, 'scr-tvround'); check(!c3.length, `nor upright ${c3.join(' ')}`); await tv.setViewportSize({ width: 1180, height: 820 });
 
+    // Every game's card, on every size of big screen: nothing cut off.
+    const tight = [];
+    for (const [w, h] of [[1180, 820], [820, 1180], [1024, 690], [1366, 950], [1280, 720], [1920, 1080]]) {
+        await tv.setViewportSize({ width: w, height: h });
+        tight.push(...await tv.evaluate(async size => {
+            const [I, H, F] = await Promise.all(['Intro', 'HowTo', 'Films'].map(f => import(`/src/arcade/${f}.js`))), host = document.getElementById('tvr-intro'), bad = [];
+            for (const id of Object.keys(H.GAMES)) for (const phones of [false, true]) {
+                I.paint(host, id, { phones, big: true, who: phones ? '' : 'Maximilian, Christopher, Alexandra and Bernadette play this one. Everyone else watches.' }); I.stop();
+                const x = host.querySelector('.in-words'), t = host.querySelector('.in-title'), r = x.getBoundingClientRect(), f = host.querySelector('.in-film')?.getBoundingClientRect();
+                if (x.scrollHeight > x.clientHeight + 2 || t.scrollWidth > t.clientWidth + 2 || r.bottom > document.getElementById('tvr-status').getBoundingClientRect().top + 1 || (f && f.bottom > document.getElementById('tvr-status').getBoundingClientRect().top + 1) || parseFloat(getComputedStyle(x.querySelector('.in-what')).fontSize) < size * 0.018) bad.push(`${id}@${innerWidth}x${innerHeight} k=${x.style.getPropertyValue('--k')}`);
+            }
+            return bad;
+        }, h));
+    }
+    check(!tight.length, `every game's card fits on six sizes of screen ${tight.length} ${tight.slice(0, 8).join(' ')}`);
+    await tv.setViewportSize({ width: 1180, height: 820 });
+
     // ---- pick another instead ----
     await ann.click('#btn-nc-skip');
     check(await on(tv, 'tvroom', 8000) && await on(bob, 'room', 8000), 'PICK ANOTHER goes back to choosing, everywhere');

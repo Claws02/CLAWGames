@@ -32,13 +32,25 @@ export function paint(host, type, { phones = false, big = false, film = true, wh
     host.dataset.type = type;
     host.innerHTML =
         (f ? `<div class="in-film"><img class="in-still" src="${f.poster}" alt=""><span class="in-tag bfont">${f.players > 2 ? `${f.players} PLAYERS` : f.players === 2 ? 'TWO AT A TIME' : 'HOW IT LOOKS'}</span></div>` : '') +
-        `<div class="in-words"><div class="in-title bfont"><span class="in-ico">${info.icon}</span> ${esc(info.title)}</div>` +
+        `<div class="in-title bfont"><span class="in-ico">${info.icon}</span> ${esc(info.title)}</div><div class="in-words">` +
         `<p class="in-what">${esc(g.what)}</p>` +
         `<p class="in-win"><b class="bfont">🏆 WIN</b> <span>${esc(g.win)}</span></p>` +
         `<div class="in-ctl"><b class="bfont in-k">${big ? 'ON YOUR PHONE' : 'CONTROLS'}</b>${HowTo.rows(g.do)}</div>` +
         `${who ? `<p class="in-who">${esc(who)}</p>` : ''}</div>`;
+    _big = big ? host : null; _fit();
     if (f && moving()) _play(host.querySelector('.in-film'), f);
 }
+
+// The big screen never scrolls: three controls and a long line shrink together until they fit, whatever the screen.
+let _big = null;
+export function fit() { _fit(); }
+function _fit() {
+    const w = _big?.querySelector('.in-words');
+    if (!w || !w.clientHeight) return;
+    for (let k = 1; k >= 0.55; k -= 0.05) { w.style.setProperty('--k', k.toFixed(2)); if (w.scrollHeight <= w.clientHeight + 1) break; }
+}
+addEventListener('resize', () => requestAnimationFrame(_fit));
+document.fonts?.ready?.then(_fit);
 
 function _play(box, f) {
     const v = document.createElement('video');

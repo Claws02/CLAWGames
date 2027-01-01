@@ -398,12 +398,11 @@ function _paintRoom() {
     // With a big screen: a guest's phone says who they are and who's choosing, and that's all it needs to.
     const me = seats.find(s => s.me), cap = seats[Room.captainSeat()];
     const you = $('room-you');
-    you.hidden = !(tv && seated && me);
+    you.hidden = !(tv && seated && me) || captain;   // (the captain's panel says it all)
     if (me) {
         you.style.setProperty('--c', color(seats.indexOf(me)));
         $('room-you-name').textContent = `YOU'RE IN, ${seats.filter(s => s.me).map(s => s.name).join(' & ').toUpperCase()}`;
-        $('room-you-say').textContent = captain ? 'You run the room from here. Everyone else watches the big screen.'
-            : cap ? `👑 ${cap.name} is picking the game. Watch the big screen.` : 'Watch the big screen.';
+        $('room-you-say').textContent = cap ? `👑 ${cap.name} is picking the game. Watch the big screen.` : 'Watch the big screen.';
     }
     $('btn-room-hat').hidden = !(tv && seated && !captain);
     // The host's way to take somebody out: tap their row. (With a big screen it's in the captain's ⚙ ROOM.)

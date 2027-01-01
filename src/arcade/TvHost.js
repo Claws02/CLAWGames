@@ -316,13 +316,13 @@ function _paint() {
 // ---- the intro: the film, what it is, what your thumb does, who's ready ---------------
 const _room = type => !!MG_INFO[type]?.room;
 function _paintIntro() {
-    const r = _round, n = Room.seats().length;
+    const r = _round;
     _show('tvround', false);
     _paintRules();
     _raceBoard(false);
     $('scr-tvround').classList.remove('playing');
     Intro.paint($('tvr-intro'), r.type, { phones: !r.tv && !_room(r.type), big: true,
-        who: r.sat ? `${r.sat.map(i => Room.seats()[i]?.name).join(', ')} play this one. Everyone else watches.` : n > 2 ? `All ${n} of you play` : '' });
+        who: r.sat ? `${r.sat.map(i => Room.seats()[i]?.name).join(', ')} play this one. Everyone else watches.` : '' });
     _paintFaces();
     _paintReady(0, 0);
 }
@@ -339,7 +339,7 @@ function _paintFaces() {
 // Every phone is playing its own copy: the big screen says so, and who's finished.
 function _paintPhones(k = 0, n = 0) {
     if (_current() !== 'tvround') return;
-    $('scr-tvround').classList.add('playing');
+    if (!$('scr-tvround').classList.contains('playing')) { $('scr-tvround').classList.add('playing'); Intro.fit(); }
     $('tvr-status').innerHTML = `🎮 LOOK AT YOUR PHONE!${n && k ? ` <small>${k} of ${n} finished</small>` : ''}`;
     const late = new Set(_wait.map(w => w.replace(/ 💤$/, '')));
     document.querySelectorAll('#tvr-faces .ti-face').forEach((f, i) => f.classList.toggle('on', !!n && !late.has(Room.seats()[i]?.name)));
