@@ -122,10 +122,11 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
     const tag = () => tv.evaluate(async () => { const s = (await import('/src/claw-core/minigames/TagYoureIt.js'))._debugState(); return { phase: s.phase, clock: s.clock, at: [s.figs[1].x, s.figs[1].z] }; }).catch(() => ({ clock: 0, at: [0, 0] }));
     check(await until(tv, () => document.body.classList.contains('tv-live'), null, 15000), 'the game is on the iPad');
     await until(tv, () => !!document.querySelector('.mg-seat-tile.ready'), null, 15000); await thumb('pointerdown', 0.5, 0.5); await thumb('pointermove', 0.5, 0.55);
-    await until(tv, () => window.__claw.state.mgActive, null, 15000); await tv.waitForTimeout(1500); const from = await tag(); let to = from;
-    // By the game's own clock: thirteen pages on one machine draw slowly.
-    for (let i = 0; i < 60 && !(to.clock > 1.5); i++) { await thumb('pointermove', 0.5 + 0.3 * Math.cos(i / 4), 0.5 + 0.2 * Math.sin(i / 4)); await tv.waitForTimeout(500); to = await tag(); }
-    check(to.clock > 0 && Math.hypot(to.at[0] - from.at[0], to.at[1] - from.at[1]) > 0.3, `a thumb held down since 3-2-1 steers as soon as it starts (${from.at} → ${to.at}, ${to.clock} s in)`);
+    await until(tv, () => window.__claw.state.mgActive, null, 15000); await tv.setViewportSize({ width: 590, height: 410 }); await tv.bringToFront(); await tv.waitForTimeout(1500); const from = await tag(); let to = from;
+    // By the game's own clock: thirteen pages on one machine draw slowly (and a small screen faster).
+    for (let i = 0; i < 120 && !(to.clock > 1.2); i++) { await thumb('pointermove', 0.5 + 0.3 * Math.cos(i / 4), 0.5 + 0.2 * Math.sin(i / 4)); await tv.waitForTimeout(500); to = await tag(); }
+    check(to.clock > 0 && Math.hypot(to.at[0] - from.at[0], to.at[1] - from.at[1]) > 0.3, `a thumb held down since 3-2-1 steers as soon as it starts (${from.at} → ${to.at}, ${to.clock} s in, ${to.phase})`);
+    await tv.setViewportSize({ width: 1180, height: 820 }); await tv.waitForTimeout(1500);
     await shot(tv, '04-play-ipad'); await shot(ann, '04-play-captain'); await shot(bob, '04-play-phone');
     check(await ann.isVisible('#btn-cap') && !await bob.isVisible('#btn-cap'), 'the captain has a 👑 while it\'s on; nobody else does');
     await ann.click('#btn-cap'); await ann.waitForTimeout(300); await shot(ann, '05-sheet-captain');
