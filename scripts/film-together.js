@@ -24,6 +24,8 @@ const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'assets', 'films'
 const BASE = process.env.QA_BASE || 'http://127.0.0.1:8140/index.html';
 const W = 1280, H = 720, FPS = 20, SECS = +(process.env.FILM_SECS || 7);
 const arg = k => (process.argv.find(a => a.startsWith(`--${k}=`)) || '').split('=')[1] || '';
+// White lettering on the dark colours, as the game does (claw-core's Ink.js).
+const ink = c => { const [r, g, b] = [1, 3, 5].map(k => (parseInt(c.slice(k, k + 2), 16) / 255) ** 2.2); return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18 ? ';color:#fff' : ''; };
 const NAMES = ['Ann', 'Bob', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo', 'Kit', 'Lu'];
 
 // How long into play the film starts (seconds of the game's own time). Most games: 2.5.
@@ -146,7 +148,7 @@ async function phones(browser, type) {
         div{width:${PW * k}px;height:${PH * k}px;border:5px solid #2b1240;border-radius:20px;overflow:hidden;background:#2b1240;position:relative;box-sizing:content-box}
         iframe{border:0;width:${PW}px;height:${PH}px;transform:scale(${k});transform-origin:0 0}
         b{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);padding:1px 12px;border-radius:99px;border:3px solid #2b1240;font:900 17px Nunito,sans-serif;color:#2b1240}</style>` +
-        NAMES.map((m, i) => `<div><iframe src="${BASE}"></iframe><b style="background:${colors[i]}">${m}</b></div>`).join(''));
+        NAMES.map((m, i) => `<div><iframe src="${BASE}"></iframe><b style="background:${colors[i]}${ink(colors[i])}">${m}</b></div>`).join(''));
     const kids = () => p.frames().filter(f => f !== p.mainFrame());
     for (const f of kids()) await f.waitForFunction(() => !!window.__claw, null, { timeout: 90000 });
     await hold(ctx, p);
@@ -197,6 +199,7 @@ async function room(browser, type) {
     await tv.waitForFunction(() => /^[A-Z0-9]{4}$/.test(document.getElementById('tv-code').textContent)); const code = await tv.textContent('#tv-code');
     for (const name of NAMES) { const p = await boot(ctx, url.replace('?net=local', `?join=${code}&net=local`), 390, 844); await p.fill('#net-name', name); await p.click('#btn-net-join'); ps.push(p); }
     await tv.waitForFunction(() => import('./src/net/Room.js').then(R => R.seats().length === 12), null, { timeout: 60000, polling: 250 });
+    await tv.waitForFunction(() => !document.querySelector('[data-face]'), null, { timeout: 90000, polling: 500 }).catch(() => {});   // everybody's face is drawn
     await tv.waitForTimeout(1500);
     await tv.evaluate(t => import('./src/net/Room.js').then(R => R.startRound(t) && R.startNow()), type);
     await tv.waitForSelector('#live-tv', { timeout: 30000 });

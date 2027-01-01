@@ -65,7 +65,7 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
     await bob.reload(); await bob.waitForFunction(() => !!window.__claw); await until(bob, () => { const r = document.getElementById('scr-room'); return r && !r.hidden; }, null, 20000); await bob.waitForTimeout(1500);
     const back = (await seats(tv))[1]; check(back.char === 'duck' && back.hue === 10 && !(await bob.$('#look-sheet')), `after a reload Bob is still the brown duck, and isn't asked again (${back.char}/${back.hue})`);
     // In a game: the TV's players wear it, the pad says it.
-    for (const type of (process.env.QA_GAMES || 'tag,rooftop').split(',')) {
+    for (const type of (process.env.QA_GAMES || 'tag,bumpercars').split(',')) {
         await ann.click(`#room-games .card[data-type="${type}"]`);
         await until(tv, () => !document.getElementById('scr-tvround').hidden); await tv.waitForTimeout(900); await shot(tv, `4-intro-${type}`);
         for (const p of phones) await p.evaluate(() => document.getElementById('btn-nc-ready').click());
