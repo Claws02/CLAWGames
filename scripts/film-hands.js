@@ -15,7 +15,7 @@ const HANDS = {
     'RhythmForge.js': js => must(js, '_isBot && _activePlayer === 1', '_isBot'),
     'Yatzy.js': js => must(must(js, '_isBot && _turn === 1', '_isBot'), '_cards[1]', '_cards[_turn]'),
     'AnimalStack.js': js => must(js, '_isBot && _turn === 1', '_isBot'),
-    'TankClash.js': js => mirror(must(must(must(must(js, 'if (isBot) _botTick();', 'if (isBot) { _wander0 = new THREE.Vector3(5, 0, 6); _botTick(); _botTick0(); }'), 'let _botWanderTarget = null;', 'let _botWanderTarget = null, _wander0 = null;'), /\*0\.85 \+ (_\w+\.[xz])\*0\.15/g, '*0.2 + $1*0.8'), 'Math.random() < 0.2 ||', 'Math.random() < 0.05 ||'), '_botTick',
+    'TankClash.js': js => mirror(must(must(must(must(must(js, 'if (isBot) _botTick();', 'if (isBot) { _wander0 = new THREE.Vector3(5, 0, 6); _botTick(); _botTick0(); }'), 'let _botWanderTarget = null;', 'let _botWanderTarget = null, _wander0 = null;'), /\*0\.85 \+ (_\w+\.[xz])\*0\.15/g, '*0.2 + $1*0.8'), 'Math.random() < 0.2 ||', 'Math.random() < 0.05 ||'), 'if (los) {', 'if (los && Math.random() < 0.35) {'), '_botTick',
         [['(_botWanderTarget)', '(_wander0)'], [/_botWanderTarget/g, '_wander0'], [/(_tanks|_hp|_input|_lastFire)\[([01])\]/g, (m, a, n) => `${a}[${1 - n}]`], ['_fire(1)', '_fire(0)']]),
     'ClearOut.js': js => mirror(must(must(js, 'if (_isBot) _botUpdate(dt);', 'if (_isBot) { _botUpdate(dt); _botUpdate0(dt); }'), 'let _botCd = 1.0;', 'let _botCd = 1.0, _botCd0 = 1.3;'), '_botUpdate',
         [['_botCd', '_botCd0'], ['_aim[1]', '_aim[0]'], ['d.y < _H / 2', 'd.y > _H / 2'], ['_H / 2 + _R * 5', '_H / 2 - _R * 5']]),

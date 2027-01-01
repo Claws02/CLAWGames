@@ -162,6 +162,7 @@ export function play(type, onDone, { force = false, on = null } = {}) {
     document.body.classList.toggle('tv-straight', !!on);   // the intro was Together's: claw-core's own card stays out of sight
     if (_on.board) _cursors(seats);
     $('arcade').hidden = true;
+    _fixed = new Set($('minigame-layer').children);
     MinigameManager.triggerStandalone(type, false, n, {
         bots: seats.map(() => false),
         onComplete: (winnerId, standings) => _end(winnerId, standings),
@@ -435,7 +436,13 @@ function _deliver(on, seat, k, x, y, a, f) {
 // A thumb already down when the game starts (everybody's is, during 3-2-1) landed on the countdown, and the game
 // never heard of it: steering did nothing until you let go and pressed again. At GO, press it again for them.
 // Only for thumbs that steer or hold: a resting thumb must not fire the gun in High Noon.
-const _inGame = el => !!state.mgActive && el.isConnected && !el.closest?.('#mg-ready-board');
+// The game's own screen is there a moment after GO: a child of the layer that wasn't there before the round.
+let _fixed = new Set();
+const _inGame = el => {
+    const L = $('minigame-layer');
+    while (el && el.parentElement !== L) el = el.parentElement;
+    return !!state.mgActive && !!el && !_fixed.has(el) && el.id !== 'mg-ready-board' && el.id !== 'mg-load-cover';
+};
 setInterval(() => {
     const on = _on;
     if (!on || !on.soon.size || on.board || !state.mgActive || !['thumb', 'dual'].includes(MG_PROFILE[on.type]?.control)) return;

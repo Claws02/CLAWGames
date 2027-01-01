@@ -27,7 +27,7 @@ const arg = k => (process.argv.find(a => a.startsWith(`--${k}=`)) || '').split('
 const NAMES = ['Ann', 'Bob', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo', 'Kit', 'Lu'];
 
 // How long into play the film starts (seconds of the game's own time). Most games: 2.5.
-const DELAY = { fourinarow: 9, memorymatch: 5, animalstack: 14, brainrot: 8, yatzy: 4, rhythmforge: 4, tankclash: 1.5 };
+const DELAY = { fourinarow: 9, memorymatch: 5, animalstack: 14, brainrot: 8, yatzy: 4, rhythmforge: 4, tankclash: 0.4 };
 // Boards drawn at a set size, lost in the middle of a big picture: film the middle of it.
 const CLOSE = { pig: 0.72, mancala: 0.6, liarsdice: 0.72, codebreaker: 0.7 };
 // Games held sideways, also by a phone on its own.

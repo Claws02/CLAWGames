@@ -455,8 +455,8 @@ function _onHello(m, peer) {
     }
     const want = _list(m.names || m.name), chars = _charList(m.chars, want.length);
     // A phone whose tab was closed comes back as a stranger with the same names: if those players have dropped
-    // off, it's them. (The captain's phone running out of battery is a captain who should get the job back.)
-    const gone = _seats.filter(s => s.away && !s.bye && s.peer !== SELF && !_banned.has(s.pid)), key = l => l.map(n => n.toLowerCase()).sort().join('\n');
+    // off (or it's the captain, silent so long that somebody is standing in), it's them. (The captain's phone running out of battery is a captain who should get the job back.)
+    const gone = _seats.filter(s => (s.away || (s.pid === _cap && _acting && !_here(_cap))) && !s.bye && s.peer !== SELF && !_banned.has(s.pid)), key = l => l.map(n => n.toLowerCase()).sort().join('\n');
     const old = want.length && gone.map(s => s.pid).find(p => key(_seats.filter(s => s.pid === p).map(s => s.name)) === key(want));
     if (old) {
         _seats.forEach(s => { if (s.pid === old) s.pid = pid; });
