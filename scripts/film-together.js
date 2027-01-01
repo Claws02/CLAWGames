@@ -28,8 +28,8 @@ const NAMES = ['Ann', 'Bob', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo
 
 // How long into play the film starts (seconds of the game's own time). Most games: 2.5.
 const DELAY = { fourinarow: 9, memorymatch: 5, animalstack: 14, brainrot: 8, yatzy: 4, rhythmforge: 4, tankclash: 1.5 };
-// Boards drawn at a set size, lost in the middle of a big picture: film them on a smaller screen, closer up.
-const CLOSE = new Set(['pig', 'mancala', 'liarsdice', 'codebreaker', 'shutbox']);
+// Boards drawn at a set size, lost in the middle of a big picture: film the middle of it.
+const CLOSE = { pig: 0.72, mancala: 0.6, liarsdice: 0.72, codebreaker: 0.7 };
 // Games held sideways, also by a phone on its own.
 const WIDE = new Set(['balloonpump', 'pancakes']);
 
@@ -65,13 +65,13 @@ function small(name) {
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', path.join(OUT, `${name}.jpg`), '-vf', 'scale=384:216:flags=lanczos', '-q:v', '6', path.join(OUT, 'small', `${name}.jpg`)]);
 }
 
-async function shootFilm(ctx, page, name, players) {
+async function shootFilm(ctx, page, name, players, z = 1) {
     const dir = path.join(TMP, name); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
     const step = 1000 / FPS; let best = { n: 0, size: 0 };
     for (let i = 0; i < SECS * FPS; i++) {
         await ctx.clock.runFor(step);
         for (const f of page.frames()) await f.evaluate(HOLD, step).catch(() => {});
-        const b = await page.screenshot({ type: 'jpeg', quality: 92 });
+        const b = await page.screenshot({ type: 'jpeg', quality: 92, ...(z < 1 ? { clip: { x: W * (1 - z) / 2, y: H * (1 - z) / 2, width: W * z, height: H * z } } : {}) });
         fs.writeFileSync(path.join(dir, `${String(i).padStart(4, '0')}.jpg`), b);
         if (i > FPS && b.length > best.size) best = { n: i, size: b.length };
     }
@@ -92,10 +92,10 @@ const boot = async (ctx, url, w = W, h = H) => { const p = await ctx.newPage(); 
 
 // ---- the big screen ---------------------------------------------------------------
 async function tv(browser, type, n) {
-    const z = CLOSE.has(type) ? 0.75 : 1, ctx = await browser.newContext({ viewport: { width: W * z, height: H * z }, deviceScaleFactor: 1 / z });
+    const z = CLOSE[type] || 1, ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 / z });
     await ctx.clock.install();
     await ctx.route('**/src/**/*.js', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: HANDS.tv(r.request().url(), await res.text()) }); });
-    const p = await boot(ctx, BASE, W * z, H * z);
+    const p = await boot(ctx, BASE);
     await p.evaluate(async ([type, n, names, self]) => {
         const at = f => import(`/src/${f}`);
         const [Layout, AS, MM, Chars, Together, Modes, Secret] = await Promise.all(['claw-core/config/MinigameLayout.js', 'host/ArcadeState.js', 'claw-core/minigames/MinigameManager.js', 'arcade/Characters.js', 'arcade/Together.js', 'arcade/TvModes.js', 'games/board/Secret.js'].map(at));
@@ -126,7 +126,7 @@ async function tv(browser, type, n) {
     if (!await p.evaluate(() => window.__claw.state.mgActive)) throw new Error('never started');
     await hold(ctx, p);
     await settle(ctx, (DELAY[type] ?? 2.5) * 1000);
-    const size = await shootFilm(ctx, p, type, n);
+    const size = await shootFilm(ctx, p, type, n, z);
     await ctx.close();
     return size;
 }
@@ -177,6 +177,7 @@ async function phones(browser, type) {
             const up = ['2', '3', '4', '5', '6', '7'].includes(m[1]) || (m[1] === '8' && i % 2), b = bs.find(x => x.textContent.includes(up ? 'HIGHER' : 'LOWER')), r = b.getBoundingClientRect(), o = { bubbles: true, cancelable: true, pointerId: 3, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
             for (const e of ['pointerdown', 'pointerup']) b.dispatchEvent(new PointerEvent(e, o)); b.click();
         }, 300), 0;
+        if (type === 'shellgame') return;      // its bot plays
         let t = i * 90;
         setInterval(() => { if ((t += 120) % (700 + i * 40) > 120) return; const L = document.getElementById('minigame-layer'); if (!L) return; const bs = [...L.querySelectorAll('button')].filter(b => b.offsetParent && !b.disabled); const el = bs.length ? bs[Math.floor(Math.random() * bs.length)] : null; if (!el) return; const r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, pointerId: 3, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }; for (const e of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(e, o)); el.click(); }, 120);
     }, [type, i, NAMES])));

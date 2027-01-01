@@ -151,7 +151,7 @@ export function play(type, onDone, { force = false, on = null } = {}) {
         const c = colors[sat[i]];
         if ((turn || i >= 4) && c) { p.hex = c; p.color = parseInt(c.slice(1), 16); }
     });
-    _on = { type, n, sat, done: false, targets: new Map(), down: new Map(), onDone, launched: false, early: new Set(on ? seats.map((_, i) => i) : []),
+    _on = { type, n, sat, done: false, targets: new Map(), down: new Map(), soon: new Set(), onDone, launched: false, early: new Set(on ? seats.map((_, i) => i) : []),
             board: BOARD.has(type), quiz: QUIZ.has(type), relay: RELAY.has(type), keys: new Map(), drag: MG_PROFILE[type]?.control === 'thumb', last: new Map() };
     Turn.clear();
     // A turn: say on the TV who's up (their phones turn into pads; the rest are told to watch).
@@ -422,15 +422,32 @@ function _deliver(on, seat, k, x, y, a, f) {
         if (!el) return;
         on.targets.set(key, el);
         on.down.set(key, p);
+        _inGame(el) ? on.soon.delete(key) : on.soon.add(key);
         _fire(el, 'pointerdown', key, p);
     } else {
         const el = on.targets.get(key);
         if (!el) return;
         on.down.set(key, p);
         _fire(el, k === 'up' ? 'pointerup' : 'pointermove', key, p);
-        if (k === 'up') on.targets.delete(key);
+        if (k === 'up') { on.targets.delete(key); on.soon.delete(key); }
     }
 }
+// A thumb already down when the game starts (everybody's is, during 3-2-1) landed on the countdown, and the game
+// never heard of it: steering did nothing until you let go and pressed again. At GO, press it again for them.
+// Only for thumbs that steer or hold: a resting thumb must not fire the gun in High Noon.
+const _inGame = el => !!state.mgActive && el.isConnected && !el.closest?.('#mg-ready-board');
+setInterval(() => {
+    const on = _on;
+    if (!on || !on.soon.size || on.board || !state.mgActive || !['thumb', 'dual'].includes(MG_PROFILE[on.type]?.control)) return;
+    [...on.soon].forEach(key => {
+        const p = on.down.get(key), el = p && document.elementFromPoint(p.x, p.y);
+        if (!el || !_inGame(el)) return;
+        on.soon.delete(key);
+        _fire(on.targets.get(key), 'pointerup', key, p);
+        on.targets.set(key, el);
+        _fire(el, 'pointerdown', key, p);
+    });
+}, 60);
 
 export function init() {
     Room.on('pad', (seat, k, x, y, a, f) => pad(seat, k, x, y, a, f));

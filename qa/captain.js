@@ -117,7 +117,14 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
     await ann.click('#room-games .card[data-type="tag"]'); await on(ann, 'netcard', 8000);
     await ready(phones);
     check(await atIs(tv, 'play', 15000) && await until(bob, () => !!document.querySelector('.pad.ready'), null, 15000), 'everybody ready: it starts by itself, with the pads up and no second READY');
-    check(await until(tv, () => document.body.classList.contains('tv-live'), null, 15000), 'the game is on the iPad'); await tv.waitForTimeout(9000);
+    // Bob's thumb is down from 3-2-1 on, and stays down, as real ones do.
+    const thumb = (k, x, y) => bob.evaluate(([k, x, y]) => { const el = document.querySelector('.pad'), r = el.getBoundingClientRect(); el.dispatchEvent(new PointerEvent(k, { bubbles: true, cancelable: true, pointerId: 9, clientX: r.left + r.width * x, clientY: r.top + r.height * y })); }, [k, x, y]);
+    const at = () => tv.evaluate(async () => { const s = (await import('/src/claw-core/minigames/TagYoureIt.js'))._debugState(), f = (s.figs || s.players || [])[1]; return f ? [f.x, f.z] : null; }).catch(() => null);
+    check(await until(tv, () => document.body.classList.contains('tv-live'), null, 15000), 'the game is on the iPad');
+    await until(tv, () => !!document.querySelector('.mg-seat-tile.ready'), null, 15000); await thumb('pointerdown', 0.5, 0.5); await thumb('pointermove', 0.5, 0.55);
+    await until(tv, () => window.__claw.state.mgActive, null, 15000); await tv.waitForTimeout(800); const from = await at();
+    for (let i = 0; i < 12; i++) { await thumb('pointermove', 0.5 + 0.3 * Math.cos(i / 4), 0.5 + 0.2 * Math.sin(i / 4)); await tv.waitForTimeout(600); }
+    const to = await at(); check(!!from && !!to && Math.hypot(to[0] - from[0], to[1] - from[1]) > 0.5, `a thumb held down since 3-2-1 steers as soon as it starts (${from} → ${to})`);
     await shot(tv, '04-play-ipad'); await shot(ann, '04-play-captain'); await shot(bob, '04-play-phone');
     check(await ann.isVisible('#btn-cap') && !await bob.isVisible('#btn-cap'), 'the captain has a 👑 while it\'s on; nobody else does');
     await ann.click('#btn-cap'); await ann.waitForTimeout(300); await shot(ann, '05-sheet-captain');
