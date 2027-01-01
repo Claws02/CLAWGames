@@ -88,6 +88,7 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
     check(await ann.isVisible('#nc-captain') && !await bob.isVisible('#nc-captain'), 'only the captain can start it or pick another');
     await ready(phones.slice(1, 6)); await tv.waitForTimeout(700);
     await shot(tv, '03-intro-ipad'); await shot(ann, '03-intro-captain'); await shot(bob, '03-intro-phone');
+    check(await tv.evaluate(() => { const w = document.querySelector('#tvr-intro .in-words'); return w.scrollHeight <= w.clientHeight + 2; }), 'the words all show');
     const c2 = await cut(tv, 'scr-tvround'); check(!c2.length, `nothing is cut off on the card ${c2.join(' ')}`);
     await tv.setViewportSize({ width: 820, height: 1180 }); await tv.waitForTimeout(300); await shot(tv, '03-intro-ipad-tall');
     const c3 = await cut(tv, 'scr-tvround'); check(!c3.length, `nor upright ${c3.join(' ')}`); await tv.setViewportSize({ width: 1180, height: 820 });
@@ -101,6 +102,7 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
             for (const id of Object.keys(H.GAMES)) for (const phones of [false, true]) {
                 I.paint(host, id, { phones, big: true, who: phones ? '' : 'Maximilian, Christopher, Alexandra and Bernadette play this one. Everyone else watches.' }); I.stop();
                 const x = host.querySelector('.in-words'), t = host.querySelector('.in-title'), r = x.getBoundingClientRect(), f = host.querySelector('.in-film')?.getBoundingClientRect();
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
                 if (x.scrollHeight > x.clientHeight + 2 || t.scrollWidth > t.clientWidth + 2 || r.bottom > document.getElementById('tvr-status').getBoundingClientRect().top + 1 || (f && f.bottom > document.getElementById('tvr-status').getBoundingClientRect().top + 1) || parseFloat(getComputedStyle(x.querySelector('.in-what')).fontSize) < size * 0.018) bad.push(`${id}@${innerWidth}x${innerHeight} k=${x.style.getPropertyValue('--k')}`);
             }
             return bad;

@@ -37,7 +37,7 @@ export function paint(host, type, { phones = false, big = false, film = true, wh
         `<p class="in-win"><b class="bfont">🏆 WIN</b> <span>${esc(g.win)}</span></p>` +
         `<div class="in-ctl"><b class="bfont in-k">${big ? 'ON YOUR PHONE' : 'CONTROLS'}</b>${HowTo.rows(g.do)}</div>` +
         `${who ? `<p class="in-who">${esc(who)}</p>` : ''}</div>`;
-    _big = big ? host : null; _fit();
+    _big = big ? host : null; if (big) _room?.observe(host); _fit();
     if (f && moving()) _play(host.querySelector('.in-film'), f);
 }
 
@@ -49,7 +49,8 @@ function _fit() {
     if (!w || !w.clientHeight) return;
     for (let k = 1; k >= 0.55; k -= 0.05) { w.style.setProperty('--k', k.toFixed(2)); if (w.scrollHeight <= w.clientHeight + 1) break; }
 }
-addEventListener('resize', () => requestAnimationFrame(_fit));
+// Its room changes as names and the READY line come in under it, and when the screen turns.
+const _room = typeof ResizeObserver === 'function' ? new ResizeObserver(() => _fit()) : null;
 document.fonts?.ready?.then(_fit);
 
 function _play(box, f) {

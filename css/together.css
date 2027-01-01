@@ -109,6 +109,7 @@ body.tv .tv-screen .st-pts small { display: inline; font-size: .6em; white-space
 body.tv .drink-wrap .drink-ok { display: none; }      /* the captain's phone moves it on */
 
 /* The card before a round, and while every phone plays its own copy. */
+#scr-tvround > .back { position: absolute; z-index: 2; top: calc(env(safe-area-inset-top) + 1.6 * var(--u)); left: calc(env(safe-area-inset-left) + 2.4 * var(--u)); }
 .intro.big { display: grid; grid-template: "title title" auto "film words" minmax(0, 1fr) / 1.45fr 1fr; gap: calc(1.4 * var(--u)) calc(2 * var(--u)); flex: 1; }
 .intro.big .in-title { grid-area: title; font-size: calc(6 * var(--u)); padding-left: calc(64px + 1 * var(--u)); white-space: nowrap; color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--ink); }
 .intro.big .in-ico { -webkit-text-stroke: 0; text-shadow: none; }
@@ -197,6 +198,7 @@ body.tv-live #mg-neutral.idle { visibility: hidden; }
 #scr-room.with-tv .room-you { order: -2; }
 .cap-slot:empty, .cap-slot:has(> [hidden]:only-child) { display: none; }
 #scr-netcard .wheel-result { width: 100%; max-width: 620px; gap: 14px; }
+#scr-netcard #nc-round { margin-bottom: 6px; }
 #scr-netcard #btn-nc-ready { width: 100%; min-height: 64px; font-size: 34px; margin-top: 4px; }
 #scr-netcard #nc-wait { margin: 4px 0 0; }
 .nc-captain { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; border-top: 3px dashed rgba(43, 18, 64, .3); padding-top: 12px; }
