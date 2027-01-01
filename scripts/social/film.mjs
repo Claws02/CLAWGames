@@ -11,8 +11,8 @@ import { chromium } from 'playwright'; import fs from 'node:fs'; import path fro
 const [, , spec, outDir = 'out'] = process.argv, [name, ...args] = spec.split(':'), LOOK = process.env.LOOK === '1', BASE = process.env.BASE || 'http://127.0.0.1:8150/', here = path.dirname(new URL(import.meta.url).pathname);
 const take = (await import(`./takes/${name}.mjs`)).default, FPS = LOOK ? 10 : take.fps || 30, W = 540, H = 960, secs = +(process.env.SECS || take.secs), id = [name, ...args].join('-') + (LOOK ? '-look' : '');
 fs.mkdirSync(outDir, { recursive: true }); const log = []; const say = s => { console.log(s); log.push(s); };
-const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: LOOK ? 0.75 : 2, hasTouch: true, isMobile: true }), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page); page.setDefaultTimeout(120000), DPR = LOOK ? 0.75 : 2;
+const DPR = LOOK ? 0.75 : 2, browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR, hasTouch: true, isMobile: true }), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page); page.setDefaultTimeout(120000);
 // (A picture is taken at the sharpness its own session asked for, and the page is left at that: so this one asks too.)
 await cdp.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: DPR, mobile: true });
 page.on('console', m => { if (m.type() === 'error') say('console: ' + m.text().slice(0, 300)); }); page.on('pageerror', e => say('page: ' + String(e.stack || e).slice(0, 500)));
@@ -49,6 +49,6 @@ try {
     ff.stdin.end(); await new Promise(r => ff.on('close', r));
     const a = await page.evaluate(s => window.film.heard(s), n / FPS), pcm = path.join(outDir, `${id}.pcm`); fs.writeFileSync(pcm, Buffer.from(a.pcm, 'base64')); say(`loudest ${a.top.toFixed(3)}`);
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', pcm, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', file]); fs.unlinkSync(raw); fs.unlinkSync(pcm);
-} catch (e) { bad = 1; say('STOPPED ' + String(e.stack || e).slice(0, 900)); await page.screenshot({ path: path.join(outDir, `${id}-stopped.png`) }).catch(() => {}); }
+} catch (e) { bad = 1; fs.rmSync(path.join(outDir, `${id}.v.mp4`), { force: true }); say('STOPPED ' + String(e.stack || e).slice(0, 900)); await page.screenshot({ path: path.join(outDir, `${id}-stopped.png`) }).catch(() => {}); }
 for (const e of await page.evaluate(() => window.film.errors).catch(() => [])) say('in the game: ' + e);
 say(`done after ${clock()}`); fs.writeFileSync(path.join(outDir, `${id}.txt`), log.join('\n') + '\n'); await browser.close(); process.exit(bad);
