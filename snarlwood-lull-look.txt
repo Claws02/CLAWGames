@@ -1,21 +1,15 @@
-ready after 13 s
-0 s of it after 14 s {"state":"play","foe":"lull","hp":4223,"size":1.2}
-1 s of it after 22 s {"state":"play","foe":"lull","hp":4196,"size":1.2}
-2 s of it after 28 s {"state":"play","foe":"lull","hp":4188,"size":1.2}
-3 s of it after 34 s {"state":"play","foe":"lull","hp":4143,"size":1.2}
-4 s of it after 40 s {"state":"play","foe":"lull","hp":4143,"size":1.2}
-5 s of it after 46 s {"state":"play","foe":"lull","hp":4057,"size":1.2}
-6 s of it after 52 s {"state":"play","foe":"lull","hp":4009,"size":1.2}
-7 s of it after 58 s {"state":"play","foe":"lull","hp":3976,"size":1.2}
-8 s of it after 65 s {"state":"play","foe":"lull","hp":3910,"size":1.2}
-9 s of it after 70 s {"state":"play","foe":"lull","hp":3894,"size":1.2}
-10 s of it after 76 s {"state":"play","foe":"lull","hp":3881,"size":1.2}
-11 s of it after 82 s {"state":"play","foe":"lull","hp":3809,"size":1.2}
-12 s of it after 88 s {"state":"play","foe":"lull","hp":3780,"size":1.2}
-13 s of it after 94 s {"state":"play","foe":"lull","hp":3764,"size":1.2}
-14 s of it after 100 s {"state":"play","foe":"lull","hp":3747,"size":1.2}
-15 s of it after 105 s {"state":"play","foe":"lull","hp":3683,"size":1.2}
-16 s of it after 111 s {"state":"play","foe":"lull","hp":3656,"size":1.2}
-17 s of it after 117 s {"state":"play","foe":"lull","hp":3608,"size":1.2}
-loudest 1.331
-done after 124 s
+ready after 24 s
+0 s of it after 25 s {"state":"play","foe":"lull","hp":4214,"size":1.2}
+1 s of it after 36 s {"state":"play","foe":"lull","hp":4181,"size":1.2}
+2 s of it after 45 s {"state":"play","foe":"lull","hp":4181,"size":1.2}
+3 s of it after 55 s {"state":"play","foe":"lull","hp":4101,"size":1.2}
+4 s of it after 65 s {"state":"play","foe":"lull","hp":4041,"size":1.2}
+5 s of it after 76 s {"state":"play","foe":"lull","hp":4033,"size":1.2}
+6 s of it after 86 s {"state":"play","foe":"lull","hp":4026,"size":1.2}
+7 s of it after 96 s {"state":"play","foe":"lull","hp":3981,"size":1.2}
+8 s of it after 106 s {"state":"play","foe":"lull","hp":3961,"size":1.2}
+9 s of it after 116 s {"state":"play","foe":"lull","hp":3902,"size":1.2}
+10 s of it after 126 s {"state":"play","foe":"lull","hp":3895,"size":1.2}
+11 s of it after 135 s {"state":"play","foe":"lull","hp":3895,"size":1.2}
+loudest 1.423
+done after 146 s
