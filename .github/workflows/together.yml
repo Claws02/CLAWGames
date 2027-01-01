@@ -3,7 +3,7 @@
 # - captain: an iPad, a captain and a full room, end to end (qa/captain.js): joining, picking, the intro
 #            with its film, playing, skipping, results, the captain dropping out, closing. Runs on pull requests.
 #            A push to claude/together* whose message says [pics] runs it too and leaves pictures at iPad and
-#            iPhone size on the throwaway branch claude/qa-pictures; [demo] adds a film of the whole flow.
+#            iPhone size on the throwaway branch claude/qa-pictures. [demo] makes a film of the whole flow.
 # - films:   by hand, or a push to a claude/ branch whose message says [films] or [films:tag,trivia:phones]:
 #            films every game with a full room (scripts/film-together.js) and commits them to that branch. Never on main.
 name: Play Together
@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   captain:
-    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[pics]') || contains(github.event.head_commit.message, '[demo]')
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[pics]')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
@@ -43,17 +43,35 @@ jobs:
       - run: node qa/introsafari.js
       - if: always()
         run: node qa/captain.js
-      - name: The demo film (ask for it with [demo])
-        if: contains(github.event.head_commit.message, '[demo]')
-        run: |
-          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
-          node scripts/demo-together.js
       - if: always() && github.event_name == 'push'
         run: bash scripts/keep-pictures.sh out captain
 
+  # A film of the whole flow, the iPad and the captain's phone side by side: ask for it with [demo].
+  demo:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[demo]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm install --no-save playwright@1.56
+          npx playwright install --with-deps chromium
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+          node scripts/demo-together.js
+      - run: bash scripts/keep-pictures.sh out/demo demo
+
   # The older room probes: each on its own, since they share one browser's loopback "network".
   rooms:
-    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[pics]') || contains(github.event.head_commit.message, '[demo]')
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[pics]')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
