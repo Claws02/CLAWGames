@@ -1,5 +1,6 @@
 // The live-room games' drawing kit: one canvas, the same pieces on a phone and
 // on the TV. Pure canvas 2D, no DOM (qa/live-shots.mjs draws every screen in Node).
+import { inkOn } from '../../claw-core/engine/Ink.js';
 export const INK = '#2b1240', CREAM = '#fff8ee', GOLD = '#ffd23f';
 const HEAD = '"Bebas Neue", Impact, sans-serif', BODY = 'Nunito, system-ui, sans-serif';
 
@@ -76,8 +77,26 @@ export class G {
     Y(y) { return this.cam.y + y * this.cam.k; }
     clip(x, y, w, h, fn) { const c = this.ctx; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); try { fn(); } finally { c.restore(); } }
 
-    // ---- the crab: every player's piece
-    crab(x, y, r, { hex, ini = '', dir = 0, moving = false, mark = null, ring = null, alpha = 1, carry = false, shut = false, dizzy = false, name = '', me = false, lift = 0 } = {}) {
+    /** A player's name on a block of their own colour, centred on x, its top at y. Returns its height. */
+    plate(name, x, y, size, hex, { me = false, alpha = 1 } = {}) {
+        const c = this.ctx, px = size * this.u, h = px * 1.18, str = String(name).slice(0, 10).toUpperCase();
+        c.font = `400 ${px}px ${HEAD}`;
+        const w = c.measureText(str).width + px * 0.7, cx = Math.max(w / 2 + 2, Math.min(this.W - w / 2 - 2, x));
+        c.globalAlpha = alpha;
+        this.box(cx - w / 2, y, w, h, px * 0.34, hex, me ? CREAM : INK, me ? 3 : 2);
+        c.globalAlpha = 1;
+        this.text(str, cx, y + h * 0.54, size, { flat: true, color: inkOn(hex), alpha });
+        return h;
+    }
+    /** A player's face: their character's picture in a disc, or their initial on their colour. */
+    face(img, x, y, r, hex, ini = '', line = INK) {
+        const c = this.ctx;
+        this.disc(x, y, r, img ? '#fff3d6' : hex, line, 1.5);
+        if (!img) { this.text(ini, x, y + 0.5, r * 1.15 / this.u, { sw: 0.24 }); return; }
+        c.save(); c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.clip(); c.drawImage(img, x - r * 1.12, y - r * 1.12, r * 2.24, r * 2.24); c.restore();
+    }
+    // ---- the crab: every player's piece. With a picture of their character (face), that's who is riding in the shell.
+    crab(x, y, r, { hex, ini = '', dir = 0, moving = false, mark = null, ring = null, alpha = 1, carry = false, shut = false, dizzy = false, name = '', me = false, lift = 0, face = null } = {}) {
         const c = this.ctx, t = this.t, s = moving && !this.calm ? Math.sin(t * 16) : 0;
         c.globalAlpha = 0.28 * alpha; c.beginPath(); c.ellipse(x, y + r * 0.72, r * (1.05 - lift * 0.25), r * 0.4, 0, 0, 6.2832); c.fillStyle = '#000'; c.fill();
         y -= lift * r * 1.7;
@@ -98,7 +117,10 @@ export class G {
         // body
         c.beginPath(); c.ellipse(x, y, r * 0.95, r * 0.78, 0, 0, 6.2832); c.fillStyle = hex; c.fill(); c.strokeStyle = me ? CREAM : INK; c.lineWidth = r * (me ? 0.24 : 0.16); c.stroke();
         if (me) { c.beginPath(); c.ellipse(x, y, r * 1.09, r * 0.92, 0, 0, 6.2832); c.strokeStyle = INK; c.lineWidth = r * 0.1; c.stroke(); }
+        // Their own character sits in the shell, and the claws are still theirs.
+        if (face) { const k = r * (dizzy ? 1.3 : 1.42); c.save(); c.translate(x, y - r * 0.42); if (dizzy) c.rotate(Math.sin(t * 9) * 0.35); c.drawImage(face, -k, -k, k * 2, k * 2); c.restore(); }
         // eyes look where it's going
+        else {
         const lx = Math.cos(dir) * r * 0.08, ly = Math.sin(dir) * r * 0.08;
         for (const side of [-1, 1]) {
             const ex = x + side * r * 0.36, ey = y - r * 0.82;
@@ -108,9 +130,10 @@ export class G {
             else { c.beginPath(); c.arc(ex + lx, ey + ly, r * 0.12, 0, 6.2832); c.fillStyle = INK; c.fill(); }
         }
         if (ini) { c.font = `400 ${r * 0.98}px ${HEAD}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = r * 0.2; c.strokeStyle = INK; c.strokeText(ini, x, y + r * 0.12); c.fillStyle = CREAM; c.fillText(ini, x, y + r * 0.12); }
+        }
         if (carry) this.pearl(x, y - r * 1.55, r * 0.48);
         c.globalAlpha = 1;
-        if (name) this.text(name, x, y + r * 1.42 + (this.big ? 4 * this.u : 0) + lift * r * 1.7, this.big ? 17 : me ? 13 : 12, { body: true, color: me ? GOLD : CREAM, alpha });
+        if (name) this.plate(name, x, y + r * 1.02 + lift * r * 1.7, this.big ? 22 : me ? 16 : 14, hex, { me, alpha });
     }
     pearl(x, y, r) {
         this.disc(x, y, r, '#fff4fb', INK, 2);

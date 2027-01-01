@@ -59,6 +59,10 @@ const OUT = process.env.QA_SHOTS || 'qa-shots';
     for (let k = 0; k < 60 && await room(host, 'R => R.seats().length') < N; k++) await host.waitForTimeout(250);
     check(await room(host, 'R => R.seats().length') === N, `${N} players are in the room (${TV ? 'a TV hosts' : 'a phone hosts, no TV'})`);
     await host.evaluate(() => { window.__clawQuick = true; });
+    // Thirteen browsers share one processor here: let each finish drawing the room's faces, as phones do while people are still joining.
+    const t1 = Date.now();
+    await Promise.all([...new Set([host, ...phones])].map(p => p.waitForFunction(() => !document.querySelector('[data-face]'), null, { timeout: 90000, polling: 500 }).catch(() => {})));
+    console.log(`     faces drawn on every screen after ${Math.round((Date.now() - t1) / 1000)} s`);
 
     if (TV) check(await room(host, '(R, t) => R.startRound(t)', GAME), 'the TV deals the game');
     else { await host.waitForSelector(`#room-games [data-type="${GAME}"]`); await host.click(`#room-games [data-type="${GAME}"]`); }
@@ -123,7 +127,7 @@ const OUT = process.env.QA_SHOTS || 'qa-shots';
     await host.waitForTimeout(700); if (TV) await pic(host, '3end');
     await Promise.all(phones.map(p => p.waitForSelector('#scr-netresult:not([hidden])', { timeout: 15000 }).catch(() => {})));
     if (TV) await host.waitForSelector('#scr-tvresult:not([hidden])', { timeout: 15000 }).catch(() => {});
-    const res = await Promise.all(phones.map(p => p.evaluate(() => ({ on: !document.getElementById('scr-netresult').hidden, live: !!document.getElementById('live-phone'), layer: document.getElementById('minigame-layer').style.display, rows: [...document.querySelectorAll('#nr-rows .st-row')].map(r => ['.st-place', '.st-name', '.st-pts'].map(q => r.querySelector(q).textContent.trim()).join(' ')).join('|') }))));
+    const res = await Promise.all(phones.map(p => p.evaluate(() => ({ on: !document.getElementById('scr-netresult').hidden, live: !!document.getElementById('live-phone'), layer: document.getElementById('minigame-layer').style.display, rows: [...document.querySelectorAll('#nr-rows .st-row')].map(r => ['.st-place', '.st-name b', '.st-pts'].map(q => r.querySelector(q).textContent.trim()).join(' ')).join('|') }))));
     check(res.every(r => r.on && !r.live && r.layer === 'none') && new Set(res.map(r => r.rows)).size === 1 && res[0].rows.length > 10, 'the same result on every phone, and the game is cleared away');
     if (TV) check(await host.evaluate(() => !document.getElementById('scr-tvresult').hidden && !document.getElementById('live-tv')), `the TV shows it too: ${await host.textContent('#tvx-title')}`);
     await pic(phones[1], '4result');

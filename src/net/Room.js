@@ -49,6 +49,9 @@
 // A live round ends with the same RESULT as any other. HELLO's caps say what a
 // build can do: the TV only deals a live game when every seated phone has 'live'.
 //
+// HELLO may carry chars and hues (each player's character and colour number,
+// beside names: what they'd like), LOOK {i, char, hue} asks for another between
+// rounds, and the host gives no two players the same. ROSTER's seats carry hue.
 // HELLO may carry chars (each player's character, beside names) and ROSTER's
 // seats then carry char: the TV draws faces. Both are optional, so a build
 // without them still joins and is shown with a phone.
@@ -96,7 +99,7 @@ const MSG = {
     HELLO: 'hello', REFUSE: 'refuse', WAIT: 'wait', ROSTER: 'roster', ROUND: 'round', READY: 'ready', GO: 'go',
     SCORE: 'score', SYNC: 'sync', RESULT: 'result', BYE: 'bye', CMD: 'cmd', GHOST: 'ghost', PICK: 'pick', CALL: 'call',
     REACT: 'react', LIVE: 'live', PAD: 'pad', PING: 'ping', PONG: 'pong', PRIV: 'priv', ANS: 'ans', KEY: 'key', SIM: 'sim', SIN: 'sin',
-    CTL: 'ctl', HAT: 'hat', NOTE: 'note',
+    CTL: 'ctl', HAT: 'hat', NOTE: 'note', LOOK: 'look',
 };
 const CAPS = ['live', 'priv', 'ask', 'keys', 'sim'];
 /** The keys a phone's controller can press on the TV (KEY): a platformer's, and a parts tray's. */
@@ -123,6 +126,8 @@ const SNAP_KEY = 'claw.room', PID_KEY = 'claw.pid', SNAP_MAX_AGE = 6 * 3600e3;
 let _role = null;           // 'host' | 'client' | null
 let _name = ['Player'];
 let _chars = [];            // this phone's players' characters, beside _name
+let _hues = [];             // ...and their colour numbers
+let _cast = [];             // the characters there are (setCast)
 let _reactAt = new Map();   // host: peer → when it last reacted
 let _tvGame = null;           // host: { type, n, seats: [seat index…] } while the TV runs a game; client: the last LIVE
 const _privSeen = new Map();    // client: the newest PRIV version seen per seat
@@ -193,7 +198,7 @@ export const pass = () => _pass;
 export function setPass(p) { if (isHost()) { _pass = p || null; _broadcastRoster(); _emit('pass', _pass); } }
 function _setPass(p) { const was = JSON.stringify(_pass); _pass = p && typeof p === 'object' ? { note: String(p.note || '').slice(0, 600), look: p.look } : null; if (JSON.stringify(_pass) !== was) _emit('pass', _pass); }
 const _isMe = s => s.peer === SELF || (!!s.peer && s.peer === T.selfId());
-export const seats = () => _seats.map(s => ({ name: s.name, char: s.char || null, me: _isMe(s), away: !!s.away }));
+export const seats = () => _seats.map(s => ({ name: s.name, char: s.char || null, hue: s.hue ?? null, me: _isMe(s), away: !!s.away }));
 export const mySeat = () => seats().findIndex(s => s.me);
 export const mySeats = () => seats().map((s, i) => (s.me ? i : -1)).filter(i => i >= 0);
 const _live = () => _seats.filter(s => !s.away);
@@ -248,6 +253,39 @@ function _wire() {
 const _list = names => (Array.isArray(names) ? names : [names]).map(n => String(n || '').trim().slice(0, 16)).filter(Boolean);
 const _char = c => (typeof c === 'string' && /^[a-z0-9_-]{1,24}$/i.test(c) ? c : null);
 const _charList = (chars, n) => Array.from({ length: n }, (_, i) => _char(Array.isArray(chars) ? chars[i] : null));
+const _hue = h => (Number.isInteger(h) && h >= 0 && h < MAX_SEATS ? h : null);
+const _hueList = (hues, n) => Array.from({ length: n }, (_, i) => _hue(Array.isArray(hues) ? hues[i] : null));
+
+// ---- who looks like what (arcade/Looks.js) --------------------------------------------
+/** The characters a player can be, so the host can give out free ones. */
+export function setCast(ids) { _cast = ids.slice(); }
+// What a seat gets when it would like (char, hue): that, or a free one where somebody has it. others: the other seats.
+function _freeLook(char, hue, others) {
+    const chars = new Set(others.map(s => s.char)), hues = new Set(others.map(s => s.hue));
+    const c = char && !chars.has(char) && (!_cast.length || _cast.includes(char)) ? char : _cast.find(x => !chars.has(x)) || char || null;
+    const h = hue !== null && !hues.has(hue) ? hue : Array.from({ length: MAX_SEATS }, (_, k) => k).find(k => !hues.has(k)) ?? 0;
+    return { char: c, hue: h };
+}
+/** Seat i (on this phone) would like to look like this. The roster says what it got. */
+export function setLook(i, { char, hue } = {}) {
+    if (!mySeats().includes(i)) return;
+    if (_role === 'host') return _hostLook(SELF, { i, char, hue });
+    if (_hostPeer) _send(MSG.LOOK, { i, char, hue }, _hostPeer);
+    // A phone that reloads says hello with what it has now.
+    const k = mySeats().indexOf(i);
+    _chars[k] = _char(char); _hues[k] = _hue(hue);
+}
+// Between rounds only: mid-game the colours are on everybody's screen already. Taken ones stay whose they are.
+function _hostLook(peer, m) {
+    const s = _seats[m.i];
+    if (!s || s.peer !== peer || s.away) return;
+    if (!_round && !_tvGame) {
+        const others = _seats.filter(o => o !== s), char = _char(m.char), hue = _hue(m.hue);
+        if (char && (!_cast.length || _cast.includes(char)) && !others.some(o => o.char === char)) s.char = char;
+        if (hue !== null && !others.some(o => o.hue === hue)) s.hue = hue;
+    }
+    _broadcastRoster();
+}
 
 // ---- host / join / leave -------------------------------------------------------
 
@@ -261,13 +299,17 @@ export async function host(names, opts = {}) {
     if (snap) {
         _rid = snap.rid; _cap = snap.cap || null; _mode = _modeOf(snap.mode); _rules = snap.rules || []; _n = snap.n || 0;
         // Everyone else is away until their phone says hello again.
-        _seats = snap.seats.map(s => (s.pid === SELF ? { peer: SELF, pid: SELF, name: s.name, char: _char(s.char), away: false }
-            : { peer: null, pid: s.pid, name: s.name, char: _char(s.char), away: true, awayAt: -1e9 }));
+        _seats = [];
+        snap.seats.forEach(s => {
+            const look = _freeLook(_char(s.char), _hue(s.hue), _seats);
+            _seats.push(s.pid === SELF ? { peer: SELF, pid: SELF, name: s.name, ...look, away: false } : { peer: null, pid: s.pid, name: s.name, ...look, away: true, awayAt: -1e9 });
+        });
         _totals = _seats.map((_, i) => Number(snap.totals[i]) || 0);
     } else {
         _rid = 'r-' + _rand(); _mode = Drinks.isOn() ? 'drinking' : 'party'; _rules = []; _n = 0; _banned = new Set();
-        const own = _list(names), ch = _charList(opts.chars, own.length);
-        _seats = !_hostSeated ? [] : (own.length ? own : ['Host']).slice(0, MAX_SEATS).map((name, i) => ({ peer: SELF, pid: SELF, name, char: ch[i] || null, away: false }));
+        const own = _list(names), ch = _charList(opts.chars, own.length), hu = _hueList(opts.hues, own.length);
+        _seats = [];
+        if (_hostSeated) (own.length ? own : ['Host']).slice(0, MAX_SEATS).forEach((name, i) => _seats.push({ peer: SELF, pid: SELF, name, ..._freeLook(ch[i] || null, hu[i] ?? null, _seats), away: false }));
         _totals = _seats.map(() => 0);
     }
     _wire();
@@ -282,7 +324,7 @@ export async function host(names, opts = {}) {
 export async function join(roomCode, names, opts = {}) {
     await _teardown(true);
     _role = 'client'; _name = _list(names).length ? _list(names) : ['Player'];
-    _chars = _charList(opts.chars, _name.length);
+    _chars = _charList(opts.chars, _name.length); _hues = _hueList(opts.hues, _name.length);
     _status = 'seeking';
     _wire();
     await _connect(T.normaliseCode(roomCode));
@@ -298,7 +340,7 @@ async function _connect(code) {
 /** The relay's state for the room screen: 'on' | 'cap' | 'off' | 'error' | 'unknown'. */
 export const relayState = () => Relay.state();
 
-function _hello(target) { _send(MSG.HELLO, { names: _name, chars: _chars, caps: CAPS, pid: _pid(), proto: PROTO }, target); }
+function _hello(target) { _send(MSG.HELLO, { names: _name, chars: _chars, hues: _hues, caps: CAPS, pid: _pid(), proto: PROTO }, target); }
 
 /** An emoji for the TV (a seated phone in a TV room only). */
 export function react(e) {
@@ -406,7 +448,7 @@ async function _teardown(forget) {
 function _broadcastRoster() {
     if (_role !== 'host') return;
     _mindCaptain();
-    const list = _seats.map(s => ({ name: s.name, char: s.char || null, away: !!s.away, peer: s.peer === SELF ? T.selfId() : s.peer }));
+    const list = _seats.map(s => ({ name: s.name, char: s.char || null, hue: s.hue ?? null, away: !!s.away, peer: s.peer === SELF ? T.selfId() : s.peer }));
     _send(MSG.ROSTER, {
         seats: list, totals: _totals, tv: _tv, hostSeated: _hostSeated, mode: _mode, rules: _rules,
         ...(_pass ? { pass: _pass } : {}),
@@ -423,7 +465,7 @@ function _save() {
     try {
         sessionStorage.setItem(SNAP_KEY, JSON.stringify({
             code: T.roomCode(), rid: _rid, tv: _tv, hostSeated: _hostSeated, mode: _mode, rules: _rules, n: _n, cap: _cap, at: Date.now(),
-            seats: _seats.map(s => ({ pid: s.pid, name: s.name, char: s.char || null })), totals: _totals,
+            seats: _seats.map(s => ({ pid: s.pid, name: s.name, char: s.char || null, hue: s.hue ?? null })), totals: _totals,
         }));
     } catch (e) { /* not kept: a reload starts afresh */ }
 }
@@ -453,7 +495,7 @@ function _onHello(m, peer) {
         if (moved) { _seatsChanged(); _catchUp(peer); } else _broadcastRoster();
         return;
     }
-    const want = _list(m.names || m.name), chars = _charList(m.chars, want.length);
+    const want = _list(m.names || m.name), chars = _charList(m.chars, want.length), hues = _hueList(m.hues, want.length);
     // A phone whose tab was closed comes back as a stranger with the same names: if those players have dropped
     // off (or it's the captain, silent so long that somebody is standing in), it's them. (The captain's phone running out of battery is a captain who should get the job back.)
     const gone = _seats.filter(s => (s.away || (s.pid === _cap && _acting && !_here(_cap))) && !s.bye && s.peer !== SELF && !_banned.has(s.pid)), key = l => l.map(n => n.toLowerCase()).sort().join('\n');
@@ -466,17 +508,17 @@ function _onHello(m, peer) {
     }
     const caps = Array.isArray(m.caps) ? m.caps.filter(c => typeof c === 'string').slice(0, 8) : [];
     if (_round || _tvGame) {
-        _waiting.set(peer, { pid, names: want, chars, caps });
+        _waiting.set(peer, { pid, names: want, chars, hues, caps });
         return _send(MSG.WAIT, { reason: 'round' }, peer);
     }
     if (_seats.length >= MAX_SEATS) return _send(MSG.REFUSE, { reason: 'full', max: MAX_SEATS }, peer);
-    _seatNew(peer, pid, want, chars, caps);
+    _seatNew(peer, pid, want, chars, caps, hues);
     _broadcastRoster();
 }
 
-function _seatNew(peer, pid, want, chars = [], caps = []) {
+function _seatNew(peer, pid, want, chars = [], caps = [], hues = []) {
     const room = MAX_SEATS - _seats.length;
-    (want.length ? want : ['Player']).slice(0, room).forEach((name, i) => { _seats.push({ peer, pid, name, char: chars[i] || null, caps, away: false }); _totals.push(0); });
+    (want.length ? want : ['Player']).slice(0, room).forEach((name, i) => { _seats.push({ peer, pid, name, ..._freeLook(chars[i] || null, hues[i] ?? null, _seats), caps, away: false }); _totals.push(0); });
 }
 
 /** Host: take seat i out of the room, with everyone on the same phone. That
@@ -504,7 +546,7 @@ function _settle() {
         if (!peers.has(peer)) continue;
         const mine = _seats.filter(s => s.pid === w.pid);
         if (mine.length) mine.forEach(s => { s.peer = peer; s.away = false; s.bye = false; });
-        else if (_seats.length < MAX_SEATS) _seatNew(peer, w.pid, w.names, w.chars, w.caps);
+        else if (_seats.length < MAX_SEATS) _seatNew(peer, w.pid, w.names, w.chars, w.caps, w.hues);
         else _send(MSG.REFUSE, { reason: 'full', max: MAX_SEATS }, peer);
     }
     _waiting.clear();
@@ -1037,7 +1079,7 @@ function _onRoster(m, peer) {
         else { if (!_collided) { _collided = true; _emit('collision'); } return; }
     }
     if (!_hostPeer) { _hostPeer = peer; _rid = m.rid || null; }
-    _seats = (m.seats || []).map(s => ({ peer: s.peer, name: s.name, char: _char(s.char), away: !!s.away }));
+    _seats = (m.seats || []).map(s => ({ peer: s.peer, name: s.name, char: _char(s.char), hue: _hue(s.hue), away: !!s.away }));
     _totals = m.totals || [];
     _capShown = _tv || m.tv ? (Number.isInteger(m.cap) ? m.cap : 0) : -1;
     _tv = !!m.tv; _hostSeated = m.hostSeated ?? !_tv; _mode = _modeOf(m.mode); _rules = Drinks.allowed() ? m.rules || [] : []; _setPass(m.pass);
@@ -1244,6 +1286,7 @@ function _hostMsg(m, peer) {
     } // Only the captain's phone runs the room.
     else if (m.t === MSG.CMD) { const c = _tv ? _seats[_capSeat()] : null; if (c && !c.away && c.peer === peer) _emit('cmd', String(m.op || 'next').slice(0, 16), m.arg ?? null); }
     else if (m.t === MSG.HAT) _onHat(peer);
+    else if (m.t === MSG.LOOK) _hostLook(peer, m);
     else if (m.t === MSG.PAD) _hostPad(peer, m);
     else if (m.t === MSG.ANS) _hostAns(peer, m);
     else if (m.t === MSG.KEY) _hostKey(peer, m);

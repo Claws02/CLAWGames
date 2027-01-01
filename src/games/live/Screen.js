@@ -15,13 +15,22 @@
 import { MG_INFO } from '../../claw-core/config/MinigameRegistry.js';
 import { sfx, haptic } from '../../claw-core/engine/AudioManager.js';
 import * as Room from '../../net/Room.js';
-import { NET_COLORS } from '../../arcade/Together.js';
+import * as Looks from '../../arcade/Looks.js';
 import { G } from './paint.js';
 import { VIEWS } from './views.js';
 import { frame, blend } from './compose.js';
 
 const LAG_MS = 90, SEND_MS = 55, STALE_MS = 2500;
 const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+
+// Every player's face in their own colour, as an image to draw (null until it's ready, or where it can't be drawn).
+const _imgs = new Map();
+function _face(i) {
+    const url = Looks.face(i); if (!url) return null;
+    let img = _imgs.get(url);
+    if (!img) { img = new Image(); img.src = url; _imgs.set(url, img); }
+    return img.complete && img.naturalWidth ? img : null;
+}
 
 export class Screen {
     constructor({ type, big = false, send = () => {}, parent, def }) {
@@ -83,7 +92,7 @@ export class Screen {
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.begin(this.ctx, W, H, now / 1000, { big: this.big, inset: this.big ? {} : { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 }, calm: calm() });
         const n = this.snaps.length, d = this.snaps[n - 1];
-        const s = { type: this.type, title: MG_INFO[this.type].title, big: this.big, me: this.big ? -1 : Room.mySeat(), names: Room.seats().map(q => q.name), colors: NET_COLORS, tv: Room.isTv(), st: d?.st, held: this.held, down: this.down, ui: this.ui };
+        const s = { type: this.type, title: MG_INFO[this.type].title, big: this.big, me: this.big ? -1 : Room.mySeat(), names: Room.seats().map(q => q.name), colors: Looks.colors(), face: _face, tv: Room.isTv(), st: d?.st, held: this.held, down: this.down, ui: this.ui };
         if (d) {
             // Drawn a moment behind the host, between the two updates either side of that moment.
             const host = now - this.off, at = this.big ? Infinity : host - LAG_MS;
@@ -96,6 +105,7 @@ export class Screen {
             s.end = d.end; s.won = d.won;
             // GO on the host's clock, even if the update that says "play" is still on its way.
             if (d.st === 'count' && s.count <= 0) s.st = 'play';
+            if (d.st === 'count') Looks.rest(600);                    // no faces to draw while everybody waits for GO
             if (s.st === 'play' && !this.goAt) { this.goAt = Date.now(); this.goLeft = d.st === 'count' || (d.up || 0) < 1500 ? 0.8 : 0; if (this.goLeft) sfx('go'); }
             const c = Math.ceil(s.count); if (d.st === 'count' && c !== this.lastC) { this.lastC = c; if (c > 0 && c <= 3) { sfx('countdown'); this.live.textContent = String(c); } }
             this.goLeft = Math.max(0, (this.goLeft || 0) - dt); s.goFor = this.goLeft;

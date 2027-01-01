@@ -17,6 +17,14 @@
 - **No big screen:** the phone that opens the room is the captain, with the same panel, and the film is on every phone's card.
 - **END IT NOW** is offered where there's a score to settle on: the games on every phone and the live-room games. A game the big screen runs itself has no result until it's over, so that one is called off instead.
 
+## Who you are (src/arcade/LookPicker.js, Looks.js; kept by src/net/Room.js)
+
+- The first thing in a room, on every phone that plays: PICK YOUR PLAYER, twelve characters and twelve colours. Nothing waits on it: you already have a free pair, THAT'S ME keeps it, and a game being picked closes the sheet.
+- No two alike: a seat's `char` and `hue` are the host's to give (`_freeLook`), a change is asked for (`MSG.LOOK`, `setLook`) and only granted between rounds, only for your own players, and only if nobody has it.
+- Your pick is remembered on your phone by name (`looks` in Store), so next time you come in as yourself. Two people with one wish: first come, first served; the other gets a free one.
+- A name is always lettering on its player's own colour (`chipCss`, `inkOn` in claw-core's `engine/Ink.js`) with their face next to it. New screens should use those, and `Looks.colorOf(i)`, never a colour by seat number.
+- In the loopback probes (`?net=local`) the sheet stays shut unless the address says `&looks`.
+
 ## The captain (src/net/Room.js, checked on the host)
 
 - The first phone in. MAKE CAPTAIN passes it on; 👑 I'LL BE CAPTAIN asks, and the captain has 12 seconds to say no.
@@ -40,4 +48,5 @@
 
 - `qa/captain.js` (`together.yml`): an iPad and twelve phones, end to end, tapping only the phones. Runs on pull requests. Push to a `claude/together*` branch with `[pics]` for pictures at iPad and iPhone size, or `[demo]` for a film of the whole flow, both on the throwaway branch `claude/qa-pictures`.
 - `qa/howto.mjs`: words and films for every game, no browser.
+- `qa/looks.mjs` (no browser) and `qa/looks.js` (pictures): who gets which look, and the pick screen on four sizes of phone. Push with `[looks]`.
 - `tv.yml` and `online.yml` still cover the games themselves, rejoining, lost messages and real WebRTC.

@@ -17,11 +17,12 @@ import * as Wheel from './Wheel.js';
 import * as Vetoes from './Vetoes.js';
 import * as Toast from './Toast.js';
 import { MG_INFO, MG_NET_INFO, MG_PARALLEL } from '../claw-core/config/MinigameRegistry.js';
-import { rulesHTML, drinkLine, NET_COLORS, showDrinks } from './Together.js';
+import { rulesHTML, drinkLine, showDrinks } from './Together.js';
+import * as Looks from './Looks.js';
+import { chipCss } from '../claw-core/engine/Ink.js';
 import * as DrinkCard from './DrinkCard.js';
 // Namespace, not named: a phone with an older cached Together.js still boots.
 import * as Together from './Together.js';
-import * as Characters from './Characters.js';
 import * as TvLive from './TvLive.js';
 import * as Mix from './Mix.js';
 import * as Biz from './Biz.js';
@@ -214,7 +215,7 @@ function _float(seat, e) {
     const el = document.createElement('span');
     el.className = 'tv-react';
     el.textContent = e;
-    el.style.setProperty('--c', NET_COLORS[seat % NET_COLORS.length]);
+    el.style.setProperty('--c', Looks.colorOf(seat));
     if (row) {
         const r = row.getBoundingClientRect();
         el.style.left = `${r.left + 30 + Math.random() * Math.min(160, r.width - 60)}px`;
@@ -265,9 +266,8 @@ function _paintQr(href) {
 // A player's face in their seat colour, or the phone emoji for a build or a
 // player that sent no character (and 💤 while away).
 function _dot(i, away) {
-    const char = Room.seats()[i]?.char, hex = NET_COLORS[i % NET_COLORS.length];
-    if (away || !char || !Characters.faceHTML) return away ? '💤' : '📱';
-    try { return Characters.faceHTML(char, parseInt(hex.slice(1), 16)); } catch (e) { return '📱'; }
+    if (away) return '💤';
+    try { return Looks.faceHTML(i); } catch (e) { return '📱'; }
 }
 
 // The line that says who's running things, on every screen here.
@@ -280,8 +280,8 @@ function _rows(host, names, extra, away = []) {
     host.classList.toggle('many', names.length > 6);
     host.innerHTML = names.map((name, i) => i).sort((a, b) => (extra?.order ? extra.order[a] - extra.order[b] : a - b)).map(i =>
         `<div class="st-row${away[i] ? ' away' : ''}" data-seat="${i}"><span class="st-place">${extra ? extra.place[i] : ''}</span>` +
-        `<span class="st-dot" style="background:${NET_COLORS[i % NET_COLORS.length]}">${_dot(i, away[i])}</span>` +
-        `<span class="st-name">${esc(names[i])}${i === cap ? ' 👑' : ''}${away[i] ? ' <small>away</small>' : ''}</span>` +
+        `<span class="st-dot" style="background:${Looks.colorOf(i)}">${_dot(i, away[i])}</span>` +
+        `<span class="st-name"><b class="who-chip" style="${chipCss(Looks.colorOf(i))}">${esc(names[i])}</b>${i === cap ? ' 👑' : ''}${away[i] ? ' <small>away</small>' : ''}</span>` +
         `<span class="st-pts bfont">${extra ? extra.pts[i] : Room.totals()[i] || ''}</span></div>`).join('');
 }
 
@@ -334,7 +334,7 @@ function _paintReady(k, n) {
 function _paintFaces() {
     const ready = Room.readySeats?.() || [], sat = _round?.sat, seats = Room.seats();
     $('tvr-faces').innerHTML = seats.map((s, i) => `<div class="ti-face${ready[i] ? ' on' : ''}${s.away ? ' away' : ''}${sat && !sat.includes(i) ? ' out' : ''}">` +
-        `<span class="st-dot" style="background:${NET_COLORS[i % NET_COLORS.length]}">${_dot(i, s.away)}</span><b>${esc(s.name)}</b></div>`).join('');
+        `<span class="st-dot" style="background:${Looks.colorOf(i)}">${_dot(i, s.away)}</span><b class="who-chip" style="${chipCss(Looks.colorOf(i))}">${esc(s.name)}</b></div>`).join('');
 }
 // Every phone is playing its own copy: the big screen says so, and who's finished.
 function _paintPhones(k = 0, n = 0) {
@@ -368,7 +368,7 @@ function _raceBoard(on) {
             .map(g => ({ seat: g.seat, done: +g.s.done || 0, p: +g.s.p || 0 }))
             .sort((a, b) => (a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.p - a.p));
         box.hidden = !rows.length;
-        box.innerHTML = rows.map(x => `<li><i style="background:${NET_COLORS[x.seat % NET_COLORS.length]}"></i>${esc(names[x.seat] || '')}` +
+        box.innerHTML = rows.map(x => `<li><i style="background:${Looks.colorOf(x.seat)}"></i>${esc(names[x.seat] || '')}` +
             `<b>${x.done ? `🏁 ${x.done.toFixed(1)}s` : `${Math.round(Math.min(1, x.p) * 100)}%`}</b></li>`).join('');
     }, 500);
 }

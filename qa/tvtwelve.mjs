@@ -20,6 +20,11 @@ const TV = { w: 1280, h: 720 }, PHONE = { w: 412, h: 892 };
 let view = TV;
 for (const [k, v] of Object.entries({ clientWidth: () => view.w, clientHeight: () => view.h, offsetWidth: () => view.w, offsetHeight: () => view.h }))
     Object.defineProperty(w.HTMLElement.prototype, k, { get: v, configurable: true });
+// A name tag is as big as its lettering (StageKit's nameTags asks, to keep names apart and on the picture).
+for (const [k, v] of Object.entries({ offsetWidth: (e, px) => e.firstChild.textContent.length * px * 0.5 + px * 0.84, offsetHeight: (e, px) => px * 1.25 })) {
+    const all = Object.getOwnPropertyDescriptor(w.HTMLElement.prototype, k).get;
+    Object.defineProperty(w.HTMLElement.prototype, k, { get() { return this.dataset.tag !== undefined ? v(this, parseFloat(this.style.fontSize) || 16) : all.call(this); }, configurable: true });
+}
 // Elements placed in px (Light Cycles' zones) are where their style says; everything else is the whole screen.
 w.HTMLElement.prototype.getBoundingClientRect = function () {
     const n = k => (/px$/.test(this.style[k]) ? parseFloat(this.style[k]) : null);
@@ -59,7 +64,7 @@ const M = await import('../src/claw-core/minigames/MinigameManager.js');
 const L = await import('../src/claw-core/config/MinigameLayout.js');
 const { MG_WATCHDOG_MS } = await import('../src/claw-core/config/MinigameRegistry.js');
 const { state, setPlayerCount } = await import('../src/AppHost.js');
-const { NET_COLORS } = await import('../src/arcade/Together.js').catch(() => ({}));
+const { NET_COLORS } = await import('../src/arcade/Looks.js').catch(() => ({}));
 globalThis.setTimeout = st; globalThis.clearTimeout = ct;
 
 const GAMES = {
@@ -70,6 +75,10 @@ const GAMES = {
     lightcycles: { file: 'LightCycles', pos: s => s.pos, apart: 3, does: 'turn', acted: (s, a) => s.dir.map((d, i) => d !== a.dir[i]) },
     redlight: { file: 'RedLightGreenLight', pos: s => s.runners.map(r => [r.x, r.z]), apart: 1, does: 'hold', acted: s => s.runners.map(r => r.v > 0) },
     rooftop: { file: 'RooftopRun', pos: null, does: 'swipe', acted: s => s.ground.map(g => !g) },
+    tag: { file: 'TagYoureIt', pos: s => s.figs.map(f => [f.x, f.z]), apart: 1, does: 'drag' },
+    bumpercars: { file: 'BumperCars', pos: s => s.cars.map(c => [c.x, c.z]), apart: 1.7, does: 'drag', steps: 30 },
+    musicalchairs: { file: 'MusicalChairs', pos: s => s.walkers.slice(0, s.n).map(c => [c.x, c.z]), apart: 0.9, does: 'none' },
+    snowball: { file: 'SnowballFight', pos: s => s.figs.map(f => [f.x, f.z]), apart: 1.5, does: 'drag', across: true },
     lilypad: { file: 'LilyPad', pos: s => s.pad.map(p => [s.pads[p].x, s.pads[p].z]), apart: 2, does: 'hop', acted: s => s.hopping },
 };
 const only = (process.argv[2] || '').split(',').filter(Boolean);
@@ -83,6 +92,7 @@ let result, cam = null;
 function begin(type, n, { bots = true, screen = true } = {}) {
     view = screen ? TV : type === 'rooftop' ? { w: PHONE.h, h: PHONE.w } : PHONE; result = null; errors.length = 0; frames = []; timers = [];
     L.setScreen(screen); setPlayerCount(n, 12);
+    mods[type]._debugForceMap?.('backyard');   // (the playground's roundabout carries whoever stands on it)
     M.triggerStandalone(type, false, n, { bots: Array.from({ length: n }, () => bots), onComplete: noop });
     const names = ['Ann', 'Bob', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo', 'Kit', 'Lu'];
     for (let i = 0; i < n; i++) { const p = state.players[i]; p.name = names[i]; const c = NET_COLORS?.[i]; if (c) { p.hex = c; p.color = parseInt(c.slice(1), 16); } }
@@ -150,14 +160,17 @@ for (const [type, g] of Object.entries(GAMES)) {
             const at = tags.map(e => /translate\(([-\d.]+)px, ?([-\d.]+)px\)/.exec(e.style.transform)).filter(Boolean).map(m => [+m[1], +m[2]]);
             ok(at.length === n && at.every(([x, y]) => x > 8 && x < TV.w - 8 && y > 46 && y < TV.h - 46), `${tag}: every name is on the picture, between the strips (x ${Math.min(...at.map(a => a[0])) | 0}-${Math.max(...at.map(a => a[0])) | 0}, y ${Math.min(...at.map(a => a[1])) | 0}-${Math.max(...at.map(a => a[1])) | 0})`);
         }
+        const at0 = g.pos ? g.pos(dbg(type)) : [];
         if (type === 'sweeper') mods[type]._debugCalm(0);
         if (type === 'skyfall' || type === 'coinrush') mods[type]._debugQuiet();
         if (type === 'redlight') mods[type]._debugLight('green');
         {
-            let good = 0; const bad = [];
-            for (let s = 0; s < n; s++) {
+            let good = g.does === 'none' ? n : 0; const bad = [];
+            for (let s = 0; s < n && g.does !== 'none'; s++) {
                 if (type === 'redlight') until(() => dbg(type).runners.every(r => r.v === 0), 1500);
                 if (type === 'rooftop') { if (s) continue; }
+                // Cars coast for seconds after a push: each one back where it stood, and still.
+                if (type === 'bumpercars') at0.forEach(([x, z], i) => mods[type]._debugPlace(i, x, z));
                 const a = dbg(type);
                 const who = type === 'rooftop' ? Array.from({ length: n }, (_, i) => i) : [s];
                 let acted;
@@ -169,7 +182,9 @@ for (const [type, g] of Object.entries(GAMES)) {
                 }
                 const h = gesture(type, who[0], n);
                 const up = place(type, s, n) ? -1 : 1;                   // toward the middle
-                if (g.does === 'drag') { for (let k = 1; k <= 12; k++) { h.move(0, up * k / 6); step(16); } acted = g.pos(dbg(type)).map((p, i) => Math.hypot(p[0] - g.pos(a)[i][0], p[1] - g.pos(a)[i][1]) > 0.25); h.up(0, up * 2); }
+                if (g.does === 'drag') { for (let k = 1; k <= (g.steps || 12); k++) { h.move(g.across ? Math.min(2, k / 6) : 0, g.across ? 0 : up * Math.min(2, k / 6)); step(16); } acted = g.pos(dbg(type)).map((p, i) => Math.hypot(p[0] - g.pos(a)[i][0], p[1] - g.pos(a)[i][1]) > 0.25); h.up(0, up * 2);
+                    // Against a wall that way: sideways, then.
+                    if (type === 'tag' && !acted[s]) { const b0 = g.pos(dbg(type)), h2 = gesture(type, s, n); for (let k = 1; k <= 12; k++) { h2.move(k / 6, 0); step(16); } acted = g.pos(dbg(type)).map((p, i) => Math.hypot(p[0] - b0[i][0], p[1] - b0[i][1]) > 0.25); h2.up(2, 0); } }
                 else if (g.does === 'turn') {
                     // Across the way they're going: a turn, and only theirs.
                     const across = a.dir[s] % 2 === 0;

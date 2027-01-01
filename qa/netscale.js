@@ -88,7 +88,7 @@ async function attempt(browser, k) {
         const pages = [];
         for (let i = 0; i < PLAYERS; i++) pages.push(await open(NAMES[i]));
         const [host, ...guests] = pages;
-        await host.click('#btn-net-host');
+        await host.click('#btn-net-host'); await host.click('.look-done');   // (pick your player: the one it came with)
         await host.waitForFunction(() => /^[A-Z0-9]{4}$/.test(document.getElementById('room-code').textContent), null, { timeout: 30000 });
         const code = await host.textContent('#room-code');
         const sig = await room(host, 'R.signal()');
@@ -107,6 +107,7 @@ async function attempt(browser, k) {
             console.log(`  guest states: ${JSON.stringify(mine)}`);
             throw new Error('join');
         }
+        for (const g of guests) await g.click('.look-done', { timeout: 15000 }).catch(() => {});
         // Full mesh: give stragglers up to 30 s, then every phone needs PLAYERS-1 live links.
         let per = [];
         for (let w = 0; w < 30; w++) { per = await Promise.all(pages.map(links)); if (per.every(l => l.length >= PLAYERS - 1)) break; await sleep(1000); }

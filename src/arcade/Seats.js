@@ -54,6 +54,8 @@ export function applyToState() {
         const p = state.players[i];
         p.name = seatName(i);
         p.charType = seatChar(i);
+        // The table's own colours: an online game may have left somebody's pick here.
+        p.color = SEAT_STYLE[i].color; p.hex = SEAT_STYLE[i].hex;
     }
 }
 
