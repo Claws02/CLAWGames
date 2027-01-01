@@ -202,16 +202,25 @@ function _end(winnerId, standings) {
     on.onDone?.(r);
 }
 
-/** Abandon the game (the room closed): no result. */
+/** Abandon the game (the captain called it off, or the room closed): no result. */
 export function abort() {
     if (!_on) return;
     _keysFor(_on, -2);
     _on.done = true;
     _on = null;
-    try { MinigameManager.forceEndMinigame(); } catch (e) {}
+    // endMinigame, not forceEnd: that one stops the game but leaves its layer up and its clock running.
+    try { MinigameManager.endMinigame(-1); } catch (e) {}
+    // Called off during 3-2-1, claw-core still counts to GO (then sees nothing wants it): don't let it say a game is on.
+    setTimeout(() => { if (!_on && state.gameState === 'INIT') state.mgActive = false; }, 4500);
     _tidy();
     $('arcade').hidden = false;
 }
+
+// The game is won and its last screen is up: the result is seconds away, and calling it off now would land on the next game.
+const WRAP_MS = 9000;
+/** Is the game on the TV just finishing? */
+export const wrapping = () => !!_on && _on.ran && !state.mgActive && performance.now() - _on.ranAt < WRAP_MS;
+setInterval(() => { if (_on && state.mgActive) { _on.ran = true; _on.ranAt = performance.now(); } }, 300);
 
 // Screen mode off, the cursors down, the turn forgotten.
 function _tidy() {

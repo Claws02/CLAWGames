@@ -91,11 +91,11 @@ const OPS = {
     /** Everyone's had long enough: start without whoever isn't ready. */
     start: () => { if (_at === 'intro') Room.startNow(); },
     /** Not this one: back to choosing, nothing scored. */
-    skip: () => { if (_busy() || _at === 'wheel') { _stopGame(); _lobby(); } },
+    skip: () => { if (TvLive.wrapping()) return; if (_busy() || _at === 'wheel') { _stopGame(); _lobby(); } },
     /** That's long enough: score it as it stands. (A game the big screen runs itself has no score until it's over.) */
     end: () => { if (_at === 'play' && _canEnd()) { if (Room.simRound?.()) import('../games/live/Host.js').then(H => H.finish()); else Room.finishNow(); } },
     /** The same game over, with no film this time. */
-    again: () => { const t = _busy() && _round ? _round.type : _last; if (t) _deal(t, true); },
+    again: () => { if (TvLive.wrapping()) return; const t = _busy() && _round ? _round.type : _last; if (t) _deal(t, true); },
     room: () => { if (!_busy()) _lobby(); },
     final: () => { if (!_busy()) _final(); },
     fresh: () => { if (_busy()) _stopGame(); Room.resetScores(); _played = []; _lobby(); },

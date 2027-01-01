@@ -108,7 +108,9 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
     check(await until(tv, () => document.body.classList.contains('tv-live'), null, 15000) && await atIs(tv, 'play', 15000), 'START IT OVER: on again, with no waiting');
     await tv.waitForTimeout(2500); await ann.click('#btn-cap'); await ann.click('#cap-sheet [data-op="skip"]');
     check(await on(tv, 'tvroom', 8000) && await on(cy, 'room', 8000) && !await cy.isVisible('#pad-wrap'), 'CALL IT OFF: back to picking, pads down, nothing scored');
-    check(!(await tv.evaluate(() => document.body.classList.contains('tv-live') || !!document.querySelector('#tv-cursors'))), 'and the game is gone from the iPad');
+    check(!(await tv.evaluate(() => document.body.classList.contains('tv-live') || getComputedStyle(document.getElementById('minigame-layer')).display !== 'none')), 'and the game is gone from the iPad');
+
+    await tv.waitForTimeout(5000); check(await tv.evaluate(() => getComputedStyle(document.getElementById('minigame-layer')).display === 'none' && !window.__claw.state.mgActive), 'for good'); await shot(tv, '05-calledoff-ipad');
 
     // ---- a game on every phone, ended early ----
     await ann.click('#room-games .card[data-type="stopclock"]').catch(() => {});
@@ -159,10 +161,10 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
     check(await on(tv, 'home', 8000) && await on(cy, 'home', 8000), 'the captain closes the room for everyone');
 
     // ---- no big screen: the phone that hosts is the captain ----
-    await ann.click('[data-go="together"]'); await shot(ann, '12-together-phone'); await ann.click('#btn-net-host'); await until(ann, () => /^[A-Z0-9]{4}$/.test(document.getElementById('room-code').textContent));
+    await ann.click('[data-go="together"]'); await shot(ann, '12-together-phone'); await ann.click('#btn-net-host'); await until(ann, old => { const c = document.getElementById('room-code').textContent; return /^[A-Z0-9]{4}$/.test(c) && c !== old; }, code);
     const code2 = await txt(ann, '#room-code'); await shot(ann, '12-host-alone');
     for (const p of [cy, phones[3]]) { await p.click('[data-go="together"]'); await p.fill('#net-code', code2); await p.click('#btn-net-join'); }
-    check(await until(ann, () => document.querySelectorAll('#room-games .card').length > 10), 'no big screen: the phone that hosts has the same controls'); await ann.waitForTimeout(800); await shot(ann, '13-host-phone');
+    check(await until(ann, () => document.querySelectorAll('#room-seats .st-row').length === 3 && !!document.querySelector('.cap-main:not([hidden])')), 'no big screen: the phone that hosts has the same controls'); await ann.waitForTimeout(800); await shot(ann, '13-host-phone');
     await ann.click('#room-games .card[data-type="snapstrike"]'); await on(cy, 'netcard'); await cy.waitForTimeout(1200); await shot(cy, '14-intro-noscreen'); await shot(ann, '14-intro-host');
     check(await cy.evaluate(() => !!document.querySelector('#nc-intro .in-film')) || process.env.NO_FILMS, 'and the film is on each phone');
     await ready([ann, cy, phones[3]]); await until(cy, () => document.getElementById('arcade').hidden); await ann.waitForTimeout(2500); await ann.click('#btn-cap'); await shot(ann, '15-sheet-host'); await ann.click('#cap-sheet [data-op="skip"]');

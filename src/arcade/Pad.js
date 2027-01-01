@@ -12,7 +12,8 @@
 // ============================================================
 import * as Room from '../net/Room.js';
 import { MG_INFO, MG_PROFILE } from '../claw-core/config/MinigameRegistry.js';
-import { BOARD, SECRET, QUIZ, RELAY } from './TvModes.js';
+import { QUIZ, RELAY } from './TvModes.js';
+import * as HowTo from './HowTo.js';
 
 const MOVE_MS = 33;
 let _wrap = null, _n = 0;
@@ -29,15 +30,10 @@ export function open(live, names, colors) {
     close();
     _n = live.n;
     const info = MG_INFO[live.type] || { icon: '🎮', title: 'GAME' };
-    // A board game (TvModes): the whole board, on your go only.
     const quiz = QUIZ.has(live.type), relay = RELAY.has(live.type);
-    const hint = relay ? 'On your go, these buttons drive your engineer on the TV.'
-        : quiz ? 'The question is on the TV. Answer here when the buttons light up.'
-        : SECRET.has(live.type) ? 'Only you can see what\'s up here. Watch your ring on the TV: slide to aim, lift to tap, on your go.'
-        : MG_PROFILE[live.type]?.control === 'dual' ? 'Your area on the TV. Two thumbs, like it\'s the game: move on the left, fire on the right.'
-        : !BOARD.has(live.type) ? 'Your area on the TV. Touch and drag like it\'s the game.'
-        : MG_PROFILE[live.type]?.control === 'thumb' ? 'On your go, the whole board is yours: drag like it\'s the game.'
-        : 'Watch your ring on the TV. Slide to aim, lift to tap. Only on your go.';
+    // What your thumb does, in the same words as the card before the round.
+    const how = HowTo.how(live.type);
+    const hint = how ? how.do.filter(([g]) => g !== 'look').map(([, t]) => t).join('. ') || how.do[0][1] : 'Touch and drag here like it\'s the game.';
     _wrap = document.createElement('div');
     _wrap.className = 'pad-wrap';
     _wrap.id = 'pad-wrap';
@@ -45,13 +41,13 @@ export function open(live, names, colors) {
     if (!live.seats.length) {
         const who = (live.watch || []).map(i => names[i] || 'Player');
         _wrap.classList.add('watch');
-        _wrap.innerHTML = `<div class="pad-top bfont">${info.icon} ${esc(info.title)} <small>· look at the TV</small></div>` +
+        _wrap.innerHTML = `<div class="pad-top bfont">${info.icon} ${esc(info.title)} <small>· look at the big screen</small></div>` +
             `<div class="pad-watch"><div class="pad-watch-eyes">👀</div><div class="bfont">YOU'RE WATCHING THIS ONE</div>` +
             `<p>${esc(who.join(', '))} ${who.length === 1 ? 'plays' : 'play'}. You're in one of the next games.</p></div>`;
         document.body.appendChild(_wrap);
         return;
     }
-    _wrap.innerHTML = `<div class="pad-top bfont">${info.icon} ${esc(info.title)} <small>· look at the TV</small></div>` +
+    _wrap.innerHTML = `<div class="pad-top bfont">${info.icon} ${esc(info.title)} <small>· look at the big screen</small></div>` +
         live.seats.map(seat => `<div class="pad${live.go ? ' ready' : ''}${quiz ? ' quiz' : ''}${relay ? ' relay' : ''}" data-seat="${seat}" style="--c:${colors[seat] || '#fff'}">` +
             `<div class="pad-name bfont">${esc(names[seat] || 'Player')}</div>` +
             `<div class="pad-dot"></div>` +
