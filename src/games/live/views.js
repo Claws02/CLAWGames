@@ -8,6 +8,8 @@ import { ROLES } from './BlindCrew.js';
 
 const nm = (s, i) => s.names[i] || (i >= 0 ? 'Bot' : '');
 const ini = (s, i) => (nm(s, i)[0] || '').toUpperCase();
+/** Their character's picture, when there is one to draw. */
+const fc = (s, i) => (i >= 0 && i < s.names.length ? s.face?.(i) || null : null);
 const col = (s, i) => (i < s.names.length ? s.colors[i] : '#9a8fb0');
 const moving = (s, i) => { const a = s.v.p[i], b = s.was?.[i]; return !!b && Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.004; };
 const bg = (g, a, b) => { const c = g.ctx, q = c.createLinearGradient(0, 0, 0, g.H); q.addColorStop(0, a); q.addColorStop(1, b); c.fillStyle = q; c.fillRect(0, 0, g.W, g.H); };
@@ -58,7 +60,7 @@ const floorislava = {
             for (const i of order) {
                 const [x, z, d, st, air] = v.p[i];
                 if (st === 1) continue;
-                g.crab(g.X(x), g.Y(z), k * 0.3 * (st === 2 ? 0.7 : 1), { hex: col(s, i), ini: ini(s, i), dir: d, moving: moving(s, i), me: i === s.me, name: nm(s, i), lift: air, alpha: st === 2 ? 0.5 : 1, dizzy: st === 2 });
+                g.crab(g.X(x), g.Y(z), k * 0.3 * (st === 2 ? 0.7 : 1), { hex: col(s, i), ini: ini(s, i), face: fc(s, i), dir: d, moving: moving(s, i), me: i === s.me, name: nm(s, i), lift: air, alpha: st === 2 ? 0.5 : 1, dizzy: st === 2 });
             }
             if (mine && !ghost && v.p.length) offscreen(g, s, f, v.p.map((p, i) => (p[3] || i === s.me ? null : [p[0], p[1], col(s, i)])));
         });
@@ -132,7 +134,7 @@ const pearlraid = {
             const k = g.cam.k;
             for (const i of v.p.map((_, i) => i).sort((a, b) => v.p[a][1] - v.p[b][1])) {
                 const [x, z, d, fl, op] = v.p[i], X = g.X(x), Y = g.Y(z), T = TEAMS[v.tm[i]];
-                g.crab(X, Y, k * 0.42, { hex: col(s, i), ini: ini(s, i), dir: d, moving: moving(s, i), me: i === s.me, name: nm(s, i), mark: T.mark, ring: T.hex, carry: !!(fl & 1), dizzy: !!(fl & 4), shut: !!(fl & 16), alpha: fl & 2 ? 0.75 : 1 });
+                g.crab(X, Y, k * 0.42, { hex: col(s, i), ini: ini(s, i), face: fc(s, i), dir: d, moving: moving(s, i), me: i === s.me, name: nm(s, i), mark: T.mark, ring: T.hex, carry: !!(fl & 1), dizzy: !!(fl & 4), shut: !!(fl & 16), alpha: fl & 2 ? 0.75 : 1 });
                 if (fl & 2) { g.disc(X, Y, k * 0.85, 'rgba(190,235,255,.28)', '#d9f4ff', 3); g.disc(X - k * 0.32, Y - k * 0.36, k * 0.13, 'rgba(255,255,255,.8)', null); }
                 if (op > 0) { c.beginPath(); c.arc(X, Y, k * 0.95, -1.571, -1.571 + op * 6.283); c.strokeStyle = GOLD; c.lineWidth = k * 0.16; c.stroke(); }
             }
@@ -296,7 +298,7 @@ const somethingfishy = {
         const foot = !big && me && v.ph !== 'score' && v.ph !== 'word' ? 66 * u : 0, f = { x: 14 * u, y: y + 8 * u, w: W - 28 * u, h: g.bottom - foot - y - 16 * u }, mid = f.y + f.h / 2;
         g.text(head, W / 2, f.y + 22 * u, big ? 44 : 34, { color: GOLD });
         const fishes = v.nf > 1 ? `${v.nf} FISH` : 'ONE FISH';
-        const face = (i, x, yy, r, o = {}) => g.crab(x, yy, r, { hex: s.colors[i], ini: ini(s, i), name: nm(s, i), me: i === s.me, dir: Math.PI / 2, ...o });
+        const face = (i, x, yy, r, o = {}) => g.crab(x, yy, r, { hex: s.colors[i], ini: ini(s, i), face: fc(s, i), name: nm(s, i), me: i === s.me, dir: Math.PI / 2, ...o });
         if (v.ph === 'word') {
             if (me) { const h = 170 * u; g.box(f.x, mid - h / 2, f.w, h, 24 * u, CREAM, INK, 5); g.text('YOUR SECRET WORD', W / 2, mid - 48 * u, 22, { flat: true, color: INK }); g.text(me.word.toUpperCase(), W / 2, mid + 14 * u, 62, { flat: true, color: '#c2185b', max: f.w - 20 * u }); g.text('Tilt your phone away from everyone', W / 2, mid + h / 2 + 24 * u, 15, { body: true }); }
             else { ring(g, s, f); g.para(`Look at your phone: your secret word is there. ${v.nf > 1 ? 'Two of you have' : 'One of you has'} a different one, and ${v.nf > 1 ? "don't" : "doesn't"} know it.`, W / 2, mid - 20 * u, f.w * 0.4, 24); }
@@ -353,7 +355,7 @@ function ring(g, s, f, up = -1, note = () => '') {
     const n = s.names.length, u = g.u, r = Math.min(30 * u, f.h * 0.07);
     for (let i = 0; i < n; i++) {
         const a = -Math.PI / 2 + ((i + 0.5) / n) * Math.PI * 2, x = f.x + f.w / 2 + Math.cos(a) * f.w * 0.42, y = f.y + f.h * 0.53 + Math.sin(a) * f.h * 0.37, on = i === up;
-        g.crab(x, y, r * (on ? 1.45 : 1), { hex: s.colors[i], ini: (s.names[i][0] || '').toUpperCase(), name: s.names[i], dir: a + Math.PI, moving: on, me: on });
+        g.crab(x, y, r * (on ? 1.45 : 1), { hex: s.colors[i], ini: (s.names[i][0] || '').toUpperCase(), face: fc(s, i), name: s.names[i], dir: a + Math.PI, moving: on, me: on });
         const q = note(i); if (q) { g.disc(x + r * 1.5, y - r * 1.1, r * 0.55, GOLD, INK, 2.5); g.text(q, x + r * 1.5, y - r * 1.1, 18, { flat: true, color: INK, body: true }); }
     }
 }

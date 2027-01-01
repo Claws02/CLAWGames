@@ -20,7 +20,8 @@ import * as Room from '../net/Room.js';
 import * as MinigameManager from '../claw-core/minigames/MinigameManager.js';
 import { MG_TYPES, MG_INFO, MG_PROFILE, MG_PARALLEL, orientationOf } from '../claw-core/config/MinigameRegistry.js';
 import * as Layout from '../claw-core/config/MinigameLayout.js';
-import * as Together from './Together.js';
+import * as Looks from './Looks.js';
+import { inkOn } from '../claw-core/engine/Ink.js';
 import { state, setPlayerCount } from '../host/ArcadeState.js';
 import { BOARD, SECRET, QUIZ, RELAY } from './TvModes.js';
 import * as Turn from '../games/board/Turn.js';
@@ -141,15 +142,12 @@ export function play(type, onDone, { force = false, on = null } = {}) {
     // Every seat upright, and room for twelve (off again when the game ends).
     Layout.setScreen?.(true);
     setPlayerCount(n, cap);
-    const colors = Together.NET_COLORS || [];
     seats.forEach((s, i) => {
         const p = state.players[i];
         p.name = s.name; p.isBot = false;
         if (s.char) p.charType = s.char;
-        // Each player in their room colour (their phone's pad is in it): the table's
-        // own colours are the room's first four, so only a turn or seats past four differ.
-        const c = colors[sat[i]];
-        if ((turn || i >= 4) && c) { p.hex = c; p.color = parseInt(c.slice(1), 16); }
+        // Each player in the colour they picked (their phone's pad is in it).
+        p.hex = Looks.colorOf(sat[i], room); p.color = Looks.num(p.hex);
     });
     _on = { type, n, sat, done: false, targets: new Map(), down: new Map(), soon: new Set(), onDone, launched: false, early: new Set(on ? seats.map((_, i) => i) : []),
             board: BOARD.has(type), quiz: QUIZ.has(type), relay: RELAY.has(type), keys: new Map(), drag: MG_PROFILE[type]?.control === 'thumb', last: new Map() };
@@ -247,7 +245,7 @@ function _cursors(seats) {
         const c = document.createElement('div');
         c.className = 'tv-cur';
         c.dataset.seat = i;
-        c.style.setProperty('--c', state.players[i]?.hex || '#fff');
+        c.style.setProperty('--c', state.players[i]?.hex || '#fff'); c.style.setProperty('--on', inkOn(state.players[i]?.hex || '#ffffff'));
         c.innerHTML = `<i></i><b>${String(s.name || 'P' + (i + 1)).replace(/[&<>"]/g, '')}</b>`;
         box.appendChild(c);
     });

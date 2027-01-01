@@ -1414,7 +1414,7 @@ body.tv-live .bt-endhalf.top, body.tv-live .yz-endhalf.top, body.tv-live .as-end
     border: 6px solid var(--c); box-shadow: 0 0 0 3px rgba(0,0,0,.6), 0 4px 16px rgba(0,0,0,.5); transition: transform .08s; }
 .tv-cur.down i { transform: scale(.82); }
 .tv-cur.wait i { border-style: dashed; opacity: .55; }
-.tv-cur b { position: absolute; left: 30px; top: -12px; padding: 1px 8px; border-radius: 10px; background: var(--c); color: #111;
+.tv-cur b { position: absolute; left: 30px; top: -12px; padding: 1px 8px; border-radius: 10px; background: var(--c); color: var(--on, #111);
     font: 900 15px Nunito, system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
 
 /* A room's name, from its host's Host Pass (src/arcade/PassRoom.js). */

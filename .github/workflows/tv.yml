@@ -47,7 +47,7 @@ on:
       - 'qa/tv*.mjs'
       - '.github/workflows/tv.yml'
   push:
-    branches: ['claude/tv-*']
+    branches: ['claude/tv-*', 'claude/together*']
   workflow_dispatch:
 
 permissions:
@@ -58,6 +58,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[sweep'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -94,6 +96,8 @@ jobs:
           name: tvsweep-${{ matrix.shard }}
           path: tvsweep-out
           retention-days: 14
+      - if: always() && github.event_name == 'push'
+        run: bash scripts/keep-pictures.sh tvsweep-out tvsweep-${{ matrix.shard }}
 
   tvlive:
     runs-on: ubuntu-latest

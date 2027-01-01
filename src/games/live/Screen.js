@@ -15,13 +15,31 @@
 import { MG_INFO } from '../../claw-core/config/MinigameRegistry.js';
 import { sfx, haptic } from '../../claw-core/engine/AudioManager.js';
 import * as Room from '../../net/Room.js';
-import { NET_COLORS } from '../../arcade/Together.js';
+import * as Looks from '../../arcade/Looks.js';
 import { G } from './paint.js';
 import { VIEWS } from './views.js';
 import { frame, blend } from './compose.js';
 
 const LAG_MS = 90, SEND_MS = 55, STALE_MS = 2500;
 const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+
+// Every player's face in their own colour, as an image to draw (null until it's ready, or where it can't be drawn).
+const _imgs = new Map();
+let _slow = 0;
+function _face(i) {
+    const s = Room.seats()[i]; if (!s?.char) return null;
+    const key = s.char + Looks.colorOf(i);
+    if (!_imgs.has(key)) {
+        // One new picture a beat: twelve at once would be a visible hitch on a phone.
+        if (performance.now() < _slow) return null;
+        _slow = performance.now() + 60;
+        const url = Looks.face(i), img = url ? new Image() : null;
+        if (img) img.src = url;
+        _imgs.set(key, img);
+    }
+    const img = _imgs.get(key);
+    return img && img.complete && img.naturalWidth ? img : null;
+}
 
 export class Screen {
     constructor({ type, big = false, send = () => {}, parent, def }) {
@@ -83,7 +101,7 @@ export class Screen {
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.begin(this.ctx, W, H, now / 1000, { big: this.big, inset: this.big ? {} : { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 }, calm: calm() });
         const n = this.snaps.length, d = this.snaps[n - 1];
-        const s = { type: this.type, title: MG_INFO[this.type].title, big: this.big, me: this.big ? -1 : Room.mySeat(), names: Room.seats().map(q => q.name), colors: NET_COLORS, tv: Room.isTv(), st: d?.st, held: this.held, down: this.down, ui: this.ui };
+        const s = { type: this.type, title: MG_INFO[this.type].title, big: this.big, me: this.big ? -1 : Room.mySeat(), names: Room.seats().map(q => q.name), colors: Looks.colors(), face: _face, tv: Room.isTv(), st: d?.st, held: this.held, down: this.down, ui: this.ui };
         if (d) {
             // Drawn a moment behind the host, between the two updates either side of that moment.
             const host = now - this.off, at = this.big ? Infinity : host - LAG_MS;

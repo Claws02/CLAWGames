@@ -115,7 +115,7 @@ const RECORD = () => {
 
     const [ann, bob] = [await open('Ann'), await open('Bob')];
     const all = [ann, bob];
-    await ann.click('#btn-net-host');
+    await ann.click('#btn-net-host'); await ann.click('.look-done');   // (pick your player: the one it came with)
     await ann.waitForFunction(() => /^[A-Z0-9]{4}$/.test(document.getElementById('room-code').textContent), null, { timeout: 30000 });
     const code = await ann.textContent('#room-code');
     const sig = await room(ann, 'R.signal()');
@@ -125,6 +125,7 @@ const RECORD = () => {
     const met = await until(ann, () => document.querySelectorAll('#room-seats .st-row').length === 2, null, 90000);
     check(met, `1. room ${code}: guest seated over real signaling in ${Math.round((Date.now() - t0) / 1000)} s`);
     if (!met) return done();
+    await bob.click('.look-done');
 
     const types = [...await pathTypes(ann), ...await pathTypes(bob)];
     check(types.length >= 2 && types.every(t => t === 'relay'), `2. every link goes through the relay: ${JSON.stringify(types)}`);

@@ -1,6 +1,7 @@
 // The strip every live-room screen carries: the clock, the crews' scores, and a
 // chip for every player with their score and what they're doing right now.
 import { CREAM, GOLD, INK } from './paint.js';
+import { inkOn } from '../../claw-core/engine/Ink.js';
 const TAG = { nav: 'NAV', wheel: 'WHEEL', engine: 'ENGINE', pilot: 'PILOT', hook: 'HOOK', voted: 'VOTED', out: 'OUT', away: 'AWAY', bubble: 'TAGGED', pearl: 'PEARL!' };
 
 /** Paint it; returns the y below it. s: { b, names, colors, me, big }. left/mid: short strings. */
@@ -38,14 +39,14 @@ export function hud(g, s, { left = '', mid = '', warn = false } = {}) {
         const [sc, note, tm] = b.seats[i], r = Math.floor(k / per), inRow = Math.min(per, n - r * per);
         const x = W / 2 - (inRow * (w + gap) - gap) / 2 + (k % per) * (w + gap), cy = y + r * (h + gap), out = note === 'out' || note === 'away';
         const c = g.ctx; c.save(); if (out) c.globalAlpha = 0.55;
-        g.box(x, cy, w, h, 9 * u, teams && teams[tm] ? teams[tm].hex : '#4a2c66', i === s.me ? CREAM : INK, i === s.me ? 3 : 1.5);
-        g.disc(x + h * 0.44, cy + h / 2, h * 0.32, s.colors[i], INK, 1.5);
+        g.box(x, cy, w, h, 9 * u, teams && teams[tm] ? teams[tm].hex : s.colors[i], i === s.me ? CREAM : INK, i === s.me ? 3 : 1.5);
+        g.face(s.face?.(i), x + h * 0.5, cy + h / 2, h * 0.42, s.colors[i], (s.names[i] || '?')[0].toUpperCase(), s.colors[i]);
         c.restore();
-        g.text((s.names[i] || '?')[0].toUpperCase(), x + h * 0.44, cy + h / 2 + 0.5, g.big ? 17 : 12, { sw: 0.24 });
-        const tag = TAG[note] || '', sz = g.big ? 18 : 11, narrow = w < 74 * u, wide = g.big;
-        g.text(s.names[i] || '', x + h * 0.86, cy + h * (tag && !wide ? 0.34 : 0.52), sz, { body: true, align: 'left', max: (wide ? w * (tag ? 0.42 : 0.66) : w - h * 0.9 - (teams ? 4 : 24) * u) });
-        if (tag) g.text(tag, wide ? x + w - (teams && s.sameCrewScore ? 8 : 42) * u : x + h * 0.86, cy + h * (wide ? 0.54 : 0.73), wide ? 15 : 8.5, { body: true, align: wide ? 'right' : 'left', color: note === 'pearl' ? GOLD : CREAM, max: w - h });
-        if (!(teams && s.sameCrewScore) && !(narrow && teams && tag)) g.text(sc, x + w - 5 * u, cy + h * 0.52, g.big ? 22 : 14, { align: 'right', color: GOLD });
+        const ink = teams && teams[tm] ? {} : { flat: true, color: inkOn(s.colors[i]) };
+        const tag = TAG[note] || '', sz = g.big ? 20 : 13, narrow = w < 74 * u, wide = g.big;
+        g.text(s.names[i] || '', x + h * 1.02, cy + h * (tag && !wide ? 0.34 : 0.52), sz, { body: true, align: 'left', ...ink, max: (wide ? w * (tag ? 0.42 : 0.66) : w - h * 1.05 - (teams ? 4 : 24) * u) });
+        if (tag) g.text(tag, wide ? x + w - (teams && s.sameCrewScore ? 8 : 42) * u : x + h * 1.02, cy + h * (wide ? 0.54 : 0.75), wide ? 15 : 9.5, { body: true, align: wide ? 'right' : 'left', color: note === 'pearl' ? GOLD : CREAM, ...ink, max: w - h });
+        if (!(teams && s.sameCrewScore) && !(narrow && teams && tag)) g.text(sc, x + w - 5 * u, cy + h * 0.52, g.big ? 22 : 14, { align: 'right', color: GOLD, ...ink });
     });
     return y + rows * (h + gap) + 4 * u;
 }

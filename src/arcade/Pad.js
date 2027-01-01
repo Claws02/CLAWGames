@@ -14,6 +14,7 @@ import * as Room from '../net/Room.js';
 import { MG_INFO, MG_PROFILE } from '../claw-core/config/MinigameRegistry.js';
 import { QUIZ, RELAY } from './TvModes.js';
 import * as HowTo from './HowTo.js';
+import { chipCss } from '../claw-core/engine/Ink.js';
 
 const MOVE_MS = 33;
 let _wrap = null, _n = 0;
@@ -24,9 +25,9 @@ export const isOpen = () => !!_wrap;
 
 /**
  * Put up the pads. live: { n, type, seats } from Room 'live'; names[i] and
- * colors[i] by room seat. live.go: everyone has already said they're ready.
+ * colors[i] by room seat, and face(i) their character's picture. live.go: everyone has already said they're ready.
  */
-export function open(live, names, colors) {
+export function open(live, names, colors, face = () => '') {
     close();
     _n = live.n;
     const info = MG_INFO[live.type] || { icon: '🎮', title: 'GAME' };
@@ -49,7 +50,7 @@ export function open(live, names, colors) {
     }
     _wrap.innerHTML = `<div class="pad-top bfont">${info.icon} ${esc(info.title)} <small>Look at the big screen</small></div>` +
         live.seats.map(seat => `<div class="pad${live.go ? ' ready' : ''}${quiz ? ' quiz' : ''}${relay ? ' relay' : ''}" data-seat="${seat}" style="--c:${colors[seat] || '#fff'}">` +
-            `<div class="pad-name bfont">${esc(names[seat] || 'Player')}</div>` +
+            `<div class="pad-name bfont"><span class="pad-face">${face(seat)}</span><b style="${chipCss(colors[seat] || '#ffffff')}">${esc(names[seat] || 'Player')}</b></div>` +
             `<div class="pad-dot"></div>` +
             `<div class="pad-priv" hidden></div>` +
             `<button class="pad-ready bfont">I'M READY</button>` +

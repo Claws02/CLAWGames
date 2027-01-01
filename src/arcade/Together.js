@@ -16,7 +16,10 @@ import * as Room from '../net/Room.js';
 import * as SoloArena from '../claw-core/minigames/SoloArena.js';
 import { MG_INFO, MG_PARALLEL } from '../claw-core/config/MinigameRegistry.js';
 import { pointsFor } from './Party.js';
-import { SEAT_STYLE } from '../host/ArcadeState.js';
+import { state } from '../host/ArcadeState.js';
+import * as Looks from './Looks.js';
+import * as LookPicker from './LookPicker.js';
+import { chipCss } from '../claw-core/engine/Ink.js';
 import * as DrinkCard from './DrinkCard.js';
 import * as Drinks from './Drinks.js';
 import * as Biz from './Biz.js';
@@ -39,9 +42,8 @@ let _show = null, _home = null;
 let _pending = null;       // the announced round: { type, seed, n }
 let _playing = false;
 const MAX_LOCAL = 4;
-// A colour per seat for rooms of up to twelve: the table's four, then eight more.
-export const NET_COLORS = [...SEAT_STYLE.map(s => s.hex), '#8b5cf6', '#ff9f1c', '#2ec4b6', '#ff5fa2', '#a3e635', '#38bdf8', '#b45309', '#e2e8f0'];
-const color = i => NET_COLORS[i % NET_COLORS.length];
+export { NET_COLORS } from './Looks.js';   // (a phone on a cached older build still asks here)
+const color = i => Looks.colorOf(i);      // a player's own (they pick it: LookPicker.js)
 let _handoff = null;       // pass the phone: the next player's game, on the card's button
 // The TV tab hosts the room; its screens are TvHost's, not these.
 const _tvHere = () => Room.isHost() && Room.isTv();
@@ -119,7 +121,7 @@ export function init(show, goHome) {
     paintPlays();
     $('btn-net-host').addEventListener('click', async () => {
         _hint('Opening a room…');
-        try { await Room.host(_names(), { watch: !Store.load('hostPlays', true), chars: _chars(_names()) }); Biz.mark('room'); _show('room'); _paintRoom(); _hint(''); }
+        try { await Room.host(_names(), { watch: !Store.load('hostPlays', true), ...Looks.wanted(_names()) }); Biz.mark('room'); _show('room'); _paintRoom(); _hint(''); LookPicker.welcome(); }
         catch (e) { _hint("Couldn't open a room. Check your connection and try again."); }
     });
     $('btn-net-join').addEventListener('click', _join);
@@ -129,8 +131,8 @@ export function init(show, goHome) {
     });
 
     let seated = false;
-    Room.on('roster', () => { if (!seated && Room.role() === 'client' && Room.status() === 'seated') { seated = true; Biz.mark('join'); } if (!_tvHere()) _paintRoom(); });
-    Room.on('round', r => { if (!_tvHere()) { _pending = r; Pad.close?.(); _showCard(); } });
+    Room.on('roster', () => { if (!seated && Room.role() === 'client' && Room.status() === 'seated') { seated = true; Biz.mark('join'); } if (!_tvHere()) { _paintRoom(); LookPicker.repaint(); _meet(); } });
+    Room.on('round', r => { if (!_tvHere()) { _pending = r; Pad.close?.(); LookPicker.close(); _showCard(); } });
     Room.on('readyCount', (k, n, missing = []) => {
         if (_tvHere() || (!Room.isWatching() && !$('btn-nc-ready').disabled)) return;
         $('nc-wait').textContent = `${k} of ${n} phones ready${missing.length ? ` · waiting for ${_few(missing)}` : ''}…`;
@@ -153,10 +155,10 @@ export function init(show, goHome) {
     });
     Room.on('result', r => { if (!_tvHere()) { Pad.close?.(); _showResult(r); } });
     // The TV runs this one itself: this phone is a touchpad for its players (DESIGN §13).
-    Room.on('live', L => { if (_tvHere()) return; _abortGame(); Intro.stop(); Pad.open?.(L, Room.seats().map(s => s.name), Room.seats().map((_, i) => color(i))); });
+    Room.on('live', L => { if (_tvHere()) return; _abortGame(); Intro.stop(); LookPicker.close(); Pad.open?.(L, Room.seats().map(s => s.name), Looks.colors(), i => Looks.faceHTML(i)); });
     Room.on('priv', (seat, card) => { if (!_tvHere()) Pad.secret?.(seat, card); });
     // The room is over (the host closed it): a reload mustn't go looking for it.
-    Room.on('closed', msg => { _forgetInvite(); HomeScreenTip.hideArrow(); Pad.close?.(); _banner(null); Toast.show(msg); _abortGame(); _home(); });
+    Room.on('closed', msg => { _forgetInvite(); HomeScreenTip.hideArrow(); Pad.close?.(); LookPicker.close(); _banner(null); Toast.show(msg); _abortGame(); _home(); });
     Room.on('reconnecting', () => _banner('📡 Lost the host. Reconnecting… keep this screen on'));
     Room.on('reconnected', () => { _banner(null); Toast.show('Back in the room!'); if (!_tvHere()) _paintRoom(); });
     Room.on('waiting', () => _paintRoom());
@@ -221,11 +223,10 @@ function _addName() {
     host.appendChild(row);
     row.querySelector('input').focus();
 }
-// Each player's character, for the TV's faces: a saved player by that name,
-// and for the first name (the phone's owner) the first player saved here.
-function _chars(names) {
-    const profs = Profiles.list();
-    return names.map((n, i) => (profs.find(p => p.name.toLowerCase() === n.toLowerCase()) || (i ? null : profs[0]))?.char || null);
+// First time in this room: who are you? (Asked on the room screen, never over a game.)
+function _meet() {
+    if (!$('scr-room') || $('scr-room').hidden || Room.status() !== 'seated') return;
+    LookPicker.welcome();
 }
 const _hint = t => { $('net-hint').textContent = t; };
 
@@ -269,7 +270,7 @@ function _paintFinish() {
 
 /** Leaving any Play Together screen leaves the room. */
 export async function leave() {
-    _abortGame(); Intro.stop(); Captain.closeSheet(); Pad.close?.();
+    _abortGame(); Intro.stop(); Captain.closeSheet(); Pad.close?.(); LookPicker.close();
     _waiting = false; _wasCaptain = null;
     HomeScreenTip.hideArrow();
     _forgetInvite();   // left on purpose: a reload mustn't rejoin
@@ -283,8 +284,8 @@ async function _join() {
     if (!Room.codeOk(code)) return _hint('Room codes are 4 letters.');
     _hint('Joining…');
     try {
-        await Room.join(code, _names(), { chars: _chars(_names()) });
-        _show('room'); _paintRoom();
+        await Room.join(code, _names(), Looks.wanted(_names()));
+        _show('room'); _paintRoom(); _meet();
         // Nobody answering is the common failure: wrong code, or the host's
         // network can't be reached peer-to-peer.
         setTimeout(() => {
@@ -338,8 +339,8 @@ export function followInvite() {
 function _rows(host, names, extra, away = []) {
     host.innerHTML = names.map((name, i) =>
         `<div class="st-row${away[i] ? ' away' : ''}"><span class="st-place">${extra ? extra.place[i] : ''}</span>` +
-        `<span class="st-dot" style="background:${color(i)}">${Room.mySeats().includes(i) ? '⭐' : away[i] ? '💤' : '📱'}</span>` +
-        `<span class="st-name">${_esc(name)}${i === Room.captainSeat() ? ' 👑' : ''}${away[i] ? ' <small>away</small>' : ''}</span>` +
+        `<span class="st-dot" style="background:${color(i)}">${away[i] ? '💤' : Looks.faceHTML(i)}</span>` +
+        `<span class="st-name"><b class="who-chip" style="${chipCss(color(i))}">${_esc(name)}</b>${Room.mySeats().includes(i) ? ' <small>you</small>' : ''}${i === Room.captainSeat() ? ' 👑' : ''}${away[i] ? ' <small>away</small>' : ''}</span>` +
         `<span class="st-bar"><i style="width:${extra ? extra.bar[i] : 0}%;background:${color(i)}"></i></span>` +
         `<span class="st-pts bfont">${extra ? extra.pts[i] : (Room.totals()[i] || 0)}</span></div>`).join('');
 }
@@ -404,6 +405,7 @@ function _paintRoom() {
         $('room-you-name').textContent = `YOU'RE IN, ${seats.filter(s => s.me).map(s => s.name).join(' & ').toUpperCase()}`;
         $('room-you-say').textContent = cap ? `👑 ${cap.name} is picking the game. Watch the big screen.` : 'Watch the big screen.';
     }
+    _paintLooks(seats);
     $('btn-room-hat').hidden = !(tv && seated && !captain);
     // The host's way to take somebody out: tap their row. (With a big screen it's in the captain's ⚙ ROOM.)
     $('room-seats').querySelectorAll('.st-row').forEach((row, i) => {
@@ -438,6 +440,20 @@ function _paintRoom() {
         ? (host ? `Friends: scan the QR with your camera (or tap Play Together and JOIN with ${Room.code()}). Keep this phone on: the room lives here.` : 'Connecting to the host…')
         : (host ? `${seats.length} players in. Pick a game! Keep this phone on: the room lives here.${Room.sharedPhone() ? ' A phone is shared: games marked ⚠ show the answers to whoever plays second, so SURPRISE ME skips them.' : ''} Tap a player to remove them.` : 'Waiting for the host to pick a game…');
     _paintReacts();
+}
+// Who you are in this room, on your own phone: your face, your colour, your name, and a way to change them.
+function _paintLooks(seats) {
+    let box = $('room-look');
+    if (!box) {
+        box = document.createElement('div'); box.id = 'room-look'; box.className = 'room-look';
+        $('room-you').after(box);
+        box.addEventListener('click', e => { const b = e.target.closest('[data-look]'); if (b) LookPicker.open([+b.dataset.look]); });
+    }
+    const mine = Room.mySeats().filter(i => Number.isInteger(seats[i]?.hue));
+    box.hidden = !mine.length;
+    const html = mine.map(i => `<button class="look-card" data-look="${i}" style="--c:${color(i)}" aria-label="${_esc(seats[i].name)}, you're the ${_esc(Looks.title(i))}. Change">` +
+        `<span class="look-face">${Looks.faceHTML(i)}</span><span><b class="who-chip" style="${chipCss(color(i))}">${_esc(seats[i].name)}</b><small>${_esc(Looks.title(i))}</small></span><em class="bfont">CHANGE</em></button>`).join('');
+    if (box._html !== html) { box._html = html; box.innerHTML = html; }
 }
 let _lastRefusal = null;
 Room.on('refused', reason => { _lastRefusal = reason; if (reason === 'removed') _forgetInvite(); });
@@ -494,6 +510,7 @@ function _play() {
             $('arcade').hidden = true;
             _ghostLink(Room.mySeats()[scores.length]);
             _raceLink(r.race ? Room.mySeats()[scores.length] : -1);
+            _dress(Room.mySeats()[scores.length]);
             SoloArena.play(r.type, r.seed, score => {
                 SoloArena.setGhostLink?.(null);
                 SoloArena.setRaceLink?.(null);
@@ -507,6 +524,12 @@ function _play() {
         _passTo(mine[scores.length], go);
     };
     next();
+}
+
+// Whoever plays next on this phone, as they look in the room: the game's own player is them.
+function _dress(i) {
+    const s = Room.seats()[i], p = state.players[0]; if (!s || !p) return;
+    p.name = s.name; p.hex = color(i); p.color = Looks.num(p.hex); if (s.char) p.charType = s.char;
 }
 
 // "Pass the phone to Bob": the netcard again, with its button as the handoff.

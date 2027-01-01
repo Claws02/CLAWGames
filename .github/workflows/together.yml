@@ -47,6 +47,30 @@ jobs:
         run: bash scripts/keep-pictures.sh out captain
 
   # A film of the whole flow, the iPad and the captain's phone side by side: ask for it with [demo].
+  looks:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[pics]') || contains(github.event.head_commit.message, '[looks]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: No two players alike (twelve phones, no browser)
+        run: node --no-warnings qa/looks.mjs
+      - run: |
+          npm install --no-save playwright@1.56
+          npx playwright install --with-deps chromium
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+          node qa/looks.js
+      - if: always() && github.event_name == 'push'
+        run: bash scripts/keep-pictures.sh out/looks looks
+
   demo:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[demo]')
     runs-on: ubuntu-24.04
