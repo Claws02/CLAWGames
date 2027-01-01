@@ -1,1 +1,234 @@
-{}
+{
+ "1 ELEMENTAL steer the storm": {
+  "parts": [
+   {
+    "take": "elemental-great-air",
+    "from": 0.2,
+    "to": 4.6
+   },
+   {
+    "take": "elemental-great-air-lava",
+    "from": 0.9,
+    "to": 6.3
+   }
+  ],
+  "says": [
+   [
+    "Your thumb\nsteers the tornado.",
+    0,
+    4.4
+   ],
+   [
+    "Now steer it\nover lava.",
+    4.4,
+    7.4
+   ],
+   [
+    "ELEMENTAL\nFree, in your browser",
+    7.9,
+    99
+   ]
+  ]
+ },
+ "2 Porta Potty Racer": {
+  "parts": [
+   {
+    "take": "potty-0-classic-3",
+    "from": 0.5,
+    "to": 4.6,
+    "zoom": 1.14,
+    "x": 0.1,
+    "y": 0.45
+   },
+   {
+    "take": "potty-8-glider-6-2",
+    "from": 1.2,
+    "to": 4.2,
+    "zoom": 1.14,
+    "x": 0.1,
+    "y": 0.4
+   },
+   {
+    "take": "potty-4-turbo-5-22",
+    "from": 0,
+    "to": 3,
+    "zoom": 1.14,
+    "x": 0.1,
+    "y": 0.4
+   },
+   {
+    "take": "potty-3-monster-4-20",
+    "from": 0,
+    "to": 4.4
+   }
+  ],
+  "says": [
+   [
+    "I made a racing game\nabout porta potties.",
+    0,
+    4.1
+   ],
+   [
+    "This one has wings.",
+    4.1,
+    7.1
+   ],
+   [
+    "This one does lava.",
+    7.1,
+    10.1
+   ],
+   [
+    "This one is\non the moon.",
+    10.1,
+    12.4
+   ],
+   [
+    "Porta Potty Racer\nFree, in your browser",
+    12.4,
+    99
+   ]
+  ]
+ },
+ "4 ELEMENTAL pick one": {
+  "parts": [
+   {
+    "take": "elemental-great-air",
+    "from": 0.9,
+    "to": 3.7
+   },
+   {
+    "take": "elemental-great-water",
+    "from": 0.9,
+    "to": 4.1
+   },
+   {
+    "take": "elemental-great-earth",
+    "from": 0.3,
+    "to": 3.3
+   },
+   {
+    "take": "elemental-great-fire",
+    "from": 0.4,
+    "to": 4.2
+   }
+  ],
+  "says": [
+   [
+    "You can only pick one.",
+    0,
+    99
+   ],
+   [
+    "1. The Walking Storm",
+    0,
+    2.8,
+    372,
+    62
+   ],
+   [
+    "2. The River Wakes",
+    2.8,
+    6,
+    372,
+    62
+   ],
+   [
+    "3. The Mountain's Hand",
+    6,
+    9,
+    372,
+    62
+   ],
+   [
+    "4. Second Sun",
+    9,
+    99,
+    372,
+    62
+   ]
+  ]
+ },
+ "3 Snarlwood this is you": {
+  "parts": [
+   {
+    "take": "snarlwood-snarl",
+    "from": 0,
+    "to": 6.5
+   },
+   {
+    "take": "snarlwood-grow",
+    "from": 0.5,
+    "to": 3.5
+   },
+   {
+    "take": "snarlwood-lull",
+    "from": 0,
+    "to": 5.5
+   }
+  ],
+  "says": [
+   [
+    "This is you.",
+    0,
+    1.5
+   ],
+   [
+    "(the small one)",
+    1.5,
+    3.6
+   ],
+   [
+    "You don't hunt monsters.\nYou are one.",
+    3.6,
+    6.5
+   ],
+   [
+    "Win, and you grow.",
+    6.5,
+    9.5
+   ],
+   [
+    "Beat the big ones\nand they join you.",
+    9.5,
+    12.6
+   ],
+   [
+    "Snarlwood\nFree, in your browser",
+    12.6,
+    99
+   ]
+  ]
+ },
+ "5 ELEMENTAL it's a web page": {
+  "parts": [
+   {
+    "take": "elemental-fight-ffa",
+    "from": 0.3,
+    "to": 12.8
+   }
+  ],
+  "says": [
+   [
+    "This isn't an app.",
+    0,
+    2.2
+   ],
+   [
+    "It's a web page.",
+    2.2,
+    5
+   ],
+   [
+    "No download.\nYou just open a link.",
+    5,
+    9
+   ],
+   [
+    "ELEMENTAL\nFree, in your browser",
+    9,
+    99
+   ]
+  ]
+ }
+}
