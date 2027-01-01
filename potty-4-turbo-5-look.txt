@@ -1,0 +1,33 @@
+ready after 3 s
+0 s of it after 3 s {"m":0,"y":1,"coins":0}
+1 s of it after 6 s {"m":8,"y":1,"coins":0}
+2 s of it after 10 s {"m":23,"y":1,"coins":18}
+3 s of it after 14 s {"m":42,"y":1,"coins":24}
+4 s of it after 17 s {"m":60,"y":9,"coins":48}
+5 s of it after 20 s {"m":78,"y":13,"coins":48}
+6 s of it after 24 s {"m":98,"y":12,"coins":79}
+7 s of it after 27 s {"m":115,"y":-1,"coins":106}
+8 s of it after 30 s {"m":140,"y":1,"coins":130}
+9 s of it after 33 s {"m":160,"y":-1,"coins":150}
+10 s of it after 36 s {"m":183,"y":1,"coins":180}
+11 s of it after 38 s {"m":205,"y":4,"coins":204}
+12 s of it after 41 s {"m":223,"y":-5,"coins":210}
+13 s of it after 44 s {"m":248,"y":-8,"coins":261}
+14 s of it after 47 s {"m":270,"y":-1,"coins":285}
+15 s of it after 51 s {"m":291,"y":8,"coins":285}
+16 s of it after 54 s {"m":309,"y":16,"coins":315}
+17 s of it after 57 s {"m":326,"y":15,"coins":321}
+18 s of it after 59 s {"m":345,"y":10,"coins":339}
+19 s of it after 62 s {"m":370,"y":3,"coins":363}
+20 s of it after 65 s {"m":396,"y":2,"coins":393}
+21 s of it after 68 s {"m":421,"y":7,"coins":393}
+22 s of it after 72 s {"m":439,"y":10,"coins":455}
+23 s of it after 75 s {"m":450,"y":12,"coins":455}
+24 s of it after 78 s {"m":461,"y":12,"coins":455}
+25 s of it after 81 s {"m":474,"y":12,"coins":455}
+26 s of it after 85 s {"m":487,"y":8,"coins":517}
+27 s of it after 88 s {"m":506,"y":6,"coins":602}
+28 s of it after 91 s {"m":524,"y":15,"coins":632}
+29 s of it after 94 s {"m":542,"y":11,"coins":671}
+loudest 0.527
+done after 98 s
