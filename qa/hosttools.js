@@ -82,8 +82,10 @@ const MEMORABLE = ['trivia', 'higherlower', 'stopclock', 'shellgame', 'balloonpu
     const tvPhone = await open('Dee', ['Eli']);
     await join(tvPhone, tvCode);
     await tv.waitForFunction(() => document.querySelectorAll('#tv-seats .st-row').length === 2, null, { timeout: 15000 });
-    const wheel = await tv.evaluate(() => import('/src/arcade/TvHost.js').then(T => T.pool()));
-    check(wheel.length > 0 && !wheel.some(t => MEMORABLE.includes(t)), `   the TV's wheel (one phone, two players) deals only: ${wheel.join(', ')}`);
+    // A game the TV runs is played once, by everybody: nobody sees the answers first. Only games played on the phones can give them away.
+    const wheel = await tv.evaluate(async () => { const [T, L] = await Promise.all([import('/src/arcade/TvHost.js'), import('/src/arcade/TvLive.js')]); return T.pool().map(t => [t, L.fits(t)]); });
+    const told = wheel.filter(([t, onTv]) => !onTv && MEMORABLE.includes(t)).map(x => x[0]);
+    check(wheel.length > 0 && !told.length, `   the TV's wheel (one phone, two players) deals ${wheel.length} games, none that gives its answers away ${told.join(', ')}`);
     await tvPhone.close(); await tv.close();
 
     // 3. guests see whose call drinking is
