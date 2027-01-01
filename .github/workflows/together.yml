@@ -10,6 +10,8 @@ name: Play Together
 on:
   push:
     branches: ['claude/together*']
+  pull_request:
+    paths: ['src/arcade/**', 'src/net/**', 'src/games/live/**', 'css/together.css', 'index.html', 'assets/films/**', 'qa/captain.js', '.github/workflows/together.yml']
   workflow_dispatch:
 
 permissions:
@@ -46,8 +48,31 @@ jobs:
         run: |
           which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           node scripts/demo-together.js
-      - if: always() && github.ref != 'refs/heads/main'
+      - if: always() && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/claude/together')
         run: bash scripts/keep-pictures.sh out captain
+
+  # The older room probes: each on its own, since they share one browser's loopback "network".
+  rooms:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[films')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        probes: ['tv hostwatch', 'hosttools joinqr latejoin', 'netfaults drinking rejoin', 'together ghosts mix', 'tvreact shellrace']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm install --no-save playwright@1.56
+          npx playwright install --with-deps chromium
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+          bad=0; for p in ${{ matrix.probes }}; do echo "== $p"; timeout 420 node qa/$p.js || { bad=1; echo "PROBE FAIL $p"; }; done; exit $bad
 
   films:
     if: github.ref != 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[films'))
