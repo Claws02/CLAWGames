@@ -30,6 +30,7 @@ const DELAY = {};
 
 function list() {
     const have = fs.readdirSync(OUT).filter(f => f.endsWith('.mp4')).map(f => f.slice(0, -4)).sort();
+    for (const f of have) if (!fs.existsSync(path.join(OUT, 'small', `${f}.jpg`))) { try { small(f); } catch (e) { fs.mkdirSync(path.join(OUT, 'small'), { recursive: true }); fs.copyFileSync(path.join(OUT, `${f}.jpg`), path.join(OUT, 'small', `${f}.jpg`)); } }   // no ffmpeg here: the full one will do
     const meta = fs.existsSync(path.join(OUT, 'players.json')) ? JSON.parse(fs.readFileSync(path.join(OUT, 'players.json'), 'utf8')) : {};
     fs.writeFileSync(path.join(ROOT, 'src', 'arcade', 'Films.js'), `// ============================================================
 // FILMS — the videos Play Together shows before a game (assets/films/), and how
@@ -39,10 +40,10 @@ export const PLAYERS = ${JSON.stringify(Object.fromEntries(have.map(f => [f, met
 /** The film of \`id\`: on the big screen, or (phones) on every phone at once. Null if there isn't one. */
 export function film(id, phones = false) {
     const f = phones && PLAYERS[id + '-phones'] ? id + '-phones' : PLAYERS[id] ? id : PLAYERS[id + '-phones'] ? id + '-phones' : '';
-    return f ? { video: \`assets/films/\${f}.mp4\`, poster: \`assets/films/\${f}.jpg\`, players: PLAYERS[f], phones: f.endsWith('-phones') } : null;
+    return f ? { video: \`assets/films/\${f}.mp4\`, poster: \`assets/films/\${f}.jpg\`, small: \`assets/films/small/\${f}.jpg\`, players: PLAYERS[f], phones: f.endsWith('-phones') } : null;
 }
 `);
-    const size = have.reduce((n, f) => n + fs.statSync(path.join(OUT, f + '.mp4')).size + fs.statSync(path.join(OUT, f + '.jpg')).size, 0);
+    const size = have.reduce((n, f) => n + fs.statSync(path.join(OUT, f + '.mp4')).size + fs.statSync(path.join(OUT, f + '.jpg')).size + fs.statSync(path.join(OUT, 'small', f + '.jpg')).size, 0);
     console.log(`${have.length} films, ${(size / 1048576).toFixed(1)} MB; wrote src/arcade/Films.js`);
 }
 if (process.argv.includes('--list')) { list(); process.exit(0); }
@@ -52,6 +53,12 @@ try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = requ
 
 // In the page: CSS animations run on the browser's clock, not the game's. Hold them, and move them a frame at a time.
 const HOLD = ms => { for (const a of document.getAnimations()) { try { if (a.playState === 'running') a.pause(); a.currentTime = (+a.currentTime || 0) + ms; } catch (e) {} } };
+
+// The captain's list shows sixty-odd games at once: a small copy of each still.
+function small(name) {
+    fs.mkdirSync(path.join(OUT, 'small'), { recursive: true });
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', path.join(OUT, `${name}.jpg`), '-vf', 'scale=384:216:flags=lanczos', '-q:v', '6', path.join(OUT, 'small', `${name}.jpg`)]);
+}
 
 async function shootFilm(ctx, page, name, players) {
     const dir = path.join(TMP, name); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
@@ -68,6 +75,7 @@ async function shootFilm(ctx, page, name, players) {
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', path.join(dir, '%04d.jpg'), '-vf', vf, '-an', '-c:v', 'libx264', '-profile:v', 'main', '-pix_fmt', 'yuv420p', '-crf', '29', '-preset', 'veryslow', '-movflags', '+faststart', out]);
     // The still: the frame with the most going on.
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', path.join(dir, `${String(best.n).padStart(4, '0')}.jpg`), '-vf', vf, '-q:v', '6', path.join(OUT, `${name}.jpg`)]);
+    small(name);
     fs.writeFileSync(path.join(OUT, `${name}.players`), String(players));
     fs.rmSync(dir, { recursive: true, force: true });
     return fs.statSync(out).size;

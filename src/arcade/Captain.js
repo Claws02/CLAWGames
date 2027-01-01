@@ -153,7 +153,7 @@ function _paintGrid(c) {
     const card = ([t, k, phones, played, why]) => {
         const f = Films.film(t, !!phones), warn = shared && _x.memorable(t);
         return `<button class="card${why ? ' blocked' : ''}${warn ? ' warn' : ''}${played ? ' played' : ''}" data-type="${t}"${warn ? ' title="A shared phone sees the answers to whoever plays second"' : ''}>` +
-            (f ? `<img class="cc-pic" src="${f.poster}" alt="" loading="lazy" decoding="async">` : `<span class="cc-pic cc-ico">${MG_INFO[t].icon}</span>`) +
+            (f ? `<img class="cc-pic" src="${f.small}" alt="" loading="lazy" decoding="async">` : `<span class="cc-pic cc-ico">${MG_INFO[t].icon}</span>`) +
             `<span class="cn">${esc(title(t))}</span>` +
             `<span class="cc-n">${why ? esc(why) : warn ? '⚠ shared phone' : k >= c.n ? '' : `${k} play, ${c.n - k} watch`}${played ? '<i>✓ played</i>' : ''}</span></button>`;
     };

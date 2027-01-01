@@ -23,7 +23,7 @@ for (const t of pool) {
     const room = !!R.MG_INFO[t].room, seats = room ? 12 : TV.seatsOn(t);
     if (seats) { const f = F.film(t); ok(f && !f.phones, `${t} has no film`); if (f) ok(f.players === seats, `${t}: the film has ${f.players} players, the game takes ${seats}`); }
     if (R.MG_PARALLEL.includes(t) && !room) ok(F.film(t, true)?.phones, `${t} has no film of every phone`);
-    for (const f of [F.film(t), F.film(t, true)]) if (f) for (const p of [f.video, f.poster]) ok(fs.existsSync(new URL(`../${p}`, import.meta.url)), `${p} is missing`);
+    for (const f of [F.film(t), F.film(t, true)]) if (f) for (const p of [f.video, f.poster, f.small]) ok(fs.existsSync(new URL(`../${p}`, import.meta.url)), `${p} is missing`);
 }
 for (const t of Object.keys(H.GAMES)) ok(pool.includes(t), `${t} is in HowTo.js but not in the pool`);
 console.log(bad ? `HOWTO FAIL: ${bad}` : `HOWTO PASS: ${pool.length} games`); process.exit(bad ? 1 : 0);
