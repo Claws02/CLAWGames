@@ -1,9 +1,9 @@
-ready after 5 s
-0 s of it after 14 s {"state":"play","foe":"kilnhorn","hp":0,"size":1}
-1 s of it after 19 s {"state":"play","foe":"kilnhorn","hp":0,"size":1.05}
-2 s of it after 23 s {"state":"play","hp":0,"size":1.11}
-3 s of it after 27 s {"state":"play","hp":0,"size":1.11}
-4 s of it after 31 s {"state":"play","hp":0,"size":1.11}
-5 s of it after 35 s {"state":"play","hp":0,"size":1.11}
-loudest 0.719
-done after 40 s
+ready after 6 s
+0 s of it after 15 s {"state":"play","hp":0,"size":1}
+1 s of it after 18 s {"state":"play","hp":0,"size":1.05}
+2 s of it after 22 s {"state":"play","hp":0,"size":1.11}
+3 s of it after 25 s {"state":"play","hp":0,"size":1.11}
+4 s of it after 28 s {"state":"play","hp":0,"size":1.11}
+5 s of it after 31 s {"state":"play","hp":0,"size":1.11}
+loudest 0.192
+done after 36 s
