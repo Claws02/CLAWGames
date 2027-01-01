@@ -1,12 +1,12 @@
-ready after 325 s
-0 s of it after 327 s {"m":432,"y":19,"coins":543}
-1 s of it after 343 s {"m":450,"y":16,"coins":576}
-2 s of it after 360 s {"m":468,"y":12,"coins":576}
-3 s of it after 378 s {"m":484,"y":10,"coins":576}
-4 s of it after 396 s {"m":502,"y":10,"coins":576}
-5 s of it after 414 s {"m":524,"y":14,"coins":642}
-6 s of it after 431 s {"m":545,"y":19,"coins":642}
-7 s of it after 449 s {"m":575,"y":15,"coins":642}
-8 s of it after 466 s {"m":604,"y":21,"coins":642}
-loudest 0.388
-done after 483 s
+ready after 329 s
+pictures 1080,1920, the game draws 540 960 2 640x640 1705x1921
+0 s of it after 331 s {"m":432,"y":19,"coins":543}
+1 s of it after 356 s {"m":450,"y":16,"coins":576}
+2 s of it after 381 s {"m":468,"y":12,"coins":576}
+3 s of it after 406 s {"m":484,"y":10,"coins":576}
+4 s of it after 432 s {"m":502,"y":10,"coins":576}
+5 s of it after 458 s {"m":524,"y":14,"coins":642}
+6 s of it after 484 s {"m":545,"y":19,"coins":642}
+7 s of it after 509 s {"m":575,"y":15,"coins":642}
+loudest 0.344
+done after 535 s
