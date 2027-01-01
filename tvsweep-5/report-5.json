@@ -1,0 +1,235 @@
+[
+ {
+  "type": "tankclash",
+  "title": "TANK CLASH",
+  "n": 4,
+  "seats": [
+   2,
+   4
+  ],
+  "live": false,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "59s",
+  "result": {
+   "winner": -1,
+   "pay": [
+    2,
+    2,
+    2,
+    2
+   ]
+  },
+  "hits": {
+   "0": 62,
+   "1": 62,
+   "2": 61,
+   "3": 62
+  },
+  "miss": {
+   "0": 6,
+   "1": 6,
+   "2": 6,
+   "3": 6
+  },
+  "relayed": "62/68 62/68 61/67 62/68",
+  "padsDown": true
+ },
+ {
+  "type": "turfwar",
+  "title": "TURF WAR",
+  "n": 4,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "no (cap 60s)",
+  "result": null,
+  "hits": {
+   "0": 55,
+   "1": 55,
+   "2": 56,
+   "3": 55
+  },
+  "miss": {
+   "0": 5,
+   "1": 5,
+   "2": 5,
+   "3": 5
+  },
+  "relayed": "55/60 55/60 56/61 55/60"
+ },
+ {
+  "type": "rooftop",
+  "title": "ROOFTOP RUN",
+  "n": 4,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "no (cap 60s)",
+  "result": null,
+  "hits": {
+   "0": 55,
+   "1": 55,
+   "2": 55,
+   "3": 55
+  },
+  "miss": {
+   "0": 5,
+   "1": 5,
+   "2": 5,
+   "3": 5
+  },
+  "relayed": "55/60 55/60 55/60 55/60"
+ },
+ {
+  "type": "musicalchairs",
+  "title": "MUSICAL CHAIRS",
+  "n": 4,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "no (cap 60s)",
+  "result": null,
+  "hits": {
+   "0": 52,
+   "1": 52,
+   "2": 53,
+   "3": 52
+  },
+  "miss": {
+   "0": 5,
+   "1": 5,
+   "2": 5,
+   "3": 5
+  },
+  "relayed": "52/57 52/57 53/58 52/57"
+ },
+ {
+  "type": "redlight",
+  "title": "RED LIGHT, GREEN LIGHT",
+  "n": 4,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "8s",
+  "ended": "no (cap 60s)",
+  "result": null,
+  "hits": {
+   "0": 60,
+   "1": 60,
+   "2": 60,
+   "3": 60
+  },
+  "miss": {
+   "0": 5,
+   "1": 5,
+   "2": 5,
+   "3": 5
+  },
+  "relayed": "60/65 60/65 60/65 60/65"
+ },
+ {
+  "type": "sackrace",
+  "title": "SACK RACE",
+  "n": 4,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "no (cap 60s)",
+  "result": null,
+  "hits": {
+   "0": 55,
+   "1": 55,
+   "2": 55,
+   "3": 55
+  },
+  "miss": {
+   "0": 5,
+   "1": 5,
+   "2": 5,
+   "3": 5
+  },
+  "relayed": "55/60 55/60 55/60 55/60"
+ },
+ {
+  "type": "shellgame",
+  "title": "SHELL GAME",
+  "n": 4,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "parallel",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "no (cap 60s)",
+  "result": null,
+  "hits": {
+   "0": 56,
+   "1": 56,
+   "2": 56,
+   "3": 56
+  },
+  "miss": {
+   "0": 6,
+   "1": 6,
+   "2": 6,
+   "3": 6
+  },
+  "relayed": "56/62 56/62 56/62 56/62"
+ },
+ {
+  "type": "coinrush",
+  "title": "COIN RUSH",
+  "n": 12,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": false
+ }
+]
