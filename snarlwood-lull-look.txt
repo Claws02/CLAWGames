@@ -1,15 +1,15 @@
-ready after 24 s
-0 s of it after 25 s {"state":"play","foe":"lull","hp":4214,"size":1.2}
-1 s of it after 36 s {"state":"play","foe":"lull","hp":4181,"size":1.2}
-2 s of it after 45 s {"state":"play","foe":"lull","hp":4181,"size":1.2}
-3 s of it after 55 s {"state":"play","foe":"lull","hp":4101,"size":1.2}
-4 s of it after 65 s {"state":"play","foe":"lull","hp":4041,"size":1.2}
-5 s of it after 76 s {"state":"play","foe":"lull","hp":4033,"size":1.2}
-6 s of it after 86 s {"state":"play","foe":"lull","hp":4026,"size":1.2}
-7 s of it after 96 s {"state":"play","foe":"lull","hp":3981,"size":1.2}
-8 s of it after 106 s {"state":"play","foe":"lull","hp":3961,"size":1.2}
-9 s of it after 116 s {"state":"play","foe":"lull","hp":3902,"size":1.2}
-10 s of it after 126 s {"state":"play","foe":"lull","hp":3895,"size":1.2}
-11 s of it after 135 s {"state":"play","foe":"lull","hp":3895,"size":1.2}
-loudest 1.423
-done after 146 s
+ready after 17 s
+0 s of it after 19 s {"state":"play","foe":"lull","hp":4223,"size":1.2}
+1 s of it after 27 s {"state":"play","foe":"lull","hp":4183,"size":1.2}
+2 s of it after 35 s {"state":"play","foe":"lull","hp":4171,"size":1.2}
+3 s of it after 42 s {"state":"play","foe":"lull","hp":4124,"size":1.2}
+4 s of it after 50 s {"state":"play","foe":"lull","hp":4108,"size":1.2}
+5 s of it after 58 s {"state":"play","foe":"lull","hp":4076,"size":1.2}
+6 s of it after 66 s {"state":"play","foe":"lull","hp":4047,"size":1.2}
+7 s of it after 74 s {"state":"play","foe":"lull","hp":4027,"size":1.2}
+8 s of it after 82 s {"state":"play","foe":"lull","hp":4027,"size":1.2}
+9 s of it after 89 s {"state":"play","foe":"lull","hp":4011,"size":1.2}
+10 s of it after 97 s {"state":"play","foe":"lull","hp":3923,"size":1.2}
+11 s of it after 105 s {"state":"play","foe":"lull","hp":3889,"size":1.2}
+loudest 1.501
+done after 114 s
