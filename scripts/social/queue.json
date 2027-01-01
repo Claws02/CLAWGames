@@ -1,68 +1,15 @@
 [
  {
-  "repo": "Claws02/Elemental",
-  "ref": "claude/elemental-game-design-os46tu",
-  "take": "elemental-great:air",
-  "secs": "6.8"
- },
- {
-  "repo": "Claws02/Elemental",
-  "ref": "claude/elemental-game-design-os46tu",
-  "take": "elemental-great:air:lava",
-  "secs": "6.8"
- },
- {
-  "repo": "Claws02/Elemental",
-  "ref": "claude/elemental-game-design-os46tu",
-  "take": "elemental-great:air:water",
-  "secs": "6.8"
- },
- {
-  "repo": "Claws02/Elemental",
-  "ref": "claude/elemental-game-design-os46tu",
-  "take": "elemental-great:air:ice",
-  "secs": "6.8"
- },
- {
-  "repo": "Claws02/Elemental",
-  "ref": "claude/elemental-game-design-os46tu",
-  "take": "elemental-great:water",
-  "secs": "6.8"
- },
- {
-  "repo": "Claws02/Elemental",
-  "ref": "claude/elemental-game-design-os46tu",
-  "take": "elemental-great:earth",
-  "secs": "6.8"
- },
- {
-  "repo": "Claws02/Elemental",
-  "ref": "claude/elemental-game-design-os46tu",
-  "take": "elemental-great:fire",
-  "secs": "6.8"
- },
- {
-  "repo": "Claws02/CLAWRun",
+  "repo": "Claws02/CLAWGames",
   "ref": "main",
-  "take": "snarlwood:snarl",
-  "secs": "14"
+  "take": "potty:0:classic:3",
+  "secs": "0.3"
  },
  {
-  "repo": "Claws02/CLAWRun",
+  "repo": "Claws02/CLAWGames",
   "ref": "main",
-  "take": "snarlwood:grow",
-  "secs": "5"
- },
- {
-  "repo": "Claws02/CLAWRun",
-  "ref": "main",
-  "take": "snarlwood:lull",
-  "secs": "11"
- },
- {
-  "repo": "Claws02/CLAWRun",
-  "ref": "main",
-  "take": "snarlwood:face",
-  "secs": "3"
+  "take": "potty:0:classic:3",
+  "secs": "0.3",
+  "look": "1"
  }
 ]

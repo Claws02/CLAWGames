@@ -27,6 +27,8 @@ const c = {
     move: async (x, y) => { c.at = [x, y]; await touch('touchMove', [[x, y]]); await page.evaluate(([x, y]) => window.film.thumb(x, y, true), [x, y]); },
     up: async () => { await touch('touchEnd', []); await page.evaluate(([x, y]) => window.film.thumb(x, y, false), c.at); },
 };
+/** How wide and high a JPEG is. */
+const jpeg = b => { for (let i = 2; i < b.length;) { const m = b[i + 1]; if (m >= 0xc0 && m <= 0xc3) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; i += 2 + b.readUInt16BE(i + 2); } return [0, 0]; };
 const t0 = Date.now(), clock = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`;
 let bad = 0;
 try {
@@ -37,7 +39,8 @@ try {
     for (; n < secs * FPS; n++) {
         if (await take.frame?.(c, n / FPS, n) === 'cut') break;
         await page.evaluate(([ms, k]) => window.film.step(ms, k, true), [1000 / FPS, sub]);
-        const shot = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: LOOK ? 80 : 95, optimizeForSpeed: true });
+        const shot = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: LOOK ? 80 : 95, optimizeForSpeed: true, clip: { x: 0, y: 0, width: W, height: H, scale: 1 } });
+        if (!n) { const size = jpeg(Buffer.from(shot.data, 'base64')), want = W * (LOOK ? 0.75 : 2); say(`pictures ${size}, the game draws ${await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio, ...[...document.querySelectorAll('canvas')].slice(0, 3).map(c => c.width + 'x' + c.height)].join(' '))}`); if (!LOOK && size[0] !== want) throw Error(`pictures are ${size}, not ${want} wide`); }
         if (!ff.stdin.write(Buffer.from(shot.data, 'base64'))) await new Promise(r => ff.stdin.once('drain', r));
         if (n % FPS === 0) say(`${n / FPS} s of it after ${clock()} ${take.note ? JSON.stringify(await take.note(c)) : ''}`);
     }
