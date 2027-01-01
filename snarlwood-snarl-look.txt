@@ -1,0 +1,21 @@
+ready after 14 s
+0 s of it after 15 s {"state":"play","foe":"oldsnarl","hp":1544,"size":0.98}
+1 s of it after 21 s {"state":"play","foe":"oldsnarl","hp":1517,"size":0.98}
+2 s of it after 25 s {"state":"play","foe":"oldsnarl","hp":1517,"size":0.98}
+3 s of it after 29 s {"state":"play","foe":"oldsnarl","hp":1434,"size":0.98}
+4 s of it after 34 s {"state":"play","foe":"oldsnarl","hp":1402,"size":0.98}
+5 s of it after 38 s {"state":"play","foe":"oldsnarl","hp":1401,"size":0.98}
+6 s of it after 44 s {"state":"play","foe":"oldsnarl","hp":1362,"size":0.98}
+7 s of it after 49 s {"state":"play","foe":"oldsnarl","hp":1351,"size":0.98}
+8 s of it after 53 s {"state":"play","foe":"oldsnarl","hp":1332,"size":0.98}
+9 s of it after 57 s {"state":"play","foe":"oldsnarl","hp":1306,"size":0.98}
+10 s of it after 61 s {"state":"play","foe":"oldsnarl","hp":1298,"size":0.98}
+11 s of it after 66 s {"state":"play","foe":"oldsnarl","hp":1279,"size":0.98}
+12 s of it after 71 s {"state":"play","foe":"oldsnarl","hp":1259,"size":0.98}
+13 s of it after 75 s {"state":"play","foe":"oldsnarl","hp":1256,"size":0.98}
+14 s of it after 80 s {"state":"play","foe":"oldsnarl","hp":1224,"size":0.98}
+15 s of it after 84 s {"state":"play","foe":"oldsnarl","hp":1210,"size":0.98}
+16 s of it after 89 s {"state":"play","foe":"oldsnarl","hp":1186,"size":0.98}
+17 s of it after 94 s {"state":"play","foe":"oldsnarl","hp":1162,"size":0.98}
+loudest 0.913
+done after 100 s
