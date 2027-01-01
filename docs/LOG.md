@@ -13,7 +13,8 @@ what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](
 - **Older phones:** the room's protocol is still version 4. A phone with yesterday's page open still plays; it just doesn't ask you to pick.
 - **Verified:** `qa/looks.mjs` (twelve phones on the real room code, no browser: never two alike, whoever asks first, late joiners, a host that reloads), `qa/looks.js` (a TV and four phones of different sizes, then a room with no TV, in a real browser, with pictures), `qa/tvtwelve.mjs` (11 games whole at 2 to 12 players), `qa/tvsweep.js` with pictures at 2, 4 and 12 phones, `qa/liverooms.js`.
 - **Not verified:** real phones, an iPad or a TV.
-- **Left:** the films shown before each round (`assets/films`) still have the old names; they should be filmed again once this is merged.
+- **Films:** the 22 group games were filmed again, so the card before a round shows the new look.
+- **Left:** in the films of the four live-room games a "… is the captain" note can show, and Something Fishy's players read "away" (as before): the film closes its twelve phones first (`scripts/film-together.js`).
 
 ## 2026-12-31 · Play Together, rebuilt around a big screen and a captain (`claude/together-captain`)
 

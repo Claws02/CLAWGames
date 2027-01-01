@@ -42,7 +42,7 @@ const BASE = (process.env.QA_BASE || 'http://127.0.0.1:8140/index.html') + '?net
     for (const g of guests) { await g.fill('#net-code', code); await g.click('#btn-net-join'); }
     await host.waitForFunction(() => document.querySelectorAll('#room-seats .st-row').length === 2, null, { timeout: 15000 });
     await guests[0].waitForFunction(() => document.querySelectorAll('#room-seats .st-row').length === 2, null, { timeout: 15000 });
-    const names = await guests[0].$$eval('#room-seats .st-name', els => els.map(e => e.textContent));
+    const names = await guests[0].$$eval('#room-seats .st-name b', els => els.map(e => e.textContent));
     check(names.join(',') === 'Ann,Bob', `only the guests are seated, nobody labelled host: ${names.join(', ')}`);
     check(await host.isVisible('#cap-panel'), 'the host still picks the games');
 

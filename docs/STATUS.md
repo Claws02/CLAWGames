@@ -7,7 +7,7 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## In flight
 
-- **Who is who, and everybody picks their player (Jan 1, branch `claude/together-who-is-who`):** a character and a colour of your own at the start of every online room, and your name on that colour everywhere, over the figures too. **Merge order:** claw-core's `claude/who-is-who` first, then this. **Next:** film the games again for the cards before each round (`[films:…]`, see [`TOGETHER.md`](TOGETHER.md)); a real game night.
+- **Who is who, and everybody picks their player (Jan 1, branch `claude/together-who-is-who`):** a character and a colour of your own at the start of every online room, and your name on that colour everywhere, over the figures too. **Merge order:** claw-core's `claude/who-is-who` first, then this. **Next:** a real game night, on an iPad and iPhones.
 
 - **Play Together rebuilt (Dec 31, branch `claude/together-captain`):** the captain's phone runs everything, the iPad or TV only shows things, and every game has a film, what it is and its controls before it starts. [`TOGETHER.md`](TOGETHER.md). This branch also carries the player-counting PR (#154), so there is one to merge. **Next:** a real game night (an iPad and iPhones); then the score labels that cover the play area at twelve players (claw-core).
 
