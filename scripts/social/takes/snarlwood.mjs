@@ -15,7 +15,7 @@ export default {
         }, c.args[0] || 'fight');
     },
     async ready(c) {
-        const kind = c.args[0] || 'fight'; if (kind === 'face') { await c.css('#screens{visibility:hidden!important}'); await c.ev(() => { window.__game.stage.cam.zoom = 0.62; }); await c.ff(0.5); return; }
+        const kind = c.args[0] || 'fight'; if (kind === 'face') { await c.css('#screens{visibility:hidden!important}'); await c.ev(() => { window.__game.stage.cam.zoom = 0.45; }); await c.ff(0.5); return; }
         await c.ev(kind => {
             const g = window.__game, W = g.world, y = W.you; g.quiet(); window.bot = new Bot(W, { skill: 0.9, seed: 4 });
             const go = (x, z, f) => { y.x = x; y.z = z; y.face = f; g.stage.cam.yaw = f; g.stage.cam.fresh = true; W.callPack(); };
@@ -24,7 +24,7 @@ export default {
             else if (kind === 'rime') { go(0, -262, Math.PI); y.max = y.hp = 1e5; for (const f of W.pack) f.max = f.hp = 1e5; }
             else { const k = W.bodies.find(b => b.kind.id === 'kilnhorn'); for (const b of W.bodies) if (b !== k && !b.tame && !b.asleep && b.side !== 'folk' && Math.hypot(b.x - y.x, b.z - y.z) < 45) { b.x += b.x < y.x ? -60 : 60; } k.x = y.x + 1; k.z = y.z - 7; k.brain.mode = 'fight'; k.foe = y; y.max = y.hp = 900; if (kind === 'grow') { k.x += 60; go(40, 6, 1.8); g.stage.cam.zoom = 0.7; W.input = { x: 0, z: 0, hold: false }; } }
         }, kind);
-        await c.ev(k => { window.slow = k; }, kind === 'snarl' ? 0.8 : 0.45); await c.ff(kind === 'lull' || kind === 'rime' ? 4 : kind === 'snarl' ? 3.4 : 0.6);  await c.ev(() => window.__game.quiet());
+        await c.ev(k => { window.slow = k; }, kind === 'snarl' ? 0.55 : 0.3); await c.ff(kind === 'lull' || kind === 'rime' ? 4 : kind === 'snarl' ? 2.2 : 0.6); if (kind === 'snarl') await c.ev(() => { const g = window.__game, y = g.world.you; y.x = 0; y.z = -56; g.stage.cam.fresh = true; }); await c.ev(() => window.__game.quiet());
         // Before each of the world's steps the player decides, as somebody with thumbs would. (Not its moves' numbers, only which and when.)
         await c.ev(() => { const g = window.__game, W = g.world, step = W.step.bind(W); W.step = dt => { const f = (W.foesNow || []).filter(o => o.up).sort((a, b) => W.you.dist(a) - W.you.dist(b))[0]; if (f && !W.trial) { const w0 = bot.wait; bot.fight(f); if (bot.wait > w0) bot.wait += window.slow || 0; } const r = step(dt); return r; }; });
     },
