@@ -1,0 +1,296 @@
+[
+ {
+  "type": "sumospheres",
+  "title": "SUMO SPHERES",
+  "n": 2,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "53s",
+  "result": {
+   "winner": 1,
+   "pay": [
+    0,
+    3
+   ]
+  },
+  "hits": {
+   "0": 62,
+   "1": 63
+  },
+  "miss": {
+   "0": 7,
+   "1": 7
+  },
+  "relayed": "62/69 63/70",
+  "padsDown": true
+ },
+ {
+  "type": "lightcycles",
+  "title": "LIGHT CYCLES",
+  "n": 4,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "40s",
+  "result": {
+   "winner": 1,
+   "pay": [
+    2,
+    4,
+    1,
+    1
+   ]
+  },
+  "hits": {
+   "0": 41,
+   "1": 41,
+   "2": 40,
+   "3": 41
+  },
+  "miss": {
+   "0": 6,
+   "1": 6,
+   "2": 6,
+   "3": 6
+  },
+  "relayed": "41/47 41/47 40/46 41/47",
+  "padsDown": true
+ },
+ {
+  "type": "lilypad",
+  "title": "LILY PAD LEAP",
+  "n": 2,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "33s",
+  "result": {
+   "winner": 1,
+   "pay": [
+    0,
+    3
+   ]
+  },
+  "hits": {
+   "0": 37,
+   "1": 37
+  },
+  "miss": {
+   "0": 7,
+   "1": 7
+  },
+  "relayed": "37/44 37/44",
+  "padsDown": true
+ },
+ {
+  "type": "blockparty",
+  "title": "BLOCK PARTY",
+  "n": 2,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "10s",
+  "ended": "no (cap 60s)",
+  "result": null,
+  "hits": {
+   "0": 65,
+   "1": 66
+  },
+  "miss": {
+   "0": 7,
+   "1": 7
+  },
+  "relayed": "65/72 66/73"
+ },
+ {
+  "type": "bumpercars",
+  "title": "BUMPER CARS",
+  "n": 2,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "43s",
+  "result": {
+   "winner": 1,
+   "pay": [
+    0,
+    3
+   ]
+  },
+  "hits": {
+   "0": 46,
+   "1": 46
+  },
+  "miss": {
+   "0": 7,
+   "1": 7
+  },
+  "relayed": "46/53 46/53",
+  "padsDown": true
+ },
+ {
+  "type": "tag",
+  "title": "TAG, YOU'RE IT!",
+  "n": 2,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "no (cap 60s)",
+  "result": null,
+  "hits": {
+   "0": 72,
+   "1": 73
+  },
+  "miss": {
+   "0": 8,
+   "1": 8
+  },
+  "relayed": "72/80 73/81"
+ },
+ {
+  "type": "snowball",
+  "title": "SNOWBALL FIGHT",
+  "n": 2,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "no (cap 60s)",
+  "result": null,
+  "hits": {
+   "0": 72,
+   "1": 71
+  },
+  "miss": {
+   "0": 7,
+   "1": 7
+  },
+  "relayed": "72/79 71/78"
+ },
+ {
+  "type": "sweeper",
+  "title": "SWEEPER",
+  "n": 4,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "35s",
+  "result": {
+   "winner": 2,
+   "pay": [
+    2,
+    1,
+    4,
+    0
+   ]
+  },
+  "hits": {
+   "0": 33,
+   "1": 33,
+   "2": 33,
+   "3": 33
+  },
+  "miss": {
+   "0": 6,
+   "1": 6,
+   "2": 6,
+   "3": 6
+  },
+  "relayed": "33/39 33/39 33/39 33/39",
+  "padsDown": true
+ },
+ {
+  "type": "skyfall",
+  "title": "SKY FALL",
+  "n": 4,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "36s",
+  "result": {
+   "winner": 0,
+   "pay": [
+    4,
+    1,
+    0,
+    2
+   ]
+  },
+  "hits": {
+   "0": 33,
+   "1": 33,
+   "2": 33,
+   "3": 33
+  },
+  "miss": {
+   "0": 6,
+   "1": 6,
+   "2": 6,
+   "3": 6
+  },
+  "relayed": "33/39 33/39 33/39 33/39",
+  "padsDown": true
+ }
+]
