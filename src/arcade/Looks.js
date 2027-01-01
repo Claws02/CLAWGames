@@ -9,6 +9,7 @@
 import * as Room from '../net/Room.js';
 import { SEAT_STYLE } from '../host/ArcadeState.js';
 import { CHARS, charOf, soon } from './Characters.js';
+export { rest } from './Characters.js';
 import * as Profiles from './Profiles.js';
 import * as Store from './Store.js';
 

@@ -105,6 +105,7 @@ export class Screen {
             s.end = d.end; s.won = d.won;
             // GO on the host's clock, even if the update that says "play" is still on its way.
             if (d.st === 'count' && s.count <= 0) s.st = 'play';
+            if (d.st === 'count') Looks.rest(600);                    // no faces to draw while everybody waits for GO
             if (s.st === 'play' && !this.goAt) { this.goAt = Date.now(); this.goLeft = d.st === 'count' || (d.up || 0) < 1500 ? 0.8 : 0; if (this.goLeft) sfx('go'); }
             const c = Math.ceil(s.count); if (d.st === 'count' && c !== this.lastC) { this.lastC = c; if (c > 0 && c <= 3) { sfx('countdown'); this.live.textContent = String(c); } }
             this.goLeft = Math.max(0, (this.goLeft || 0) - dt); s.goFor = this.goLeft;

@@ -78,7 +78,7 @@ export function portraits(types, color, size = 176) {
 }
 
 // ---- one at a time, for a room's worth of faces ----------------------------------------
-let _none = false, _fails = 0, _at = 0;
+let _none = false, _fails = 0, _at = 0, _rest = 0;
 const _queue = new Map();   // key → [type, colour]
 /** `type`'s portrait if it has been drawn; if not, '' now, and it's on its way: [data-face="type|colour"] on the page fill in by themselves. */
 export function soon(type, color) {
@@ -88,8 +88,11 @@ export function soon(type, color) {
     if (!_at) _at = setTimeout(_next, 30);
     return '';
 }
+/** Nothing new for the next `ms`: a 3-2-1 has every screen's full attention. */
+export function rest(ms) { _rest = performance.now() + ms; }
 function _next() {
     _at = 0;
+    const wait = _rest - performance.now(); if (wait > 0) { _at = setTimeout(_next, wait + 20); return; }
     const [key, job] = _queue.entries().next().value || []; if (!key) return;
     _queue.delete(key);
     const t0 = performance.now(), url = portraits([job[0]], job[1])[job[0]];
