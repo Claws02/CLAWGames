@@ -31,7 +31,7 @@ export function paint(host, type, { phones = false, big = false, film = true, wh
     host.className = `intro${big ? ' big' : ''}${f ? '' : ' nofilm'}`;
     host.dataset.type = type;
     host.innerHTML =
-        (f ? `<div class="in-film"><img class="in-still" src="${f.poster}" alt=""><span class="in-tag bfont">${f.players > 2 ? `${f.players} PLAYERS` : f.players === 2 ? 'TWO AT A TIME' : 'HOW IT LOOKS'}</span></div>` : '') +
+        (f ? `<div class="in-film${f.phones && !big ? ' wall' : ''}"><img class="in-still" src="${f.poster}" alt=""><span class="in-tag bfont">${f.players > 2 ? `${f.players} PLAYERS` : f.players === 2 ? 'TWO AT A TIME' : 'HOW IT LOOKS'}</span></div>` : '') +
         `<div class="in-title bfont"><span class="in-ico">${info.icon}</span> ${esc(info.title)}</div><div class="in-words">` +
         `<p class="in-what">${esc(g.what)}</p>` +
         `<p class="in-win"><b class="bfont">🏆 WIN</b> <span>${esc(g.win)}</span></p>` +

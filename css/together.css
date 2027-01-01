@@ -9,6 +9,10 @@
 .in-film img, .in-film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .in-film video { opacity: 0; transition: opacity .25s; }
 .in-film.on video { opacity: 1; }
+/* A film of twelve phones, on a phone: three at a time, big enough to see, going round them all. */
+.in-film.wall img, .in-film.wall video { width: 200%; height: 200%; right: auto; bottom: auto; animation: in-wall 16s ease-in-out infinite; }
+@keyframes in-wall { 0%, 8% { transform: none; } 38%, 46% { transform: translate(-50%, 0); } 52%, 60% { transform: translate(-50%, -50%); } 90%, 96% { transform: translate(0, -50%); } 100% { transform: none; } }
+body.reduce-motion .in-film.wall > * { animation: none !important; }
 .in-tag { position: absolute; left: 10px; bottom: 10px; padding: 2px 12px; border: 3px solid var(--ink); border-radius: 99px; background: var(--yellow); font-size: 18px; line-height: 1.3; }
 .in-film { order: 1; } .in-title { order: 2; } .in-words { order: 3; }
 .in-words { display: flex; flex-direction: column; gap: 10px; min-width: 0; }

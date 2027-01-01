@@ -1243,8 +1243,8 @@ body.tv .drink-give, body.tv .drink-rule, body.tv .drink-note { font-size: clamp
 /* ---------- the phone as a touchpad for a TV-run game (Pad.js) ---------- */
 .pad-wrap { position: fixed; inset: 0; z-index: 2800; display: flex; flex-direction: column; gap: 8px; padding: calc(env(safe-area-inset-top) + 8px) 8px calc(env(safe-area-inset-bottom) + 8px);
     background: var(--ink); touch-action: none; user-select: none; -webkit-user-select: none; }
-.pad-top { color: #fff; text-align: center; font-size: 22px; }
-.pad-top small { font-family: 'Nunito', sans-serif; font-size: 14px; opacity: .7; }
+.pad-top { color: #fff; text-align: center; font-size: 22px; line-height: 1.15; }
+.pad-top small { font-family: 'Nunito', sans-serif; display: block; font-size: 15px; opacity: .8; }
 .pad { position: relative; flex: 1; border-radius: 22px; border: 4px solid var(--c); overflow: hidden; touch-action: none;
     background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--c) 35%, transparent), color-mix(in srgb, var(--c) 12%, #140b20)); }
 .pad-name { position: absolute; top: 10px; left: 14px; font-size: 26px; color: var(--c); pointer-events: none; }
