@@ -1,5 +1,12 @@
-ready after 6 s
-pictures 540,960, the game draws 540 960 1 640x640 1704x1920
-STOPPED Error: pictures are 540,960, not 1080 wide
-    at file:///home/runner/work/CLAWGames/CLAWGames/scripts/social/film.mjs:43:356
-done after 7 s
+ready after 4 s
+pictures 1080,1920, the game draws 540 960 2 640x640 1706x1923
+0 s of it after 5 s {"m":0,"y":1,"coins":0}
+1 s of it after 24 s {"m":4,"y":1,"coins":0}
+2 s of it after 42 s {"m":12,"y":1,"coins":0}
+3 s of it after 61 s {"m":24,"y":1,"coins":0}
+4 s of it after 79 s {"m":35,"y":2,"coins":0}
+5 s of it after 99 s {"m":53,"y":4,"coins":30}
+6 s of it after 118 s {"m":72,"y":0,"coins":54}
+7 s of it after 136 s {"m":94,"y":0,"coins":144}
+loudest 0.524
+done after 146 s
