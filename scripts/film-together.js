@@ -154,6 +154,17 @@ async function phones(browser, type) {
         document.getElementById('arcade').hidden = true;
         Solo.play(type, 20270101, () => {}, 90000);
         // Thumbs for a game with no bot in it: a press where there's something to press, now and then.
+        // Little Big City has no bot when a phone plays alone: a thumb that holds a way for a while, then another.
+        if (type === 'holecity') {
+            let a = i * 2.4, down = false;
+            return setInterval(() => {
+                const cv = document.querySelector('#minigame-layer canvas'); if (!cv) return;
+                const r = cv.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height * 0.7, o = (dx, dy) => ({ bubbles: true, cancelable: true, pointerId: 3, clientX: x + dx, clientY: y + dy });
+                if (!down) { cv.dispatchEvent(new PointerEvent('pointerdown', o(0, 0))); down = true; }
+                a += Math.random() < 0.12 ? 1.2 + Math.random() * 2 : 0.05;
+                cv.dispatchEvent(new PointerEvent('pointermove', o(Math.cos(a) * 90, Math.sin(a) * 90)));
+            }, 120), 0;
+        }
         let t = i * 90;
         setInterval(() => { if ((t += 120) % (700 + i * 40) > 120) return; const L = document.getElementById('minigame-layer'); if (!L) return; const bs = [...L.querySelectorAll('button')].filter(b => b.offsetParent && !b.disabled); const el = bs.length ? bs[Math.floor(Math.random() * bs.length)] : null; if (!el) return; const r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, pointerId: 3, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }; for (const e of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(e, o)); el.click(); }, 120);
     }, [type, i, NAMES])));
