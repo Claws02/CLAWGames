@@ -16,7 +16,7 @@ for (const t of pool) {
     for (const v of [H.how(t), H.how(t, { phones: true })]) {
         ok(v.what.length <= 108, `${t}: what is ${v.what.length} long`); ok(v.win.length <= 56, `${t}: win is ${v.win.length} long`);
         ok(v.do.length && v.do.length <= 3, `${t}: one to three controls`); v.do.forEach(([k, s]) => ok(s.length <= 74, `${t}: "${s}" is ${s.length} long`));
-        ok(!/\bhalf\b|phone flat|sideways|—/i.test(JSON.stringify(v)) || t === 'bowling', `${t}: says half, flat or sideways`);
+        ok(!/\bhalf\b|phone flat|sideways|—/i.test(JSON.stringify(v).replace('Turn your phone sideways', '')) || t === 'bowling', `${t}: says half, flat or sideways`);
         v.do.forEach(([k]) => ok(H.gesture(k).includes(`g-${k}"`), `${t}: no picture for ${k}`));
     }
     if (!F) continue;

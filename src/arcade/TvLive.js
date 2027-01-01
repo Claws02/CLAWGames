@@ -50,6 +50,7 @@ export function seatsOn(type) {
     // A quiz (otherwise one player per phone) seats the whole room: answers are on the phones.
     if (QUIZ.has(type)) return 12;
     if (MG_INFO[type].onlineOnly) return 0;
+    if (type === 'tankclash') return 2;   // claw-core plans four, and builds two tanks
     const max = MG_PROFILE[type]?.seats?.[1] || 2;
     // A claw-core without screen mode (an older pin) seats four, upright or not.
     return Layout.setScreen && SCREEN[type] ? SCREEN[type] : Math.min(max, 4);

@@ -1,8 +1,9 @@
 # Play Together with a big screen: the captain's phone runs it, and every game has a film.
 #
 # - captain: an iPad, a captain and a full room, end to end (qa/captain.js): joining, picking, the intro
-#            with its film, playing, skipping, results, the captain dropping out, closing. Pictures at iPad
-#            and iPhone size go to the branch claude/qa-pictures (uploads can't be fetched from Claude's sessions).
+#            with its film, playing, skipping, results, the captain dropping out, closing. Runs on pull requests.
+#            A push to claude/together* whose message says [pics] runs it too and leaves pictures at iPad and
+#            iPhone size on the throwaway branch claude/qa-pictures; [demo] adds a film of the whole flow.
 # - films:   by hand, or a push to a claude/ branch whose message says [films] or [films:tag,trivia:phones]:
 #            films every game with a full room (scripts/film-together.js) and commits them to that branch. Never on main.
 name: Play Together
@@ -19,7 +20,7 @@ permissions:
 
 jobs:
   captain:
-    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[films')
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[pics]') || contains(github.event.head_commit.message, '[demo]')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
@@ -33,7 +34,6 @@ jobs:
           node-version: 22
       - name: Words and films for every game
         run: node qa/howto.mjs
-        continue-on-error: ${{ github.ref != 'refs/heads/main' }}
       - name: Playwright, Chromium, a server
         run: |
           npm install --no-save playwright@1.56
@@ -48,12 +48,12 @@ jobs:
         run: |
           which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           node scripts/demo-together.js
-      - if: always() && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/claude/together')
+      - if: always() && github.event_name == 'push'
         run: bash scripts/keep-pictures.sh out captain
 
   # The older room probes: each on its own, since they share one browser's loopback "network".
   rooms:
-    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[films')
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[pics]') || contains(github.event.head_commit.message, '[demo]')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:

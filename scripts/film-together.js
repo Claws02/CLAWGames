@@ -19,6 +19,7 @@
 // Makes assets/films/<id>.mp4 and .jpg (and <id>-phones.*). Needs ffmpeg.
 // ============================================================
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
+const HANDS = require('./film-hands.js');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, 'assets', 'films'), TMP = path.join(require('os').tmpdir(), 'claw-films');
 const BASE = process.env.QA_BASE || 'http://127.0.0.1:8140/index.html';
 const W = 1280, H = 720, FPS = 20, SECS = +(process.env.FILM_SECS || 7);
@@ -26,7 +27,11 @@ const arg = k => (process.argv.find(a => a.startsWith(`--${k}=`)) || '').split('
 const NAMES = ['Ann', 'Bob', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jo', 'Kit', 'Lu'];
 
 // How long into play the film starts (seconds of the game's own time). Most games: 2.5.
-const DELAY = {};
+const DELAY = { fourinarow: 9, memorymatch: 5, animalstack: 14, brainrot: 8, yatzy: 4, rhythmforge: 4, tankclash: 1.5 };
+// Boards drawn at a set size, lost in the middle of a big picture: film them on a smaller screen, closer up.
+const CLOSE = new Set(['pig', 'mancala', 'liarsdice', 'codebreaker', 'shutbox']);
+// Games held sideways, also by a phone on its own.
+const WIDE = new Set(['balloonpump', 'pancakes']);
 
 function list() {
     const have = fs.readdirSync(OUT).filter(f => f.endsWith('.mp4')).map(f => f.slice(0, -4)).sort();
@@ -80,8 +85,6 @@ async function shootFilm(ctx, page, name, players) {
     fs.rmSync(dir, { recursive: true, force: true });
     return fs.statSync(out).size;
 }
-// The games' bots stand in for twelve friends: the name tags say the names, without "· BOT".
-const cast = js => js.replace(/' · BOT'/g, "''");
 // Stop the clock. A page twelve games deep can take a second to answer, and the clock can't be stopped in the past.
 const hold = async (ctx, p) => { for (const late of [60, 1200, 6000]) { try { return await ctx.clock.pauseAt(await p.evaluate(() => Date.now()) + late); } catch (e) { if (late > 5000) throw e; } } };
 const settle = async (ctx, ms) => { for (let t = 0; t < ms; t += 100) await ctx.clock.runFor(100); };
@@ -89,11 +92,11 @@ const boot = async (ctx, url, w = W, h = H) => { const p = await ctx.newPage(); 
 
 // ---- the big screen ---------------------------------------------------------------
 async function tv(browser, type, n) {
-    const ctx = await browser.newContext({ viewport: { width: W, height: H } });
+    const z = CLOSE.has(type) ? 0.75 : 1, ctx = await browser.newContext({ viewport: { width: W * z, height: H * z }, deviceScaleFactor: 1 / z });
     await ctx.clock.install();
-    await ctx.route('**/claw-core/**/*.js', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: cast(await res.text()) }); });
-    const p = await boot(ctx, BASE);
-    await p.evaluate(async ([type, n, names]) => {
+    await ctx.route('**/src/**/*.js', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: HANDS.tv(r.request().url(), await res.text()) }); });
+    const p = await boot(ctx, BASE, W * z, H * z);
+    await p.evaluate(async ([type, n, names, self]) => {
         const at = f => import(`/src/${f}`);
         const [Layout, AS, MM, Chars, Together, Modes, Secret] = await Promise.all(['claw-core/config/MinigameLayout.js', 'host/ArcadeState.js', 'claw-core/minigames/MinigameManager.js', 'arcade/Characters.js', 'arcade/Together.js', 'arcade/TvModes.js', 'games/board/Secret.js'].map(at));
         const board = Modes.BOARD.has(type);
@@ -106,10 +109,11 @@ async function tv(browser, type, n) {
             setTimeout(() => Secret.answered(g, card.ask.id, Math.floor(Math.random() * k)), late);
         }, () => 0, () => false);
         document.body.classList.add('tv', 'tv-live'); document.getElementById('arcade').hidden = true;
-        MM.triggerStandalone(type, !board, n, { bots: names.slice(0, n).map(() => !board), onComplete: () => { window.__over = true; } });
+        const bots = !board || self;
+        MM.triggerStandalone(type, bots, n, { bots: names.slice(0, n).map(() => bots), onComplete: () => { window.__over = true; } });
         // A board game: whoever is up taps what a sensible player would.
-        if (board) setInterval(() => { const sel = window.__clawProbe && window.__clawProbe(), el = sel && document.querySelector(sel); if (!el) return; const r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, pointerId: 7100, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }; el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('click', o)); }, 650);
-    }, [type, n, NAMES]);
+        if (!bots) setInterval(() => { const sel = window.__clawProbe && window.__clawProbe(), el = sel && document.querySelector(sel); if (!el) return; const r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, pointerId: 7100, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }; el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('click', o)); }, 650);
+    }, [type, n, NAMES, HANDS.SELF.has(type)]);
     for (let i = 0; i < 200; i++) {
         const on = await p.evaluate(() => {
             for (const b of ['btn-mg-intro-next', 'btn-mg-launch']) { const e = document.getElementById(b); if (e && e.offsetParent) e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }
@@ -133,12 +137,12 @@ async function phones(browser, type) {
     await ctx.clock.install();
     // Twelve 3D games on one page: each draws only the pixels this wall of phones shows.
     await ctx.addInitScript(() => Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.5 }));
-    // The games' own bots play here. Some sit out when a phone plays alone, so for the film they don't.
-    await ctx.route('**/claw-core/**/*.js', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: cast(await res.text()).replace(/!(?:_solo|Solo\.isSolo\(\)) && (isBotSlot|_botSlot)\(slot\)/g, '$1(slot)').replace('isBotSlot(c.slot) && _n > 1', 'isBotSlot(c.slot)') }); });
+    // The games' own bots play here, also those that sit out when a phone plays alone.
+    await ctx.route('**/src/**/*.js', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: HANDS.phone(r.request().url(), await res.text()) }); });
     const p = await ctx.newPage(); await p.setViewportSize({ width: W, height: H });
     await p.goto(BASE.replace(/index\.html.*/, 'robots.txt')).catch(() => {});
-    const PW = 390, PH = 780, k = 0.42, colors = ['#ff4d6d', '#3b9dff', '#2fd67b', '#ffc928', '#8b5cf6', '#ff9f1c', '#2ec4b6', '#ff5fa2', '#a3e635', '#38bdf8', '#b45309', '#e2e8f0'];
-    await p.setContent(`<style>body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:linear-gradient(160deg,#ffd23f,#ff9f1c 30%,#ff5fa2 65%,#8b5cf6);display:grid;grid-template-columns:repeat(6,auto);justify-content:center;align-content:center;gap:10px 30px}
+    const wide = WIDE.has(type), PW = wide ? 780 : 390, PH = wide ? 390 : 780, k = wide ? 0.37 : 0.42, colors = ['#ff4d6d', '#3b9dff', '#2fd67b', '#ffc928', '#8b5cf6', '#ff9f1c', '#2ec4b6', '#ff5fa2', '#a3e635', '#38bdf8', '#b45309', '#e2e8f0'];
+    await p.setContent(`<style>body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:linear-gradient(160deg,#ffd23f,#ff9f1c 30%,#ff5fa2 65%,#8b5cf6);display:grid;grid-template-columns:repeat(${wide ? 4 : 6},auto);justify-content:center;align-content:center;gap:${wide ? '48px 12px' : '10px 30px'}}
         div{width:${PW * k}px;height:${PH * k}px;border:5px solid #2b1240;border-radius:20px;overflow:hidden;background:#2b1240;position:relative;box-sizing:content-box}
         iframe{border:0;width:${PW}px;height:${PH}px;transform:scale(${k});transform-origin:0 0}
         b{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);padding:1px 12px;border-radius:99px;border:3px solid #2b1240;font:900 17px Nunito,sans-serif;color:#2b1240}</style>` +
@@ -152,7 +156,8 @@ async function phones(browser, type) {
         const q = AS.state.players[0], c = Together.NET_COLORS[i];
         q.name = names[i]; q.isBot = true; q.charType = Chars.CHARS[(i * 5) % Chars.CHARS.length].id; q.hex = c; q.color = parseInt(c.slice(1), 16);
         document.getElementById('arcade').hidden = true;
-        Solo.play(type, 20270101, () => {}, 90000);
+        // Out early, or done early: another go, so no phone in the film is blank.
+        const go = s => Solo.play(type, 20270101 + s, () => setTimeout(() => go(s + 1), 500), 90000); go(0);
         // Thumbs for a game with no bot in it: a press where there's something to press, now and then.
         // Little Big City has no bot when a phone plays alone: a thumb that holds a way for a while, then another.
         if (type === 'holecity') {
@@ -165,6 +170,13 @@ async function phones(browser, type) {
                 cv.dispatchEvent(new PointerEvent('pointermove', o(Math.cos(a) * 90, Math.sin(a) * 90)));
             }, 120), 0;
         }
+        // Higher or Lower: call it the way the card says, and be wrong now and then.
+        if (type === 'higherlower') return setInterval(() => {
+            const L = document.getElementById('minigame-layer'), m = L?.textContent.match(/lower than (\w+)\?/), bs = [...(L?.querySelectorAll('button') || [])].filter(b => !b.disabled && /HIGHER|LOWER/.test(b.textContent));
+            if (!m || bs.length < 2 || Math.random() < 0.8) return;
+            const up = ['2', '3', '4', '5', '6', '7'].includes(m[1]) || (m[1] === '8' && i % 2), b = bs.find(x => x.textContent.includes(up ? 'HIGHER' : 'LOWER')), r = b.getBoundingClientRect(), o = { bubbles: true, cancelable: true, pointerId: 3, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+            for (const e of ['pointerdown', 'pointerup']) b.dispatchEvent(new PointerEvent(e, o)); b.click();
+        }, 300), 0;
         let t = i * 90;
         setInterval(() => { if ((t += 120) % (700 + i * 40) > 120) return; const L = document.getElementById('minigame-layer'); if (!L) return; const bs = [...L.querySelectorAll('button')].filter(b => b.offsetParent && !b.disabled); const el = bs.length ? bs[Math.floor(Math.random() * bs.length)] : null; if (!el) return; const r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, pointerId: 3, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }; for (const e of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(e, o)); el.click(); }, 120);
     }, [type, i, NAMES])));

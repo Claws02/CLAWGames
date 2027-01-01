@@ -46,8 +46,8 @@ export const GAMES = {
     oddoneout:     { what: 'Every tile is the same shade, except one.', win: 'Most found in 30 seconds', do: [['tap', 'Tap the odd tile on your part of the screen'], ['look', 'A wrong tap locks you out for a moment']], phone: { do: [['tap', 'Tap the odd tile'], ['look', 'A wrong tap locks you out for a moment']] } },
     steadyhand:    { what: 'A target drifts around. Stay on it while it speeds up.', win: 'Longest time on the target', do: [['drag', 'Put your finger down and follow the target']] },
     lootcatch:     { what: 'Loot falls down four lanes, and most of it is bombs.', win: 'Biggest haul. A 💎 counts as 3', do: [['drag', 'Slide your basket under the 🪙 and 💎'], ['look', 'The basket is slow, so move early and dodge the 💣']] },
-    balloonpump:   { what: 'Pump your balloon as big as you dare. Nobody knows where the limit is.', win: 'Most points over 5 rounds. The last one is double', do: [['hold', 'Hold to pump. Let go to stop'], ['look', 'A wobble means it is about to pop']] },
-    pancakes:      { what: 'Pancakes slide back and forth over your plate. Stack them straight.', win: 'Tallest stack after 40 seconds', do: [['tap', 'Tap to drop one, when the ring is green']] },
+    balloonpump:   { what: 'Pump your balloon as big as you dare. Nobody knows where the limit is.', win: 'Most points over 5 rounds. The last one is double', do: [['hold', 'Hold to pump. Let go to stop'], ['look', 'A wobble means it is about to pop']], phone: { do: [['turn', 'Turn your phone sideways'], ['hold', 'Hold to pump. Let go to stop'], ['look', 'A wobble means it is about to pop']] } },
+    pancakes:      { what: 'Pancakes slide back and forth over your plate. Stack them straight.', win: 'Tallest stack after 40 seconds', do: [['tap', 'Tap to drop one, when the ring is green']], phone: { do: [['turn', 'Turn your phone sideways'], ['tap', 'Tap to drop one, when the ring is green']] } },
     shellgame:     { what: 'See the pea, then watch the cups. Every shuffle is faster.', win: 'First to 3 rounds', do: [['tap', 'Tap left, middle or right, first'], ['look', 'A wrong cup puts you out of that round']] },
     gridrecall:    { what: 'Tiles flash, then vanish. Tap the pattern back from memory.', win: 'Win the most of 4 rounds', do: [['tap', 'Tap the tiles you saw, before anyone else does'], ['look', 'One wrong tile and you are out of that round']] },
     sortrush:      { what: 'A shape flashes up in the middle. Everybody races to the matching button.', win: 'First to 3', do: [['tap', 'Tap the matching shape on your part of the screen'], ['look', 'The buttons move every round']] },
@@ -118,6 +118,7 @@ const ART = {
     press:     `${PHONE}<rect class="g-btn" x="19" y="38" width="26" height="13" rx="5"/>${at(32, 44)}`,
     aim:       `${PHONE}<circle class="g-aim" cx="32" cy="22" r="9"/>${at(32, 42)}`,
     phone:     `${PHONE}<path class="g-eye" d="M21 32q11-12 22 0q-11 12-22 0z"/><circle class="g-pupil" cx="32" cy="32" r="4"/>`,
+    turn:      `<g class="g-turn">${PHONE}<path class="g-path" d="M27 11h10"/></g>`,
     look:      '<path class="g-eye" d="M7 32q25-28 50 0q-25 28-50 0z"/><circle class="g-pupil" cx="32" cy="32" r="8"/>',
     talk:      '<path class="g-eye" d="M8 12h48v30H32L20 54V42H8z"/><path class="g-path" d="M18 22h28M18 32h18"/>',
 };
