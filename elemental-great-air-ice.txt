@@ -1,0 +1,10 @@
+ready after 3 s
+0 s of it after 5 s {"at":[0.5,-7],"phase":"rise","caught":0}
+1 s of it after 31 s {"at":[-6.2,-8.1],"phase":"led","caught":1}
+2 s of it after 57 s {"at":[-4.3,-8.7],"phase":"led","caught":2}
+3 s of it after 81 s {"at":[1.5,-4.2],"phase":"led","caught":1}
+4 s of it after 106 s {"at":[2.8,-6.2],"phase":"led","caught":0}
+5 s of it after 130 s {"at":[9.7,-8.4],"phase":"led","caught":1}
+6 s of it after 153 s null
+loudest 0.327
+done after 181 s
