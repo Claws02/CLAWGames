@@ -220,7 +220,12 @@ export function abort() {
 const WRAP_MS = 9000;
 /** Is the game on the TV just finishing? */
 export const wrapping = () => !!_on && _on.ran && !state.mgActive && performance.now() - _on.ranAt < WRAP_MS;
-setInterval(() => { if (_on && state.mgActive) { _on.ran = true; _on.ranAt = performance.now(); } }, 300);
+setInterval(() => {
+    if (_on && state.mgActive) { _on.ran = true; _on.ranAt = performance.now(); }
+    // claw-core's pill between the two halves of a phone says MINIGAME TIME when it has nothing to say: on a big screen it's only in the way.
+    const pill = $('mg-neutral'), idle = document.body.classList.contains('tv-live') && pill?.textContent === 'MINIGAME TIME';
+    if (pill && pill.classList.contains('idle') !== idle) pill.classList.toggle('idle', idle);
+}, 300);
 
 // Screen mode off, the cursors down, the turn forgotten.
 function _tidy() {

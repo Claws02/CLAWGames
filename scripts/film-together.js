@@ -72,6 +72,8 @@ async function shootFilm(ctx, page, name, players) {
     fs.rmSync(dir, { recursive: true, force: true });
     return fs.statSync(out).size;
 }
+// The games' bots stand in for twelve friends: the name tags say the names, without "· BOT".
+const cast = js => js.replace(/' · BOT'/g, "''");
 const settle = async (ctx, ms) => { for (let t = 0; t < ms; t += 100) await ctx.clock.runFor(100); };
 const boot = async (ctx, url, w = W, h = H) => { const p = await ctx.newPage(); await p.setViewportSize({ width: w, height: h }); await p.goto(url); await p.waitForFunction(() => !!window.__claw); return p; };
 
@@ -79,6 +81,7 @@ const boot = async (ctx, url, w = W, h = H) => { const p = await ctx.newPage(); 
 async function tv(browser, type, n) {
     const ctx = await browser.newContext({ viewport: { width: W, height: H } });
     await ctx.clock.install();
+    await ctx.route('**/claw-core/**/*.js', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: cast(await res.text()) }); });
     const p = await boot(ctx, BASE);
     await p.evaluate(async ([type, n, names]) => {
         const at = f => import(`/src/${f}`);
@@ -121,7 +124,7 @@ async function phones(browser, type) {
     // Twelve 3D games on one page: each draws only the pixels this wall of phones shows.
     await ctx.addInitScript(() => Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.5 }));
     // The games' own bots play here. Some sit out when a phone plays alone, so for the film they don't.
-    await ctx.route('**/claw-core/minigames/*.js', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()).replace(/!(?:_solo|Solo\.isSolo\(\)) && (isBotSlot|_botSlot)\(slot\)/g, '$1(slot)').replace('isBotSlot(c.slot) && _n > 1', 'isBotSlot(c.slot)') }); });
+    await ctx.route('**/claw-core/**/*.js', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: cast(await res.text()).replace(/!(?:_solo|Solo\.isSolo\(\)) && (isBotSlot|_botSlot)\(slot\)/g, '$1(slot)').replace('isBotSlot(c.slot) && _n > 1', 'isBotSlot(c.slot)') }); });
     const p = await ctx.newPage(); await p.setViewportSize({ width: W, height: H });
     await p.goto(BASE.replace(/index\.html.*/, 'robots.txt')).catch(() => {});
     const PW = 390, PH = 780, k = 0.42, colors = ['#ff4d6d', '#3b9dff', '#2fd67b', '#ffc928', '#8b5cf6', '#ff9f1c', '#2ec4b6', '#ff5fa2', '#a3e635', '#38bdf8', '#b45309', '#e2e8f0'];

@@ -99,7 +99,7 @@ const BASE = (process.env.QA_BASE || 'http://127.0.0.1:8140/index.html') + '?net
         const r = await room();
         await start(r, 'tankclash');
         const hint = await r.phones[0].textContent('#pad-wrap .pad-hint');
-        check(/two thumbs/i.test(hint), `the phone says it takes two thumbs: "${hint}"`);
+        check(/left thumb.*right thumb/i.test(hint), `the phone says it takes two thumbs: "${hint}"`);
         await r.tv.evaluate(() => { window.__downs = []; });
         await tap(r.phones[0], 0.25, 0.6, 41, true);     // left thumb: the stick
         await tap(r.phones[0], 0.75, 0.6, 42, true);     // right thumb: fire

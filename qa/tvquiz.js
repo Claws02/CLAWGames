@@ -61,7 +61,7 @@ const CAP_S = +(process.env.QA_CAP || 360);
     await tv.evaluate(g => { window.__liveDone = undefined; window.__claw.tvLive.play(g, r => { window.__liveDone = r || null; }); }, GAME);
     await Promise.all(phones.map(p => p.waitForSelector('#pad-wrap .pad', { timeout: 10000 })));
     const hint = await phones[0].textContent('#pad-wrap .pad-hint');
-    check(/question is on the TV/i.test(hint), `the phone says the question is on the TV: "${hint}"`);
+    check(/tap/i.test(hint), `the phone says how to answer: "${hint}"`);
     for (const p of phones) await p.evaluate(() => document.querySelector('#pad-wrap .pad-ready').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
 
     const tvState = () => tv.evaluate(async m => (await import(`./src/games/${m}.js`))._tvState(), MOD);
