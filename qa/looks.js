@@ -65,7 +65,7 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
     await bob.reload(); await bob.waitForFunction(() => !!window.__claw); await until(bob, () => { const r = document.getElementById('scr-room'); return r && !r.hidden; }, null, 20000); await bob.waitForTimeout(1500);
     const back = (await seats(tv))[1]; check(back.char === 'duck' && back.hue === 10 && !(await bob.$('#look-sheet')), `after a reload Bob is still the brown duck, and isn't asked again (${back.char}/${back.hue})`);
     // In a game: the TV's players wear it, the pad says it.
-    for (const type of (process.env.QA_GAMES || 'tag,floorislava').split(',')) {
+    for (const type of (process.env.QA_GAMES || 'tag,rooftop').split(',')) {
         await ann.click(`#room-games .card[data-type="${type}"]`);
         await until(tv, () => !document.getElementById('scr-tvround').hidden); await tv.waitForTimeout(900); await shot(tv, `4-intro-${type}`);
         for (const p of phones) await p.evaluate(() => document.getElementById('btn-nc-ready').click());
@@ -77,7 +77,7 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
             const tags = await tv.evaluate(() => [...document.querySelectorAll('[data-tag]')].map(e => { const r = e.firstChild.getBoundingClientRect(); return { t: e.textContent, x: r.x, y: r.y, w: r.width, h: r.height }; }));
             const over = tags.some((p, i) => tags.some((q, k) => k > i && p.x < q.x + q.w - 4 && q.x < p.x + p.w - 4 && p.y < q.y + q.h - 4 && q.y < p.y + p.h - 4));
             check(tags.length === 5 && !over && tags.every(t => t.h >= 20), `five names over five figures, apart, ${tags.map(t => Math.round(t.h)).join('/')} px tall`);
-        } else { await tv.waitForTimeout(9000); await shot(tv, `5-tv-${type}`); await shot(ann, `5-phone-${type}`); }
+        } else { await tv.waitForTimeout(9000); await shot(tv, `5-tv-${type}`);  }
         check(await until(tv, () => !document.getElementById('scr-tvresult').hidden, null, 120000), `${type}: the result comes up`); await tv.waitForTimeout(800); await shot(tv, `6-result-${type}`); await shot(ann, `6-result-phone-${type}`);
     }
     for (const p of [...phones, tv]) await p.close();
