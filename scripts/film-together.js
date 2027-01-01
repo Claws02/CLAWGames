@@ -72,7 +72,7 @@ async function shootFilm(ctx, page, name, players) {
     }
     fs.mkdirSync(OUT, { recursive: true });
     const out = path.join(OUT, `${name}.mp4`), vf = 'scale=960:540:flags=lanczos';
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', path.join(dir, '%04d.jpg'), '-vf', vf, '-an', '-c:v', 'libx264', '-profile:v', 'main', '-pix_fmt', 'yuv420p', '-crf', '29', '-preset', 'veryslow', '-movflags', '+faststart', out]);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', path.join(dir, '%04d.jpg'), '-vf', vf, '-an', '-c:v', 'libx264', '-profile:v', 'main', '-pix_fmt', 'yuv420p', '-crf', '29', '-maxrate', '520k', '-bufsize', '1040k', '-preset', 'veryslow', '-movflags', '+faststart', out]);
     // The still: the frame with the most going on.
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', path.join(dir, `${String(best.n).padStart(4, '0')}.jpg`), '-vf', vf, '-q:v', '6', path.join(OUT, `${name}.jpg`)]);
     small(name);
@@ -82,6 +82,8 @@ async function shootFilm(ctx, page, name, players) {
 }
 // The games' bots stand in for twelve friends: the name tags say the names, without "· BOT".
 const cast = js => js.replace(/' · BOT'/g, "''");
+// Stop the clock. A page twelve games deep can take a second to answer, and the clock can't be stopped in the past.
+const hold = async (ctx, p) => { for (const late of [60, 1200, 6000]) { try { return await ctx.clock.pauseAt(await p.evaluate(() => Date.now()) + late); } catch (e) { if (late > 5000) throw e; } } };
 const settle = async (ctx, ms) => { for (let t = 0; t < ms; t += 100) await ctx.clock.runFor(100); };
 const boot = async (ctx, url, w = W, h = H) => { const p = await ctx.newPage(); await p.setViewportSize({ width: w, height: h }); await p.goto(url); await p.waitForFunction(() => !!window.__claw); return p; };
 
@@ -118,7 +120,7 @@ async function tv(browser, type, n) {
         await p.waitForTimeout(100);
     }
     if (!await p.evaluate(() => window.__claw.state.mgActive)) throw new Error('never started');
-    await ctx.clock.pauseAt(await p.evaluate(() => Date.now()) + 60);
+    await hold(ctx, p);
     await settle(ctx, (DELAY[type] ?? 2.5) * 1000);
     const size = await shootFilm(ctx, p, type, n);
     await ctx.close();
@@ -143,7 +145,7 @@ async function phones(browser, type) {
         NAMES.map((m, i) => `<div><iframe src="${BASE}"></iframe><b style="background:${colors[i]}">${m}</b></div>`).join(''));
     const kids = () => p.frames().filter(f => f !== p.mainFrame());
     for (const f of kids()) await f.waitForFunction(() => !!window.__claw, null, { timeout: 90000 });
-    await ctx.clock.pauseAt(await p.evaluate(() => Date.now()) + 60);
+    await hold(ctx, p);
     await Promise.all(kids().map((f, i) => f.evaluate(async ([type, i, names]) => {
         const at = f => import(`/src/${f}`);
         const [Solo, AS, Chars, Together] = await Promise.all(['claw-core/minigames/SoloArena.js', 'host/ArcadeState.js', 'arcade/Characters.js', 'arcade/Together.js'].map(at));
@@ -190,7 +192,7 @@ async function room(browser, type) {
     }), type);
     await tv.waitForFunction(() => import('./src/games/live/Host.js').then(H => H.running()?.st === 'play'), null, { timeout: 60000, polling: 200 });
     for (const p of ps) await p.close();    // the big screen carries on; the seats go away one by one, after the film's done with them
-    await ctx.clock.pauseAt(await tv.evaluate(() => Date.now()) + 60);
+    await hold(ctx, tv);
     await settle(ctx, (DELAY[type] ?? 6) * 1000);
     const size = await shootFilm(ctx, tv, type, 12);
     await ctx.close();
