@@ -156,11 +156,17 @@ body.tv-straight #mg-intro-overlay #mg-intro-content, body.tv-straight #mg-intro
 body.tv-live #mg-neutral.idle { visibility: hidden; }
 
 /* ---------- opening a room ---------- */
-.host-ways { display: flex; flex-direction: column; gap: 12px; }
+.host-ways { display: contents; }
 .host-way { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 16px; }
 .host-way small, .cap-card .go-btn small, .cap-card .ghost-btn small { display: block; font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 14px; letter-spacing: 0; line-height: 1.3; text-transform: none; }
-/* On a phone, hosting on the phone comes first. */
-@media (max-width: 699px), (max-height: 599px) { .host-ways #btn-net-tv { order: 3; background: var(--paper); color: var(--ink); } }
+/* An iPad, a laptop, a TV: being the big screen comes first, and needs no name. */
+@media (min-width: 700px) and (min-height: 600px) {
+    #scr-together > .bar { order: -3; } #scr-together > .lead { order: -2; }
+    #btn-net-tv { order: -1; padding: 22px 16px; font-size: 46px; } #btn-net-tv small { font-size: 18px; }
+    #btn-net-host { background: var(--paper); }
+}
+/* A phone: hosting right here comes first. */
+@media (max-width: 699px), (max-height: 599px) { #btn-net-tv { background: var(--paper); } }
 
 /* A scanned code: the name, then JOIN. Hosting is one ‹ away. */
 #scr-together.invited .host-ways, #scr-together.invited .lead, #scr-together.invited #btn-net-resume { display: none; }
