@@ -1,0 +1,28 @@
+ready after 4 s
+0 s of it after 4 s 
+1 s of it after 6 s 
+2 s of it after 7 s 
+3 s of it after 9 s 
+4 s of it after 10 s 
+5 s of it after 11 s 
+6 s of it after 13 s 
+7 s of it after 15 s 
+8 s of it after 17 s 
+9 s of it after 19 s 
+10 s of it after 20 s 
+11 s of it after 22 s 
+12 s of it after 23 s 
+13 s of it after 24 s 
+14 s of it after 25 s 
+15 s of it after 26 s 
+16 s of it after 27 s 
+17 s of it after 28 s 
+18 s of it after 29 s 
+19 s of it after 30 s 
+20 s of it after 31 s 
+21 s of it after 32 s 
+22 s of it after 33 s 
+23 s of it after 35 s 
+24 s of it after 37 s 
+loudest 0.553
+done after 39 s
