@@ -42,15 +42,15 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
         const bad = await fits(p); check(!bad.length, `${n}: it all fits ${w}x${h} ${bad.join(' | ')}`);
     }
     const [ann, bob, cy, dee] = phones, name = s => s.map(x => `${x.name}:${x.char}/${x.hue}`).join(' ');
-    // Ann: the purple octopus.
-    await ann.click('.look-char[data-c="octopus"]'); await ann.click('.look-hue[data-h="4"]');
-    check(await until(tv, async () => { const s = (await import('./src/net/Room.js')).seats()[0]; return s.char === 'octopus' && s.hue === 4; }), 'Ann picks the purple octopus, and the TV has it');
+    // Ann: the indigo octopus.
+    await ann.click('.look-char[data-c="octopus"]'); await ann.click('.look-hue[data-h="9"]');
+    check(await until(tv, async () => { const s = (await import('./src/net/Room.js')).seats()[0]; return s.char === 'octopus' && s.hue === 9; }), 'Ann picks the indigo octopus, and the TV has it');
     await ann.waitForTimeout(700); await shot(ann, '2-picked');
     // Bob sees hers as taken, and can't have it.
     check(await until(bob, () => document.querySelector('.look-char[data-c="octopus"]').getAttribute('aria-disabled') === 'true' && /Ann/.test(document.querySelector('.look-char[data-c="octopus"]').textContent)), 'Bob sees that Ann has the octopus');
-    const was = (await seats(tv))[1]; await bob.click('.look-char[data-c="octopus"]'); await bob.click('.look-hue[data-h="4"]'); await bob.waitForTimeout(500);
+    const was = (await seats(tv))[1]; await bob.click('.look-char[data-c="octopus"]', { force: true }); await bob.click('.look-hue[data-h="9"]', { force: true }); await bob.waitForTimeout(500);
     check((await seats(tv))[1].char === was.char, 'and tapping it does nothing'); await shot(bob, '2-taken');
-    await bob.click('.look-char[data-c="dino"]'); await bob.click('.look-hue[data-h="9"]'); await bob.click('.look-done');
+    await bob.click('.look-char[data-c="dino"]'); await bob.click('.look-hue[data-h="10"]'); await bob.click('.look-done');
     await ann.click('.look-done'); check(await until(ann, () => !document.getElementById('look-sheet')), "THAT'S ME closes it");
     await cy.click('.look-hue[data-h="11"]'); await cy.waitForTimeout(600); await shot(cy, '2-picked-side'); await cy.click('.look-done');
     check(/DEE/.test(await dee.textContent('.look-h')) && /ELI/.test(await dee.textContent('.look-done')), 'a shared phone asks Dee, and says Eli is next');
@@ -63,7 +63,7 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
     check(await until(tv, async () => (await import('./src/net/Room.js')).seats()[1].char === 'duck'), 'and the TV follows');
     // A reload keeps the look and doesn't ask again.
     await bob.reload(); await bob.waitForFunction(() => !!window.__claw); await until(bob, () => { const r = document.getElementById('scr-room'); return r && !r.hidden; }, null, 20000); await bob.waitForTimeout(1500);
-    const back = (await seats(tv))[1]; check(back.char === 'duck' && back.hue === 9 && !(await bob.$('#look-sheet')), `after a reload Bob is still the indigo duck, and isn't asked again (${back.char}/${back.hue})`);
+    const back = (await seats(tv))[1]; check(back.char === 'duck' && back.hue === 10 && !(await bob.$('#look-sheet')), `after a reload Bob is still the brown duck, and isn't asked again (${back.char}/${back.hue})`);
     // In a game: the TV's players wear it, the pad says it.
     for (const type of (process.env.QA_GAMES || 'tag,floorislava').split(',')) {
         await ann.click(`#room-games .card[data-type="${type}"]`);
@@ -72,7 +72,7 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
         if (type === 'tag') {
             check(await until(bob, () => !!document.querySelector('#pad-wrap .pad-face img')), "Bob's pad shows his duck"); await shot(bob, '5-pad');
             check(await until(tv, () => window.__claw.state.mgActive), 'the game is on');
-            const pl = await tv.evaluate(() => window.__claw.state.players.map(p => [p.name, p.charType, p.hex])); check(pl[0][1] === 'octopus' && pl[0][2] === '#a21caf' && pl[1][1] === 'duck', `the game's players wear it: ${JSON.stringify(pl)}`);
+            const pl = await tv.evaluate(() => window.__claw.state.players.map(p => [p.name, p.charType, p.hex])); check(pl[0][1] === 'octopus' && pl[0][2] === '#2f2fd0' && pl[1][1] === 'duck', `the game's players wear it: ${JSON.stringify(pl)}`);
             await tv.waitForTimeout(6000); await shot(tv, `5-tv-${type}`);
             const tags = await tv.evaluate(() => [...document.querySelectorAll('[data-tag]')].map(e => { const r = e.firstChild.getBoundingClientRect(); return { t: e.textContent, x: r.x, y: r.y, w: r.width, h: r.height }; }));
             const over = tags.some((p, i) => tags.some((q, k) => k > i && p.x < q.x + q.w - 4 && q.x < p.x + p.w - 4 && p.y < q.y + q.h - 4 && q.y < p.y + p.h - 4));
