@@ -1,0 +1,13 @@
+ready after 87 s
+pictures 1080,1920, the game draws 540 960 2 1080x1920
+0 s of it after 90 s {"state":"play","foe":"lull","hp":4224,"size":1.2}
+1 s of it after 171 s {"state":"play","foe":"lull","hp":4188,"size":1.2}
+2 s of it after 260 s {"state":"play","foe":"lull","hp":4154,"size":1.2}
+3 s of it after 358 s {"state":"play","foe":"lull","hp":4128,"size":1.2}
+4 s of it after 457 s {"state":"play","foe":"lull","hp":4108,"size":1.2}
+5 s of it after 551 s {"state":"play","foe":"lull","hp":4073,"size":1.2}
+6 s of it after 642 s {"state":"play","foe":"lull","hp":4057,"size":1.2}
+7 s of it after 733 s {"state":"play","foe":"lull","hp":4022,"size":1.2}
+8 s of it after 820 s {"state":"play","foe":"lull","hp":3994,"size":1.2}
+loudest 1.254
+done after 912 s
