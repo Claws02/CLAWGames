@@ -25,20 +25,11 @@ const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)')
 
 // Every player's face in their own colour, as an image to draw (null until it's ready, or where it can't be drawn).
 const _imgs = new Map();
-let _slow = 0;
 function _face(i) {
-    const s = Room.seats()[i]; if (!s?.char) return null;
-    const key = s.char + Looks.colorOf(i);
-    if (!_imgs.has(key)) {
-        // One new picture a beat: twelve at once would be a visible hitch on a phone.
-        if (performance.now() < _slow) return null;
-        _slow = performance.now() + 60;
-        const url = Looks.face(i), img = url ? new Image() : null;
-        if (img) img.src = url;
-        _imgs.set(key, img);
-    }
-    const img = _imgs.get(key);
-    return img && img.complete && img.naturalWidth ? img : null;
+    const url = Looks.face(i); if (!url) return null;
+    let img = _imgs.get(url);
+    if (!img) { img = new Image(); img.src = url; _imgs.set(url, img); }
+    return img.complete && img.naturalWidth ? img : null;
 }
 
 export class Screen {

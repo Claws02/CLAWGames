@@ -13,11 +13,33 @@ export const charOf = id => CHARS.find(c => c.id === playableChar(id)) || CHARS[
 // 9 characters × 4 seat colours, so the cache never needs evicting.
 const _cache = new Map();
 
+// One small offscreen renderer draws them all, and is let go a moment after the last one:
+// browsers cap live contexts, and a minigame stage may want one. Kept for the burst because a
+// room of twelve asks for twelve, and a context each (with its shaders built again) froze a
+// phone for the length of all of them.
+let _rig = null, _bye = 0;
+function _studio(size) {
+    clearTimeout(_bye); _bye = setTimeout(_close, 1500);
+    if (_rig && _rig.gl.getContext().isContextLost()) _close();
+    if (!_rig) {
+        const gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+        gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        gl.setClearColor(0x000000, 0);
+        const s = new THREE.Scene();
+        s.add(new THREE.AmbientLight(0xffffff, 0.95));
+        const key = new THREE.DirectionalLight(0xffffff, 1.2); key.position.set(2.5, 4, 3.5); s.add(key);
+        const rim = new THREE.DirectionalLight(0xbcd8ff, 0.55); rim.position.set(-3, 2, -2); s.add(rim);
+        _rig = { gl, s, cam: new THREE.PerspectiveCamera(30, 1, 0.1, 60), size: 0 };
+    }
+    if (_rig.size !== size) { _rig.size = size; _rig.gl.setSize(size, size, false); }
+    return _rig;
+}
+function _close() { const r = _rig; _rig = null; if (r) { r.gl.dispose(); try { r.gl.forceContextLoss(); } catch (e) {} } }
+
 /**
  * Portraits for `types` in `color`, as data URLs (missing on a device with
- * no WebGL, where callers fall back to the emoji). One throwaway WebGL
- * context per call, released before returning: browsers cap live contexts,
- * and a minigame stage may want one right after.
+ * no WebGL, where callers fall back to the emoji). Drawn now: for a whole
+ * room's faces, which needn't all be ready in the same instant, use `soon`.
  */
 export function portraits(types, color, size = 176) {
     const out = {};
@@ -27,17 +49,8 @@ export function portraits(types, color, size = 176) {
         return !hit;
     });
     if (!todo.length || typeof THREE === 'undefined') return out;
-    let gl = null;
     try {
-        gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-        gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        gl.setSize(size, size, false);
-        gl.setClearColor(0x000000, 0);
-        const s = new THREE.Scene();
-        s.add(new THREE.AmbientLight(0xffffff, 0.95));
-        const key = new THREE.DirectionalLight(0xffffff, 1.2); key.position.set(2.5, 4, 3.5); s.add(key);
-        const rim = new THREE.DirectionalLight(0xbcd8ff, 0.55); rim.position.set(-3, 2, -2); s.add(rim);
-        const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
+        const { gl, s, cam } = _studio(size);
         for (const t of todo) {
             const grp = createCharacterMesh(t, color);
             s.add(grp);
@@ -59,10 +72,30 @@ export function portraits(types, color, size = 176) {
         }
     } catch (e) {
         console.warn('[Characters] portraits unavailable:', e);
-    } finally {
-        if (gl) { gl.dispose(); try { gl.forceContextLoss(); } catch (e) {} }
+        _close(); _none = ++_fails > 2;
     }
     return out;
+}
+
+// ---- one at a time, for a room's worth of faces ----------------------------------------
+let _none = false, _fails = 0, _at = 0;
+const _queue = new Map();   // key → [type, colour]
+/** `type`'s portrait if it has been drawn; if not, '' now, and it's on its way: [data-face="type|colour"] on the page fill in by themselves. */
+export function soon(type, color) {
+    const key = type + '|' + color, hit = _cache.get(key);
+    if (hit || _none || typeof THREE === 'undefined') return hit || '';
+    _queue.set(key, [type, color]);
+    if (!_at) _at = setTimeout(_next, 30);
+    return '';
+}
+function _next() {
+    _at = 0;
+    const [key, job] = _queue.entries().next().value || []; if (!key) return;
+    _queue.delete(key);
+    const t0 = performance.now(), url = portraits([job[0]], job[1])[job[0]];
+    if (url) document.querySelectorAll(`[data-face="${key}"]`).forEach(e => { const i = document.createElement('img'); i.className = 'face'; i.alt = e.getAttribute('aria-label') || ''; i.src = url; e.replaceWith(i); });
+    // As long a breath as the picture took, so a slow phone still answers a thumb in between.
+    if (_queue.size && !_none) _at = setTimeout(_next, Math.max(30, (performance.now() - t0) * 2));
 }
 
 /** An <img> for one character, or its emoji where there is no WebGL. */

@@ -8,7 +8,7 @@
 // ============================================================
 import * as Room from '../net/Room.js';
 import { SEAT_STYLE } from '../host/ArcadeState.js';
-import { CHARS, charOf, portraits } from './Characters.js';
+import { CHARS, charOf, soon } from './Characters.js';
 import * as Profiles from './Profiles.js';
 import * as Store from './Store.js';
 
@@ -34,13 +34,13 @@ export const colorOf = (i, seats) => HUES[hueOf(i, seats)].hex;
 export const colors = (seats = Room.seats()) => seats.map((_, i) => colorOf(i, seats));
 /** "Blue Thumper": what to look for. */
 export const title = (i, seats = Room.seats()) => `${HUES[hueOf(i, seats)].name} ${seats[i]?.char ? charOf(seats[i].char).name : 'player'}`;
-/** Seat i's face in their colour, as a data URL ('' where it can't be drawn). */
-export const face = (i, seats = Room.seats()) => { const c = seats[i]?.char; return c ? portraits([c], num(colorOf(i, seats)))[c] || '' : ''; };
-/** ...as HTML: the picture, or the character's emoji. */
+/** Seat i's face in their colour, as a data URL ('' until it's drawn, or where it can't be). */
+export const face = (i, seats = Room.seats()) => { const c = seats[i]?.char; return c ? soon(charOf(c).id, num(colorOf(i, seats))) : ''; };
+/** ...as HTML: the picture, or the character's emoji till there is one (it changes by itself: Characters.soon). */
 export const faceHTML = (i, seats = Room.seats()) => {
     const c = seats[i]?.char; if (!c) return '📱';
     const url = face(i, seats), who = charOf(c);
-    return url ? `<img class="face" src="${url}" alt="${who.name}">` : `<span class="face emoji">${who.icon}</span>`;
+    return url ? `<img class="face" src="${url}" alt="${who.name}">` : `<span class="face emoji" data-face="${who.id}|${num(colorOf(i, seats))}" aria-label="${who.name}">${who.icon}</span>`;
 };
 
 // ---- what this phone's players picked last time ------------------------------------
