@@ -454,6 +454,16 @@ function _onHello(m, peer) {
         return;
     }
     const want = _list(m.names || m.name), chars = _charList(m.chars, want.length);
+    // A phone whose tab was closed comes back as a stranger with the same names: if those players have dropped
+    // off, it's them. (The captain's phone running out of battery is a captain who should get the job back.)
+    const gone = _seats.filter(s => s.away && !s.bye && s.peer !== SELF && !_banned.has(s.pid)), key = l => l.map(n => n.toLowerCase()).sort().join('\n');
+    const old = want.length && gone.map(s => s.pid).find(p => key(_seats.filter(s => s.pid === p).map(s => s.name)) === key(want));
+    if (old) {
+        _seats.forEach(s => { if (s.pid === old) s.pid = pid; });
+        if (_cap === old) _cap = pid;
+        if (_acting === old) _acting = pid;
+        return _onHello(m, peer);
+    }
     const caps = Array.isArray(m.caps) ? m.caps.filter(c => typeof c === 'string').slice(0, 8) : [];
     if (_round || _tvGame) {
         _waiting.set(peer, { pid, names: want, chars, caps });

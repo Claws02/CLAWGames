@@ -145,6 +145,8 @@ body.tv .tv-race li { font-size: calc(2.2 * var(--u)); }
     .tv-k, .tv-or, .tv-code { grid-column: 2; }
     .intro.big:not(.nofilm) { grid-template: "title" auto "film" auto "words" minmax(0, 1fr) / 1fr; }
     .intro.big .in-words { align-self: start; }
+    .intro.big .in-film { width: 76%; justify-self: center; }
+    .intro.big .in-k { display: none; }
     .ti-faces { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); }
     .tv-res { flex-direction: column; }
     .tv-aside { flex: 0 1 auto; }
