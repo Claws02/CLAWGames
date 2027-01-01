@@ -59,6 +59,10 @@ const OUT = process.env.QA_SHOTS || 'qa-shots';
     for (let k = 0; k < 60 && await room(host, 'R => R.seats().length') < N; k++) await host.waitForTimeout(250);
     check(await room(host, 'R => R.seats().length') === N, `${N} players are in the room (${TV ? 'a TV hosts' : 'a phone hosts, no TV'})`);
     await host.evaluate(() => { window.__clawQuick = true; });
+    // Thirteen browsers share one processor here: let each finish drawing the room's faces, as phones do while people are still joining.
+    const t1 = Date.now();
+    await Promise.all([...new Set([host, ...phones])].map(p => p.waitForFunction(() => !document.querySelector('[data-face]'), null, { timeout: 90000, polling: 500 }).catch(() => {})));
+    console.log(`     faces drawn on every screen after ${Math.round((Date.now() - t1) / 1000)} s`);
 
     if (TV) check(await room(host, '(R, t) => R.startRound(t)', GAME), 'the TV deals the game');
     else { await host.waitForSelector(`#room-games [data-type="${GAME}"]`); await host.click(`#room-games [data-type="${GAME}"]`); }
