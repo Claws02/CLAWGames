@@ -3,8 +3,8 @@
 
   python3 scripts/social/cut.py <takes folder> <out folder> [name ...]
 
-cuts.json lists the videos. A video: parts (a take, from, to, and if wanted speed, zoom, x, y) and says (words, from, to, and y if wanted).
-The sound is the game's own, as the take heard it, evened to -14 LUFS. Words: Inter Display (SIL Open Font License), black on white, a box
+cuts.json lists the videos. A video: parts (a take, from, to, and if wanted speed, zoom, x, y) and says (words, from, to, and y and size if wanted).
+The sound is the game's own, as the take heard it, evened to -14 LUFS; `music` (how loud, 0 to 1) puts the arcade's own tune under a quiet one. Words: Inter Display (SIL Open Font License), black on white, a box
 a line, kept clear of what TikTok, Reels and Shorts draw over the top, the right edge and the bottom.
 """
 import json, os, re, subprocess, sys, tempfile
@@ -30,11 +30,12 @@ def make(name, v, src, out):
         cw, ch = int(W / z) // 2 * 2, int(H / z) // 2 * 2; cx, cy = int((W - cw) * p.get('x', .5)), int((H - ch) * p.get('y', .5)); dur = (b - a) / sp
         fc.append(f"[{i}:v]trim={a}:{b},setpts=(PTS-STARTPTS)/{sp},fps={FPS},scale={W}:{H}:flags=lanczos,crop={cw}:{ch}:{cx}:{cy},scale={W}:{H}:flags=lanczos,setsar=1[v{i}]")
         fc.append(f"[{i}:a]atrim={a}:{b},asetpts=PTS-STARTPTS" + (f",atempo={sp}" if sp != 1 else '') + f",volume={p.get('vol', 1)},afade=t=in:d={X},afade=t=out:st={max(0, dur - X):.3f}:d={X}[a{i}]"); at += dur
-    n = len(parts); fc.append(''.join(f'[v{i}][a{i}]' for i in range(n)) + f'concat=n={n}:v=1:a=1[c0][snd]'); last = 'c0'
+    n = len(parts); fc.append(''.join(f'[v{i}][a{i}]' for i in range(n)) + f'concat=n={n}:v=1:a=1[c0][snd]'); last = 'c0'; only_a = ';'.join(f for f in fc if ':a]atrim' in f) + ';' + ''.join(f'[a{i}]' for i in range(n)) + f'concat=n={n}:v=0:a=1[snd]'; mix = ''; k = 0
+    if v.get('music'): from tune import tune; tune(at, os.path.join(tmp, 't.wav'), v['music']); ins += ['-i', os.path.join(tmp, 't.wav')]; mix = f';[snd][{n}:a]amix=inputs=2:normalize=0:duration=first[snd]'; k = 1
     for j, s in enumerate(v['says']):
         t, a, b = s[0], s[1], s[2]; p = os.path.join(tmp, f'{j}.png'); words(t, p, *(s[3:] or [])); ins += ['-i', p]
-        fc.append(f"[{last}][{n + j}:v]overlay=0:0:enable='gte(t,{a})*lt(t,{min(b, at + 1)})'[c{j + 1}]"); last = f'c{j + 1}'
-    g = ';'.join(fc); only_a = ';'.join(f for f in fc if ':a]atrim' in f) + ';' + ''.join(f'[a{i}]' for i in range(n)) + f'concat=n={n}:v=0:a=1[snd]'
+        fc.append(f"[{last}][{n + k + j}:v]overlay=0:0:enable='gte(t,{a})*lt(t,{min(b, at + 1)})'[c{j + 1}]"); last = f'c{j + 1}'
+    g = ';'.join(fc) + mix; only_a += mix
     r = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', *ins, '-filter_complex', only_a + ';[snd]loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json[o]', '-map', '[o]', '-f', 'null', '-'], capture_output=True, text=True)
     m = json.loads(re.findall(r'\{[^{}]*input_i[^{}]*\}', r.stderr)[-1]); f = os.path.join(out, name + '.mp4')
     ln = f"loudnorm=I=-14:TP=-1.5:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}"
