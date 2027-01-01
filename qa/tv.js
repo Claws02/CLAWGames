@@ -66,9 +66,9 @@ const ROUNDS = +(process.env.QA_ROUNDS || 2);
 
     const phones = [a, b];
     for (let round = 1; round <= ROUNDS; round++) {
-        // The captain spins, and what the wheel lands on comes up.
-        await a.click('#btn-cap-wheel');
-        await tv.waitForFunction(() => !document.getElementById('scr-wheel').hidden, null, { timeout: 10000 });
+        // The captain picks a game that every phone plays for itself (three players are too many for it on the TV).
+        // The wheel, and the games the TV runs: qa/captain.js and qa/tvlive.js.
+        await a.click(`#room-games .card[data-type="${['treeclimb', 'speedboat'][(round - 1) % 2]}"]`);
         await tv.waitForFunction(() => !document.getElementById('scr-tvround').hidden, null, { timeout: 20000 });
         const game = await tv.textContent('#tvr-intro .in-title');
         await Promise.all(phones.map(p => p.waitForFunction(() => !document.getElementById('scr-netcard').hidden, null, { timeout: 10000 })));
