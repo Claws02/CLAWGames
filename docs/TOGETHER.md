@@ -20,7 +20,7 @@
 ## The captain (src/net/Room.js, checked on the host)
 
 - The first phone in. MAKE CAPTAIN passes it on; 👑 I'LL BE CAPTAIN asks, and the captain has 12 seconds to say no.
-- If that phone drops for 8 seconds, or stays linked but silent for 10 (a locked phone), the next player who's there stands in. It goes back when they're back.
+- If that phone drops for 8 seconds, or stays linked but silent for 10 (a locked phone), the next player who's there stands in. It goes back when they're back, also when the page was closed and they join again under the same name.
 - `CMD {op, arg}` runs the room, and the host takes it only from the captain's own link. What can be done is the list `OPS` in `TvHost.js`. Each op checks it still makes sense, so a late tap does nothing.
 - `CTL {d}` tells the captain's phone what's on offer. It's sent on every change and again every tick, so a phone that missed one catches up in 3 seconds.
 - `HAT` asks for the job; `NOTE` is a line for one phone.
@@ -38,6 +38,6 @@
 
 ## Tests
 
-- `qa/captain.js` (`together.yml`): an iPad and twelve phones, end to end, tapping only the phones. Pictures at iPad and iPhone size.
+- `qa/captain.js` (`together.yml`): an iPad and twelve phones, end to end, tapping only the phones. Runs on pull requests. Push to a `claude/together*` branch with `[pics]` for pictures at iPad and iPhone size, or `[demo]` for a film of the whole flow, both on the throwaway branch `claude/qa-pictures`.
 - `qa/howto.mjs`: words and films for every game, no browser.
 - `tv.yml` and `online.yml` still cover the games themselves, rejoining, lost messages and real WebRTC.
