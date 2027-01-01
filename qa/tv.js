@@ -93,9 +93,10 @@ const ROUNDS = +(process.env.QA_ROUNDS || 2);
         await Promise.all(phones.map(p => p.waitForFunction(() => !document.getElementById('scr-netresult').hidden && document.querySelectorAll('#nr-rows .st-row').length === 3, null, { timeout: 15000 })));
         // The TV lists them in order of points, the phones by seat.
         const tvPts = await tv.$$eval('#tvx-rows .st-row', els => els.sort((x, y) => x.dataset.seat - y.dataset.seat).map(e => e.querySelector('.st-pts').textContent));
-        const phPts = await Promise.all(phones.map(p => p.$$eval('#nr-rows .st-pts', els => els.map(e => e.textContent))));
-        const nums = l => JSON.stringify(l.map(t => [parseInt(t, 10), /\+\d+.*$/.exec(t)?.[0]]));
-        check(phPts.every(x => nums(x.map(t => t.replace(/[\d.-]+ pts · /, ' '))) === nums(tvPts.map(t => t.replace('+', ' +')))), `TV and phones agree: ${JSON.stringify(tvPts)}`);
+        // The total, and what this round was worth (the phones show the raw score too).
+        const sums = (p, sel) => p.$$eval(sel, els => (els[0]?.dataset.seat ? els.sort((x, y) => x.dataset.seat - y.dataset.seat) : els).map(e => { const t = e.querySelector('.st-pts'); return `${t.firstChild.textContent} ${/\+\d+.*$/.exec(t.querySelector('small').textContent)?.[0]}`; }));
+        const onTv = await sums(tv, '#tvx-rows .st-row'), onPhones = await Promise.all(phones.map(p => sums(p, '#nr-rows .st-row')));
+        check(onPhones.every(x => JSON.stringify(x) === JSON.stringify(onTv)), `TV and phones agree: ${JSON.stringify(onTv)} ${JSON.stringify(onPhones[0])}`);
         const sips = tvPts.map(t => +(/🍺 (\d+)/.exec(t) || [0, -1])[1]);
         check(sips.every(x => x >= 0) && sips.reduce((s, x) => s + x, 0) >= 2, `sips shown for everyone: ${sips}`);
         const rules = await tv.$$eval('#scr-tvresult .rule-row', els => els.length);
