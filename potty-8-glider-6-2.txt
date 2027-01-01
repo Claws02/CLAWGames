@@ -1,0 +1,13 @@
+ready after 40 s
+0 s of it after 41 s {"m":13,"y":2,"coins":0}
+1 s of it after 60 s {"m":26,"y":4,"coins":192}
+2 s of it after 79 s {"m":41,"y":7,"coins":192}
+3 s of it after 98 s {"m":60,"y":12,"coins":192}
+4 s of it after 117 s {"m":81,"y":11,"coins":672}
+5 s of it after 137 s {"m":101,"y":9,"coins":672}
+6 s of it after 157 s {"m":121,"y":8,"coins":672}
+7 s of it after 177 s {"m":140,"y":9,"coins":672}
+8 s of it after 197 s {"m":157,"y":5,"coins":1094}
+9 s of it after 216 s {"m":174,"y":6,"coins":1190}
+loudest 0.356
+done after 234 s
