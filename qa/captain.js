@@ -102,7 +102,7 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
             for (const id of Object.keys(H.GAMES)) for (const phones of [false, true]) {
                 I.paint(host, id, { phones, big: true, who: phones ? '' : 'Maximilian, Christopher, Alexandra and Bernadette play this one. Everyone else watches.' }); I.stop();
                 const x = host.querySelector('.in-words'), t = host.querySelector('.in-title'), r = x.getBoundingClientRect(), f = host.querySelector('.in-film')?.getBoundingClientRect();
-                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                I.fit();
                 if (x.scrollHeight > x.clientHeight + 2 || t.scrollWidth > t.clientWidth + 2 || r.bottom > document.getElementById('tvr-status').getBoundingClientRect().top + 1 || (f && f.bottom > document.getElementById('tvr-status').getBoundingClientRect().top + 1) || parseFloat(getComputedStyle(x.querySelector('.in-what')).fontSize) < size * 0.018) bad.push(`${id}@${innerWidth}x${innerHeight} k=${x.style.getPropertyValue('--k')}`);
             }
             return bad;
