@@ -1,0 +1,23 @@
+ready after 3 s
+0 s of it after 4 s {"over":false,"hp":[281,281,281,281]}
+1 s of it after 9 s {"over":false,"hp":[281,271,281,281]}
+2 s of it after 14 s {"over":false,"hp":[256,271,281,281]}
+3 s of it after 19 s {"over":false,"hp":[236,251,281,281]}
+4 s of it after 24 s {"over":false,"hp":[236,227,281,281]}
+5 s of it after 28 s {"over":false,"hp":[236,220,281,281]}
+6 s of it after 33 s {"over":false,"hp":[236,201,281,281]}
+7 s of it after 37 s {"over":false,"hp":[236,184,281,281]}
+8 s of it after 42 s {"over":false,"hp":[214,184,274,264]}
+9 s of it after 46 s {"over":false,"hp":[195,172,274,264]}
+10 s of it after 51 s {"over":false,"hp":[195,169,274,264]}
+11 s of it after 55 s {"over":false,"hp":[195,169,239,264]}
+12 s of it after 60 s {"over":false,"hp":[179,169,239,264]}
+13 s of it after 65 s {"over":false,"hp":[160,169,239,264]}
+14 s of it after 70 s {"over":false,"hp":[145,169,239,264]}
+15 s of it after 74 s {"over":false,"hp":[132,169,239,264]}
+16 s of it after 78 s {"over":false,"hp":[79,169,239,264]}
+17 s of it after 82 s {"over":false,"hp":[58,161,239,264]}
+18 s of it after 87 s {"over":false,"hp":[58,159,239,264]}
+19 s of it after 92 s {"over":false,"hp":[40,159,239,264]}
+loudest 0.806
+done after 110 s
