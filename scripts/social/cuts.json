@@ -2,30 +2,35 @@
  "1 ELEMENTAL steer the storm": {
   "parts": [
    {
-    "take": "elemental-great-air",
-    "from": 0.2,
-    "to": 4.6
+    "take": "elemental-great-air-water",
+    "from": 0.1,
+    "to": 5.3
    },
    {
     "take": "elemental-great-air-lava",
-    "from": 0.9,
-    "to": 6.3
+    "from": 1.2,
+    "to": 5.85
    }
   ],
   "says": [
    [
     "Your thumb\nsteers the tornado.",
     0,
-    4.4
+    2.3
    ],
    [
-    "Now steer it\nover lava.",
-    4.4,
-    7.4
+    "Steer it over water.",
+    2.3,
+    5.2
+   ],
+   [
+    "Now lava.",
+    5.2,
+    8.1
    ],
    [
     "ELEMENTAL\nFree, in your browser",
-    7.9,
+    8.1,
     99
    ]
   ]
@@ -90,6 +95,61 @@
    ]
   ]
  },
+ "3 Snarlwood this is you": {
+  "parts": [
+   {
+    "take": "snarlwood-snarl",
+    "from": 0.1,
+    "to": 6.6,
+    "zoom": 1.2,
+    "y": 0.3
+   },
+   {
+    "take": "snarlwood-grow",
+    "from": 1.5,
+    "to": 3.7,
+    "zoom": 1.15,
+    "y": 0.5
+   },
+   {
+    "take": "snarlwood-lull",
+    "from": 0,
+    "to": 5.5
+   }
+  ],
+  "says": [
+   [
+    "This is you.",
+    0,
+    1.5
+   ],
+   [
+    "(the small one)",
+    1.5,
+    3.4
+   ],
+   [
+    "You don't hunt monsters.\nYou are one.",
+    3.4,
+    6.5
+   ],
+   [
+    "Win, and you grow.",
+    6.5,
+    8.7
+   ],
+   [
+    "Beat the big ones\nand they join you.",
+    8.7,
+    12
+   ],
+   [
+    "Snarlwood\nFree, in your browser",
+    12,
+    99
+   ]
+  ]
+ },
  "4 ELEMENTAL pick one": {
   "parts": [
    {
@@ -117,86 +177,36 @@
    [
     "You can only pick one.",
     0,
-    99
+    99,
+    180
    ],
    [
     "1. The Walking Storm",
     0,
     2.8,
-    372,
+    302,
     62
    ],
    [
     "2. The River Wakes",
     2.8,
     6,
-    372,
+    302,
     62
    ],
    [
     "3. The Mountain's Hand",
     6,
     9,
-    372,
+    302,
     62
    ],
    [
     "4. Second Sun",
     9,
     99,
-    372,
+    302,
     62
-   ]
-  ]
- },
- "3 Snarlwood this is you": {
-  "parts": [
-   {
-    "take": "snarlwood-snarl",
-    "from": 0,
-    "to": 6.5
-   },
-   {
-    "take": "snarlwood-grow",
-    "from": 0.5,
-    "to": 3.5
-   },
-   {
-    "take": "snarlwood-lull",
-    "from": 0,
-    "to": 5.5
-   }
-  ],
-  "says": [
-   [
-    "This is you.",
-    0,
-    1.5
-   ],
-   [
-    "(the small one)",
-    1.5,
-    3.6
-   ],
-   [
-    "You don't hunt monsters.\nYou are one.",
-    3.6,
-    6.5
-   ],
-   [
-    "Win, and you grow.",
-    6.5,
-    9.5
-   ],
-   [
-    "Beat the big ones\nand they join you.",
-    9.5,
-    12.6
-   ],
-   [
-    "Snarlwood\nFree, in your browser",
-    12.6,
-    99
    ]
   ]
  },
@@ -204,8 +214,8 @@
   "parts": [
    {
     "take": "elemental-fight-ffa",
-    "from": 0.3,
-    "to": 12.8
+    "from": 0.95,
+    "to": 13
    }
   ],
   "says": [

@@ -1,6 +1,6 @@
 // Porta Potty Racer, driven by the game's own pilot.   potty:<stage 0..8>:<vehicle>:<upgrades 0..7>:<seconds to pass first>
 // (How far it has flown is shown on the moon, where that is the point.)
-const FLY = '.pr-fly{left:282px!important;right:auto!important;top:300px!important;font-size:64px!important;color:#fff!important;text-shadow:0 4px 0 #0b1330!important}';
+const FLY = '.pr-fly{left:282px!important;right:auto!important;top:500px!important;font-size:72px!important;color:#fff!important;text-shadow:0 4px 0 #0b1330!important}';
 const CSS = '.pr-wrap{top:0!important;left:-12px!important;right:-300px!important}.pr-hud,.pr-dist,.pr-banner{display:none!important}#scr-sologame .bar,.pr-zone,.pr-pause,.pr-rkt,.toast{display:none!important}';
 export default {
     url: '?play=potty', secs: 30,
