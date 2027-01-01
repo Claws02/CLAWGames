@@ -56,7 +56,7 @@ audit and harden the online version read [`ONLINE_AUDIT.md`](ONLINE_AUDIT.md).
   rest join with the 4-letter code. Up to 12 players; a phone can carry several
   (+ ANOTHER PLAYER ON THIS PHONE) and is passed round each round.
 - **On a TV**: open the site in Chrome on a laptop, Cast tab to the TV, Together →
-  📺 HOST ON A TV. Phones scan the QR. The captain's phone (first in) spins.
+  📺 MAKE THIS THE BIG SCREEN (iPad, TV, laptop). Phones scan the QR. The captain's phone (first in) runs everything.
 - **Drinking mode**: 🦀 ×5 on the home screen (per device), or the host's 🍺 switch in a
   room. After every round: who drinks how many sips (one sip per player, split by
   place), the winner's handout, and a house rule for last place.

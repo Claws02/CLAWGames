@@ -3,6 +3,15 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-31 · Play Together, rebuilt around a big screen and a captain (`claude/together-captain`)
+
+- **Asked (Caleb, Dec 31):** "Together play for CLAWGames is really bad. We need to make it 100x better, with a video playing of the game (showing what happens when there are a lot of players and such). Also with what the controls are, what the game is. The captain should be able to control everything, the host iPad doesn't need that."
+- **Found first, with an iPad and twelve test phones on the old build:** the iPad cut off the last four or five of twelve players, in the lobby and on the results; the captain had one button, below all twelve names; the card before a game was small, and written for two people with one phone flat on a table.
+- **Did:** how it all works is in [`TOGETHER.md`](TOGETHER.md). *The captain's phone* runs the room: any game, SURPRISE US, the wheel, start, pick another, end, call off, start over, players, another captain, which games come up, sound, drinking, final scores, a new night, closing. *The big screen* has no controls and never cuts anybody off. *Before every round:* a film of the game with a full room, what it is, how you win and the controls, for all 69 games. *If the captain's phone goes quiet,* the next player stands in until it's back. *Joining* from a scanned code is a name and one tap. With no big screen, the phone that hosts is the captain, with the same controls.
+- **Fixed on the way:** a game called off on the big screen kept playing under the next screens (claw-core's `forceEndMinigame` stops the game but leaves its layer and clock; the arcade now uses `endMinigame`). The touchpad says what your thumb does in that game, not "your area on the TV".
+- **The room's protocol is version 4:** a phone with the old page open is asked to refresh.
+- **Left:** a night with real people, an iPad and iPhones. Possible follow-ups: in a few games with twelve (Tag most of all) each player's score label sits over the play area; those labels are claw-core's, shared with HundredBlockDash.
+
 ## 2026-12-31 · The counting server is up, with a private numbers page (`claude/business-counting`)
 
 - **Asked:** put the counting server on Cloudflare, and make it easy for Caleb to see.

@@ -7,6 +7,8 @@ This is the hand-off. Read it first; update it in the same PR as the work (see `
 
 ## In flight
 
+- **Play Together rebuilt (Dec 31, branch `claude/together-captain`):** the captain's phone runs everything, the iPad or TV only shows things, and every game has a film, what it is and its controls before it starts. [`TOGETHER.md`](TOGETHER.md). This branch also carries the player-counting PR (#154), so there is one to merge. **Next:** a real game night (an iPad and iPhones); then the score labels that cover the play area at twelve players (claw-core).
+
 - **Ready for the business side (Dec 31, branch `claude/business-ready`):** one address setting (`src/site.js`), link previews and a direct link for all 86 games (`?play=<id>`, `play/<id>/`), SHARE on every result, private player counts, saves that can move house, the Host Pass and optional ads. Payments, ads and the save hand-off ship off; players are counted since the counting server went up (below). The shared code (`src/biz`, `qa/biz`) is written here and copied unchanged into the other three games: change it here, `node qa/biz/copies.mjs --write`, copy both folders, one pull request each. Read next: [`GO_LIVE.md`](GO_LIVE.md), [`SPIKE_RUNBOOK.md`](SPIKE_RUNBOOK.md), [`HOST_PASS.md`](HOST_PASS.md).
   **Next, each waits on Caleb's yes:** a domain and hosting off GitHub Pages; a Paddle sandbox account to try the Host Pass for real.
   **Names to check before spending on publicity (nobody has checked them):** CLAW Games itself, Light Cycles (a film's bikes; previews and shares already say "Neon Trails"), Chomp Champs, Little Big City, Brainrot Tower, Floor Is Lava, Yatzy, and ELEMENTAL and Snarlwood in their repos.
