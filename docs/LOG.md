@@ -3,6 +3,14 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2026-12-31 · The counting server is up, with a private numbers page (`claude/business-counting`)
+
+- **Asked:** put the counting server on Cloudflare, and make it easy for Caleb to see.
+- **Did:** the Worker `claw-count` is up, request logs off, with two keys of its own: one only reads the account's numbers, one may only edit this Worker. The numbers page is new (`page.js`): made for a phone first, opened with a sign-in link instead of a typed key, kept on the Home Screen. `counts:` in `src/site.js` holds the address, and the privacy page follows.
+- **Verified:** `qa/countworker.mjs` (42), `qa/numberslook.js` (three sizes, light and dark), and on the real server `qa/livecount.js`: one test count from each of the four games' own code; strangers, other sites and anything extra are refused.
+- **Not verified:** the page and its Home Screen icon on a real iPhone; the pause at 40,000 requests on the real server (tested with a stand-in).
+- **Left:** each game's own pull request with the address.
+
 ## 2026-12-31 · Ready for the business side (`claude/business-ready`)
 
 - **Asked:** ready for a traffic spike, easy to share, measurable, and able to take money when switched on. No new gameplay.

@@ -13,6 +13,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive          # the list of games is in claw-core
       - uses: actions/setup-node@v4
         with:
           node-version: 22
