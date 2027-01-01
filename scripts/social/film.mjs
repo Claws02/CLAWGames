@@ -12,7 +12,9 @@ const [, , spec, outDir = 'out'] = process.argv, [name, ...args] = spec.split(':
 const take = (await import(`./takes/${name}.mjs`)).default, FPS = LOOK ? 10 : take.fps || 30, W = 540, H = 960, secs = +(process.env.SECS || take.secs), id = [name, ...args].join('-') + (LOOK ? '-look' : '');
 fs.mkdirSync(outDir, { recursive: true }); const log = []; const say = s => { console.log(s); log.push(s); };
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: LOOK ? 0.75 : 2, hasTouch: true, isMobile: true }), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page); page.setDefaultTimeout(120000);
+const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: LOOK ? 0.75 : 2, hasTouch: true, isMobile: true }), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page); page.setDefaultTimeout(120000), DPR = LOOK ? 0.75 : 2;
+// (A picture is taken at the sharpness its own session asked for, and the page is left at that: so this one asks too.)
+await cdp.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: DPR, mobile: true });
 page.on('console', m => { if (m.type() === 'error') say('console: ' + m.text().slice(0, 300)); }); page.on('pageerror', e => say('page: ' + String(e.stack || e).slice(0, 500)));
 // (Two picture points to one on the quick look too: some games choose how they draw by it.)
 await ctx.addInitScript({ content: `window.__seed = ${+(process.env.SEED || 7)};` + fs.readFileSync(path.join(here, 'kit.js'), 'utf8') });
@@ -40,7 +42,7 @@ try {
         if (await take.frame?.(c, n / FPS, n) === 'cut') break;
         await page.evaluate(([ms, k]) => window.film.step(ms, k, true), [1000 / FPS, sub]);
         const shot = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: LOOK ? 80 : 95, optimizeForSpeed: true, clip: { x: 0, y: 0, width: W, height: H, scale: 1 } });
-        if (!n) { const size = jpeg(Buffer.from(shot.data, 'base64')), want = W * (LOOK ? 0.75 : 2); say(`pictures ${size}, the game draws ${await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio, ...[...document.querySelectorAll('canvas')].slice(0, 3).map(c => c.width + 'x' + c.height)].join(' '))}`); if (!LOOK && size[0] !== want) throw Error(`pictures are ${size}, not ${want} wide`); }
+        if (!n) { const size = jpeg(Buffer.from(shot.data, 'base64')), want = W * DPR; say(`pictures ${size}, the game draws ${await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio, ...[...document.querySelectorAll('canvas')].slice(0, 3).map(c => c.width + 'x' + c.height)].join(' '))}`); if (size[0] !== want) throw Error(`pictures are ${size}, not ${want} wide`); }
         if (!ff.stdin.write(Buffer.from(shot.data, 'base64'))) await new Promise(r => ff.stdin.once('drain', r));
         if (n % FPS === 0) say(`${n / FPS} s of it after ${clock()} ${take.note ? JSON.stringify(await take.note(c)) : ''}`);
     }

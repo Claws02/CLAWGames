@@ -3,13 +3,96 @@
   "repo": "Claws02/CLAWGames",
   "ref": "main",
   "take": "potty:0:classic:3",
-  "secs": "0.3"
+  "secs": "7.5"
+ },
+ {
+  "repo": "Claws02/Elemental",
+  "ref": "claude/elemental-game-design-os46tu",
+  "take": "elemental-great:air",
+  "secs": "6"
+ },
+ {
+  "repo": "Claws02/Elemental",
+  "ref": "claude/elemental-game-design-os46tu",
+  "take": "elemental-great:air:lava",
+  "secs": "6.8"
+ },
+ {
+  "repo": "Claws02/CLAWRun",
+  "ref": "main",
+  "take": "snarlwood:snarl",
+  "secs": "12"
+ },
+ {
+  "repo": "Claws02/Elemental",
+  "ref": "claude/elemental-game-design-os46tu",
+  "take": "elemental-great:water",
+  "secs": "6.4"
+ },
+ {
+  "repo": "Claws02/Elemental",
+  "ref": "claude/elemental-game-design-os46tu",
+  "take": "elemental-great:earth",
+  "secs": "6.4"
+ },
+ {
+  "repo": "Claws02/Elemental",
+  "ref": "claude/elemental-game-design-os46tu",
+  "take": "elemental-great:fire",
+  "secs": "6.4"
+ },
+ {
+  "repo": "Claws02/Elemental",
+  "ref": "claude/elemental-game-design-os46tu",
+  "take": "elemental-great:air:water",
+  "secs": "6.4"
+ },
+ {
+  "repo": "Claws02/CLAWRun",
+  "ref": "main",
+  "take": "snarlwood:lull",
+  "secs": "9"
+ },
+ {
+  "repo": "Claws02/CLAWRun",
+  "ref": "main",
+  "take": "snarlwood:grow",
+  "secs": "4"
+ },
+ {
+  "repo": "Claws02/CLAWRun",
+  "ref": "main",
+  "take": "snarlwood:face",
+  "secs": "3"
  },
  {
   "repo": "Claws02/CLAWGames",
   "ref": "main",
-  "take": "potty:0:classic:3",
-  "secs": "0.3",
-  "look": "1"
+  "take": "potty:8:glider:6:2",
+  "secs": "8"
+ },
+ {
+  "repo": "Claws02/CLAWGames",
+  "ref": "main",
+  "take": "potty:3:monster:4:20",
+  "secs": "8"
+ },
+ {
+  "repo": "Claws02/CLAWGames",
+  "ref": "main",
+  "take": "potty:4:turbo:5:22",
+  "secs": "6"
+ },
+ {
+  "repo": "Claws02/Elemental",
+  "ref": "claude/elemental-game-design-os46tu",
+  "take": "elemental-fight:ffa",
+  "secs": "13"
+ },
+ {
+  "repo": "Claws02/CLAWGames",
+  "ref": "main",
+  "take": "hole",
+  "secs": "62"
  }
 ]
