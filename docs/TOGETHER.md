@@ -32,6 +32,9 @@
 - **Films:** `assets/films/<id>.mp4` and `.jpg`, 7 seconds, silent, 960x540. `<id>-phones` is the same game with every phone playing its own copy. Real games played by the games' own bots, never mock-ups, with as many players as the game seats (up to 12).
 - Only the film on screen is loaded. The still shows instead with Reduce Motion or Calmer motion on, in data saving, or where the device won't autoplay (Low Power Mode).
 - **Making them:** no browser here can film, so GitHub's does: push to a `claude/together*` branch with `[films]` (all) or `[films:tag,trivia:phones]` (some) in the commit message. `together.yml` films them and commits them to that branch. Locally: `node scripts/film-together.js --only=tag`.
+- **Nobody stands still in them:** a dozen games have a bot for the second player and none for the first. `scripts/film-hands.js` gives both sides hands, in the film's browser only. `node scripts/film-hands.js` says whether its changes still fit the games; run it after claw-core moves.
+- On a phone, a film of twelve phones goes round them three at a time, so they're big enough to see.
+- `sw.js` leaves films alone: Safari asks for a film in pieces, and a service worker that answers for it breaks that.
 
 ## Tests
 
