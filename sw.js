@@ -19,6 +19,9 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
     const req = e.request;
     if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+    // Films go straight to the browser. iPhone and iPad ask for a film in pieces, a worker's fetch drops that part of
+    // the question, and Safari won't play the whole file it gets back.
+    if (/\.mp4$/.test(new URL(req.url).pathname) || req.headers.has('range')) return;
     e.respondWith(
         fetch(req, { cache: 'no-cache' })
             .then(res => {
