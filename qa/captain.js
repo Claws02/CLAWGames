@@ -15,7 +15,8 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
 
 (async () => {
     fs.mkdirSync(OUT, { recursive: true });
-    const b = await chromium.launch({ args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'] });
+    const args = ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'];
+    const b = await chromium.launch({ channel: 'chrome', args }).catch(() => chromium.launch({ args }));   // Chrome plays H.264; the test Chromium doesn't
     const ctx = await b.newContext({ hasTouch: true });
     const open = async (w, h, url, who) => {
         const p = await ctx.newPage(); p.who = who;

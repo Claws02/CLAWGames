@@ -20,6 +20,7 @@ import * as Films from './Films.js';
 import * as Mix from './Mix.js';
 import * as Drinks from './Drinks.js';
 import * as Confirm from './Confirm.js';
+import * as Share from './Share.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -78,7 +79,7 @@ function _build() {
         `<div class="cap-head"><span class="bfont">👑 YOU'RE THE CAPTAIN</span><button class="ghost-btn bfont" id="btn-cap-room">⚙ ROOM</button></div>` +
         `<div class="cap-ask" id="cap-ask" hidden></div>` +
         `<button class="go-btn bfont cap-cheers" id="btn-cap-cheers" hidden>🍺 DRINKS DONE, MOVE ON</button>` +
-        `<p class="cap-note" id="cap-note" hidden></p>` +
+        `<p class="cap-note" id="cap-note" hidden></p><div class="cap-share" id="cap-share" hidden></div>` +
         `<div class="cap-main"><button class="go-btn bfont" id="btn-cap-surprise">🎲 SURPRISE US</button>` +
         `<div class="cap-two"><button class="ghost-btn bfont" id="btn-cap-wheel">🎡 SPIN THE WHEEL</button><button class="ghost-btn bfont" id="btn-cap-again"></button></div></div>` +
         `<div class="cap-pick"><div class="panel-h bfont">Or pick a game</div><div class="cap-chips" id="cap-chips"></div><div class="cap-grid" id="room-games"></div></div>`;
@@ -128,6 +129,10 @@ export function paint() {
     $('btn-cap-cheers').hidden = !c.cheers;
     const note = few ? 'One more player and you can start.' : wheel ? '🎡 The wheel is spinning on the big screen…' : '';
     $('cap-note').hidden = !note; $('cap-note').textContent = note;
+    // The night's final scores are on the big screen: sharing them is done from here.
+    const fin = c.at === 'final', share = $('cap-share');
+    if (fin && share.hidden) Share.result(share, { title: 'CLAW Games night', big: `${c.n} players, one champion`, recount: true });
+    share.hidden = !fin;
     _panel.querySelector('.cap-main').hidden = _panel.querySelector('.cap-pick').hidden = few;
     $('btn-cap-wheel').hidden = !!c.local || wheel;
     const again = $('btn-cap-again');
