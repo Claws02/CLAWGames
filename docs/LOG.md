@@ -3,6 +3,18 @@
 Newest first. One entry per piece of work, written in the same PR as the work:
 what was done, how it was checked, and what's left. Plans live in [`STATUS.md`](STATUS.md).
 
+## 2027-01-01 · Who is who, and everybody picks their player (`claude/together-who-is-who`)
+
+- **Asked (Caleb, Jan 1):** "Fix how we see most of the names for characters and such, we should be able to easily identify who the player is by looking. Let's have people in online be allowed to select their character in the beginning, showing what color and character they are and such."
+- **Did, picking:** the first thing after joining a room (or opening one on a phone) is PICK YOUR PLAYER: the twelve characters and twelve colours, yours big at the top in your colour with your name and "You're the blue Spook". What others have says whose it is. One tap (THAT'S ME) if you like what you were given; a phone carrying more than one player asks for each in turn. No two players in a room share a character or a colour: the phone or TV that hosts decides (`src/net/Room.js`, `setLook`), and only between rounds. A reload, or coming back another night, keeps your pick. The room screen shows who you are, with CHANGE. `src/arcade/LookPicker.js`, `src/arcade/Looks.js`.
+- **Did, names:** every name is now lettering on a block of that player's own colour, with their character's face beside it: the room, the TV's lobby and results, the touchpad, the cards before and after a game. In the 3D games names stand over the figures (claw-core, pinned here: see its log). In the four live-room games the crabs carry their player's own character, with a name plate. Twelve new colours, picked to be told apart across a room, also by people who see red and green alike (the old eight extras came as close as 2 of what the eye needs; now 5 at the least).
+- **On a TV with two to four players** the score strips moved to the picture's corners; the far player's lay across the middle of the play.
+- **Fixed on the way:** a room's faces are drawn one at a time from one small renderer. A graphics context each, all at once, would have frozen a phone as twelve people joined.
+- **Older phones:** the room's protocol is still version 4. A phone with yesterday's page open still plays; it just doesn't ask you to pick.
+- **Verified:** `qa/looks.mjs` (twelve phones on the real room code, no browser: never two alike, whoever asks first, late joiners, a host that reloads), `qa/looks.js` (a TV and four phones of different sizes, then a room with no TV, in a real browser, with pictures), `qa/tvtwelve.mjs` (11 games whole at 2 to 12 players), `qa/tvsweep.js` with pictures at 2, 4 and 12 phones, `qa/liverooms.js`.
+- **Not verified:** real phones, an iPad or a TV.
+- **Left:** the films shown before each round (`assets/films`) still have the old names; they should be filmed again once this is merged.
+
 ## 2026-12-31 · Play Together, rebuilt around a big screen and a captain (`claude/together-captain`)
 
 - **Asked (Caleb, Dec 31):** "Together play for CLAWGames is really bad. We need to make it 100x better, with a video playing of the game (showing what happens when there are a lot of players and such). Also with what the controls are, what the game is. The captain should be able to control everything, the host iPad doesn't need that."
