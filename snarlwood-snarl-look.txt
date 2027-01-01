@@ -1,19 +1,18 @@
-ready after 13 s
-0 s of it after 13 s {"state":"play","foe":"oldsnarl","hp":1569,"size":0.98}
-1 s of it after 18 s {"state":"play","foe":"oldsnarl","hp":1556,"size":0.98}
-2 s of it after 21 s {"state":"play","foe":"oldsnarl","hp":1543,"size":0.98}
-3 s of it after 25 s {"state":"play","foe":"oldsnarl","hp":1532,"size":0.98}
-4 s of it after 28 s {"state":"play","foe":"oldsnarl","hp":1532,"size":0.98}
-5 s of it after 31 s {"state":"play","foe":"oldsnarl","hp":1527,"size":0.98}
-6 s of it after 35 s {"state":"play","foe":"oldsnarl","hp":1521,"size":0.98}
-7 s of it after 38 s {"state":"play","foe":"oldsnarl","hp":1502,"size":0.98}
-8 s of it after 42 s {"state":"play","foe":"oldsnarl","hp":1497,"size":0.98}
-9 s of it after 45 s {"state":"play","foe":"oldsnarl","hp":1492,"size":0.98}
-10 s of it after 49 s {"state":"play","foe":"oldsnarl","hp":1487,"size":0.98}
-11 s of it after 53 s {"state":"play","foe":"oldsnarl","hp":1487,"size":0.98}
-12 s of it after 56 s {"state":"play","foe":"oldsnarl","hp":1473,"size":0.98}
-13 s of it after 60 s {"state":"play","foe":"oldsnarl","hp":1473,"size":0.98}
-14 s of it after 63 s {"state":"play","foe":"oldsnarl","hp":1473,"size":0.98}
-15 s of it after 66 s {"state":"play","foe":"oldsnarl","hp":1457,"size":0.98}
-loudest 0.841
-done after 71 s
+ready after 14 s
+0 s of it after 14 s {"state":"play","hp":0,"size":0.98}
+1 s of it after 21 s {"state":"play","hp":0,"size":0.98}
+2 s of it after 26 s {"state":"play","hp":0,"size":0.98}
+3 s of it after 30 s {"state":"play","hp":0,"size":0.98}
+4 s of it after 35 s {"state":"play","hp":0,"size":0.98}
+5 s of it after 40 s {"state":"play","hp":0,"size":0.98}
+6 s of it after 45 s {"state":"play","hp":0,"size":0.98}
+7 s of it after 50 s {"state":"play","hp":0,"size":0.98}
+8 s of it after 55 s {"state":"play","hp":0,"size":0.98}
+9 s of it after 60 s {"state":"play","hp":0,"size":0.98}
+10 s of it after 64 s {"state":"play","hp":0,"size":0.98}
+11 s of it after 69 s {"state":"play","hp":0,"size":0.98}
+12 s of it after 74 s {"state":"play","hp":0,"size":0.98}
+13 s of it after 79 s {"state":"play","hp":0,"size":0.98}
+14 s of it after 84 s {"state":"play","hp":0,"size":0.98}
+loudest 0.139
+done after 90 s
