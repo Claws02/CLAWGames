@@ -118,6 +118,10 @@ async function tv(browser, type, n) {
 async function phones(browser, type) {
     const n = 12, ctx = await browser.newContext({ viewport: { width: W, height: H } });
     await ctx.clock.install();
+    // Twelve 3D games on one page: each draws only the pixels this wall of phones shows.
+    await ctx.addInitScript(() => Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.5 }));
+    // The games' own bots play here. Some sit out when a phone plays alone, so for the film they don't.
+    await ctx.route('**/claw-core/minigames/*.js', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()).replace(/!(?:_solo|Solo\.isSolo\(\)) && (isBotSlot|_botSlot)\(slot\)/g, '$1(slot)').replace('isBotSlot(c.slot) && _n > 1', 'isBotSlot(c.slot)') }); });
     const p = await ctx.newPage(); await p.setViewportSize({ width: W, height: H });
     await p.goto(BASE.replace(/index\.html.*/, 'robots.txt')).catch(() => {});
     const PW = 390, PH = 780, k = 0.42, colors = ['#ff4d6d', '#3b9dff', '#2fd67b', '#ffc928', '#8b5cf6', '#ff9f1c', '#2ec4b6', '#ff5fa2', '#a3e635', '#38bdf8', '#b45309', '#e2e8f0'];

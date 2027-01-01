@@ -48,6 +48,7 @@ const _tvHere = () => Room.isHost() && Room.isTv();
 
 // The name used last time; failing that, the first player made on this phone.
 export function prefill() {
+    $('scr-together').classList.remove('invited');   // (followInvite puts it back for a scanned code)
     const el = $('net-name');
     if (!el.value) el.value = Store.load('netName', '') || Profiles.list()[0]?.name || '';
     _paintResume();
