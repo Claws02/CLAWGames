@@ -1,0 +1,266 @@
+[
+ {
+  "type": "lightcycles",
+  "title": "LIGHT CYCLES",
+  "n": 2,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "41s",
+  "result": {
+   "winner": 0,
+   "pay": [
+    3,
+    0
+   ]
+  },
+  "hits": {
+   "0": 50,
+   "1": 50
+  },
+  "miss": {
+   "0": 7,
+   "1": 7
+  },
+  "relayed": "50/57 50/57",
+  "padsDown": true
+ },
+ {
+  "type": "turfwar",
+  "title": "TURF WAR",
+  "n": 12,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "4s",
+  "ended": "no (cap 60s)",
+  "result": null,
+  "hits": {
+   "0": 56,
+   "1": 56,
+   "2": 55,
+   "3": 56,
+   "4": 56,
+   "5": 55,
+   "6": 56,
+   "7": 56,
+   "8": 55,
+   "9": 56,
+   "10": 56,
+   "11": 55
+  },
+  "miss": {},
+  "relayed": "56/56 56/56 55/55 56/56 56/56 55/55 56/56 56/56 55/55 56/56 56/56 55/55"
+ },
+ {
+  "type": "rooftop",
+  "title": "ROOFTOP RUN",
+  "n": 12,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "5s",
+  "ended": "no (cap 60s)",
+  "result": null,
+  "hits": {
+   "0": 54,
+   "1": 54,
+   "2": 54,
+   "3": 54,
+   "4": 54,
+   "5": 54,
+   "6": 54,
+   "7": 54,
+   "8": 54,
+   "9": 54,
+   "10": 54,
+   "11": 54
+  },
+  "miss": {},
+  "relayed": "54/54 54/54 54/54 54/54 54/54 54/54 54/54 54/54 54/54 54/54 54/54 54/54"
+ },
+ {
+  "type": "musicalchairs",
+  "title": "MUSICAL CHAIRS",
+  "n": 12,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "5s",
+  "ended": "no (cap 60s)",
+  "result": null,
+  "hits": {
+   "0": 55,
+   "1": 55,
+   "2": 54,
+   "3": 55,
+   "4": 55,
+   "5": 54,
+   "6": 55,
+   "7": 55,
+   "8": 54,
+   "9": 55,
+   "10": 55,
+   "11": 54
+  },
+  "miss": {},
+  "relayed": "55/55 55/55 54/54 55/55 55/55 54/54 55/55 55/55 54/54 55/55 55/55 54/54"
+ },
+ {
+  "type": "redlight",
+  "title": "RED LIGHT, GREEN LIGHT",
+  "n": 12,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "4s",
+  "ended": "no (cap 60s)",
+  "result": null,
+  "hits": {
+   "0": 59,
+   "1": 59,
+   "2": 58,
+   "3": 59,
+   "4": 59,
+   "5": 58,
+   "6": 59,
+   "7": 59,
+   "8": 58,
+   "9": 59,
+   "10": 59,
+   "11": 58
+  },
+  "miss": {},
+  "relayed": "59/59 59/59 58/58 59/59 59/59 58/58 59/59 59/59 58/58 59/59 59/59 58/58"
+ },
+ {
+  "type": "sackrace",
+  "title": "SACK RACE",
+  "n": 12,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "4s",
+  "ended": "no (cap 60s)",
+  "result": null,
+  "hits": {
+   "0": 55,
+   "1": 55,
+   "2": 55,
+   "3": 55,
+   "4": 55,
+   "5": 55,
+   "6": 55,
+   "7": 55,
+   "8": 55,
+   "9": 55,
+   "10": 55,
+   "11": 55
+  },
+  "miss": {},
+  "relayed": "55/55 55/55 55/55 55/55 55/55 55/55 55/55 55/55 55/55 55/55 55/55 55/55"
+ },
+ {
+  "type": "sweeper",
+  "title": "SWEEPER",
+  "n": 2,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "33s",
+  "result": {
+   "winner": 1,
+   "pay": [
+    0,
+    3
+   ]
+  },
+  "hits": {
+   "0": 35,
+   "1": 34
+  },
+  "miss": {
+   "0": 7,
+   "1": 7
+  },
+  "relayed": "35/42 34/41",
+  "padsDown": true
+ },
+ {
+  "type": "skyfall",
+  "title": "SKY FALL",
+  "n": 2,
+  "seats": [
+   2,
+   4
+  ],
+  "live": true,
+  "net": "local",
+  "shape": "arena",
+  "errors": [],
+  "started": true,
+  "playing": "9s",
+  "ended": "41s",
+  "result": {
+   "winner": 1,
+   "pay": [
+    0,
+    3
+   ]
+  },
+  "hits": {
+   "0": 44,
+   "1": 45
+  },
+  "miss": {
+   "0": 7,
+   "1": 7
+  },
+  "relayed": "44/51 45/52",
+  "padsDown": true
+ }
+]
