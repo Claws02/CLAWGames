@@ -1,9 +1,10 @@
-ready after 341 s
-0 s of it after 342 s {"m":435,"y":10,"coins":424}
-1 s of it after 358 s {"m":448,"y":12,"coins":455}
-2 s of it after 374 s {"m":457,"y":12,"coins":455}
-3 s of it after 391 s {"m":470,"y":12,"coins":455}
-4 s of it after 407 s {"m":483,"y":9,"coins":486}
-5 s of it after 423 s {"m":501,"y":4,"coins":602}
+ready after 542 s
+pictures 1080,1920, the game draws 540 960 2 640x640 1704x1920
+0 s of it after 544 s {"m":435,"y":10,"coins":424}
+1 s of it after 582 s {"m":448,"y":12,"coins":455}
+2 s of it after 621 s {"m":457,"y":12,"coins":455}
+3 s of it after 660 s {"m":470,"y":12,"coins":455}
+4 s of it after 699 s {"m":483,"y":9,"coins":486}
+5 s of it after 737 s {"m":501,"y":4,"coins":602}
 loudest 0.465
-done after 440 s
+done after 777 s
