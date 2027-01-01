@@ -31,7 +31,7 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
     const on = (p, name, ms) => until(p, n => { const s = document.getElementById('scr-' + n); return !!s && !s.hidden; }, name, ms);
     const txt = (p, sel) => p.evaluate(s => document.querySelector(s)?.textContent || '', sel);
     const ready = ps => Promise.all(ps.map(p => p.evaluate(() => { const r = document.getElementById('btn-nc-ready'); if (r && !r.hidden && !r.disabled && !document.getElementById('scr-netcard').hidden) r.click(); })));
-    const atIs = (tv, at, ms) => until(tv, async a => (await import('/src/arcade/TvHost.js')).at() === a, at, ms);
+    const atIs = (tv, at, ms) => until(tv, a => window.__tvh.at() === a, at, ms);   // (a promise would count as true)
     // Is anything in this screen cut off or off the edge? (the iPad never scrolls)
     const cut = (p, scr) => p.evaluate(id => {
         const r = document.getElementById(id), W = innerWidth, H = innerHeight, bad = [];
@@ -46,6 +46,7 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
 
     // ---- an iPad opens the room, twelve phones join ----
     const tv = await open(1180, 820, BASE, 'iPad');
+    await tv.evaluate(async () => { window.__tvh = await import('/src/arcade/TvHost.js'); });
     await tv.click('[data-go="together"]'); await shot(tv, '00-together-ipad');
     await tv.click('#btn-net-tv');
     await until(tv, () => /^[A-Z0-9]{4}$/.test(document.getElementById('tv-code').textContent));
@@ -53,9 +54,9 @@ const check = (ok, msg) => { console.log(`${ok ? 'OK  ' : 'FAIL'} ${msg}`); if (
     await shot(tv, '01-empty-ipad');
     for (const n of NAMES) {
         const p = await open(390, 844, BASE.replace('?net=local', `?join=${code}&net=local`), n);
-        if (!phones.length) await shot(p, '01-join-phone');
+        if (!phones.length) { await p.waitForTimeout(600); await shot(p, '01-join-phone'); }
         await p.fill('#net-name', n); await p.click('#btn-net-join'); phones.push(p);
-        if (phones.length === 1) { check(await until(p, () => document.getElementById('cap-note')?.textContent.includes('One more')), 'the first phone in is the captain, and is told one more is needed'); await shot(p, '01-alone-captain'); }
+        if (phones.length === 1) { check(await until(p, () => document.getElementById('cap-note')?.textContent.includes('One more')), 'the first phone in is the captain, and is told one more is needed'); await p.waitForTimeout(600); await shot(p, '01-alone-captain'); }
     }
     const [ann, bob, cy] = phones;
     check(await until(tv, () => document.querySelectorAll('#tv-seats .st-row').length === 12), 'twelve phones are in');

@@ -110,23 +110,24 @@ body.tv .drink-wrap .drink-ok { display: none; }      /* the captain's phone mov
 .intro.big { display: grid; grid-template-columns: 1.28fr 1fr; gap: calc(2.2 * var(--u)); align-items: center; flex: 1; }
 #scr-tvround > .back { position: absolute; z-index: 2; top: calc(env(safe-area-inset-top) + 1.6 * var(--u)); left: calc(env(safe-area-inset-left) + 2.4 * var(--u)); }
 .intro.big.nofilm { grid-template-columns: 1fr; max-width: calc(80 * var(--u)); margin: 0 auto; }
-.intro.big .in-words { gap: calc(1.5 * var(--u)); }
+.intro.big .in-words { gap: calc(1.4 * var(--u)); background: var(--paper); border: var(--line); border-radius: var(--radius); box-shadow: var(--pop); padding: calc(1.8 * var(--u)) calc(2 * var(--u)); }
 .intro.big .in-title { font-size: calc(6.4 * var(--u)); }
 .intro.big .in-what { font-size: calc(2.7 * var(--u)); }
 .intro.big .in-win { font-size: calc(2.5 * var(--u)); gap: calc(1 * var(--u)); }
 .intro.big .in-k { font-size: calc(2.6 * var(--u)); margin-bottom: calc(.6 * var(--u)); }
 .intro.big .ht-do { gap: calc(1 * var(--u)); }
 .intro.big .ht-do li { font-size: calc(2.45 * var(--u)); gap: calc(1.2 * var(--u)); }
-.intro.big .gest { width: calc(6.6 * var(--u)); height: calc(6.6 * var(--u)); background: var(--paper); }
+.intro.big .gest { width: calc(6.6 * var(--u)); height: calc(6.6 * var(--u)); }
 .intro.big .in-tag { font-size: calc(2.6 * var(--u)); left: calc(1.2 * var(--u)); bottom: calc(1.2 * var(--u)); }
-.intro.big .in-who { font-size: calc(2.2 * var(--u)); background: var(--paper); }
+.intro.big .in-who { font-size: calc(2.1 * var(--u)); }
 body.tv .tv-status { margin: 0; flex-shrink: 0 !important; text-align: center; font-size: calc(4.6 * var(--u)); line-height: 1; }
 .tv-status b { font-weight: 400; background: var(--yellow); border: 3px solid var(--ink); border-radius: .3em; padding: 0 .3em; }
 .tv-status small { font-size: .7em; }
 .ti-faces { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, calc(12 * var(--u))); justify-content: center; gap: calc(.8 * var(--u)); flex-shrink: 0 !important; }
-.ti-face { display: flex; flex-direction: column; align-items: center; gap: calc(.3 * var(--u)); min-width: 0; opacity: .45; position: relative; }
+.ti-face { display: flex; flex-direction: column; align-items: center; gap: calc(.3 * var(--u)); min-width: 0; position: relative; }
+.ti-face .st-dot { opacity: .4; }
 .ti-face b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(1.95 * var(--u)); }
-.ti-face.on { opacity: 1; }
+.ti-face.on .st-dot { opacity: 1; }
 .ti-face.on::after { content: '✓'; position: absolute; top: calc(-.4 * var(--u)); right: 50%; transform: translateX(calc(3.4 * var(--u))); width: calc(2.6 * var(--u)); height: calc(2.6 * var(--u)); border-radius: 50%; background: var(--green); border: 2px solid var(--ink); display: grid; place-items: center; font-weight: 900; font-size: calc(1.7 * var(--u)); }
 .ti-face.out .st-dot { border-style: dashed; filter: grayscale(.8); }
 #scr-tvround.playing .in-film { display: none; }
@@ -159,6 +160,10 @@ body.tv-straight #mg-intro-overlay #mg-intro-content, body.tv-straight #mg-intro
 /* On a phone, hosting on the phone comes first. */
 @media (max-width: 699px), (max-height: 599px) { .host-ways #btn-net-tv { order: 3; background: var(--paper); color: var(--ink); } }
 
+/* A scanned code: the name, then JOIN. Hosting is one ‹ away. */
+#scr-together.invited .host-ways, #scr-together.invited .lead, #scr-together.invited #btn-net-resume { display: none; }
+#scr-together.invited #btn-net-join { flex: 1.4; font-size: 30px; }
+
 /* ---------- the room, on a phone ---------- */
 .room-you { border: var(--line); border-radius: var(--radius); box-shadow: var(--pop); background: var(--paper); border-left: 16px solid var(--c, var(--pink)); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-weight: 800; font-size: 17px; }
 .room-you b { font-weight: 400; font-size: 30px; line-height: 1; }
@@ -178,7 +183,9 @@ body.tv-straight #mg-intro-overlay #mg-intro-content, body.tv-straight #mg-intro
 #scr-room.with-tv > .bar { order: -3; }
 #scr-room.with-tv .room-you { order: -2; }
 .cap-slot:empty, .cap-slot:has(> [hidden]:only-child) { display: none; }
-#scr-netcard .wheel-result { width: 100%; max-width: 620px; }
+#scr-netcard .wheel-result { width: 100%; max-width: 620px; gap: 14px; }
+#scr-netcard #btn-nc-ready { width: 100%; min-height: 64px; font-size: 34px; margin-top: 4px; }
+#scr-netcard #nc-wait { margin: 4px 0 0; }
 .nc-captain { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; border-top: 3px dashed rgba(43, 18, 64, .3); padding-top: 12px; }
 .nc-captain > span { grid-column: span 2; font-size: 20px; text-align: center; }
 .nc-captain .ghost-btn { font-size: 20px; padding: 8px 6px; min-height: 52px; }

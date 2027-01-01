@@ -27,7 +27,7 @@ const title = t => MG_INFO[t]?.title || '';
 // What Together lends: surprise() a fair pick, memorable(type), color(i), close(), room() back to the room screen.
 let _x = { surprise: () => '', memorable: () => false, color: () => '#fff', close: () => {}, room: () => {} };
 let _panel = null, _btn = null, _sheet = null, _sheetAt = '';
-let _genre = 'all', _gridKey = '', _sheetKey = '', _sentAt = 0;
+let _genre = 'all', _gridKey = '', _sheetKey = '';
 let _at = 'lobby', _last = '', _wait = [];      // a room with no big screen: where it's up to
 
 /** Is this phone running the room? */
@@ -64,7 +64,6 @@ const LOCAL = {
 export function op(name, arg = null) {
     if (!isMe()) return;
     try { navigator.vibrate?.(12); } catch (e) {}
-    _sentAt = Date.now();
     if (Room.isTv()) Room.command(name, arg); else LOCAL[name]?.(arg);
     setTimeout(paint, 30);
 }
@@ -89,7 +88,7 @@ function _build() {
         if (b.id === 'btn-cap-room') return openSheet('room');
         if (b.dataset.genre) { _genre = b.dataset.genre; _gridKey = ''; return paint(); }
         if (b.dataset.hat) return op('hat', b.dataset.hat === 'yes');
-        if (b.classList.contains('blocked') || Date.now() - _sentAt < 400) return;
+        if (b.classList.contains('blocked') || b.classList.contains('sent')) return;   // once is enough
         const o = b.dataset.type ? ['game', b.dataset.type] : { 'btn-cap-surprise': ['surprise'], 'btn-cap-wheel': ['wheel'], 'btn-cap-again': ['again'], 'btn-cap-cheers': ['cheers'] }[b.id];
         if (!o) return;
         b.classList.add('sent'); setTimeout(() => b.classList.remove('sent'), 1500);

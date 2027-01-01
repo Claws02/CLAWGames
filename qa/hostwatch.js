@@ -44,7 +44,7 @@ const BASE = (process.env.QA_BASE || 'http://127.0.0.1:8140/index.html') + '?net
     await guests[0].waitForFunction(() => document.querySelectorAll('#room-seats .st-row').length === 2, null, { timeout: 15000 });
     const names = await guests[0].$$eval('#room-seats .st-name', els => els.map(e => e.textContent));
     check(names.join(',') === 'Ann,Bob', `only the guests are seated, nobody labelled host: ${names.join(', ')}`);
-    check(await host.isVisible('#room-host-panel'), 'the host still picks the games');
+    check(await host.isVisible('#cap-panel'), 'the host still picks the games');
 
     await host.click('#room-games .card[data-type="snapstrike"]');
     await Promise.all([host, ...guests].map(p => p.waitForFunction(() => !document.getElementById('scr-netcard').hidden, null, { timeout: 10000 })));
@@ -59,7 +59,7 @@ const BASE = (process.env.QA_BASE || 'http://127.0.0.1:8140/index.html') + '?net
     const rows = await host.$$('#nr-rows .st-row');
     check(rows.length === 2, 'the host gets the result: two rows');
     check(/Ann WINS/.test(await host.textContent('#nr-title')), `"${await host.textContent('#nr-title')}"`);
-    check(await host.isVisible('#btn-nr-next'), 'and picks the next game');
+    check(await host.isVisible('#btn-cap-surprise'), 'and picks the next game');
 
     check(!errs.length, `no page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`);
     await browser.close();

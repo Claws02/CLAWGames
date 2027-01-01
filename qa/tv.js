@@ -2,7 +2,7 @@
 // TV — a TV host and two phones over the loopback transport (?net=local).
 // The TV unlocks drinking mode with five taps on the 🦀 and hosts on a TV;
 // phone A carries two players (pass the phone), phone B one. The captain
-// spins and plays from phone A; every phone readies and plays; the TV and
+// runs it all from phone A (the TV has no buttons of its own); every phone readies and plays; the TV and
 // the phones agree on the scores, the sips and the new house rule.
 //
 // usage: node qa/tv.js        (static server on :8140)
@@ -39,11 +39,6 @@ const ROUNDS = +(process.env.QA_ROUNDS || 2);
     await tv.waitForFunction(() => /^[A-Z0-9]{4}$/.test(document.getElementById('tv-code').textContent), null, { timeout: 15000 });
     const code = await tv.textContent('#tv-code');
     check(await screen(tv) === 'tvroom' && (await tv.textContent('.tv-mode')).includes('DRINKING'), `TV room ${code} open in drinking mode`);
-    check(/ON/.test(await tv.textContent('#btn-tv-drink')), 'the TV shows its drinking switch, on');
-    await tv.click('#btn-tv-drink');
-    check(/OFF/.test(await tv.textContent('#btn-tv-drink')) && (await tv.textContent('.tv-mode')).includes('PARTY'), 'one tap switches the room to party mode');
-    await tv.click('#btn-tv-drink');
-    check(/ON/.test(await tv.textContent('#btn-tv-drink')), 'and back to drinking');
     await tv.waitForFunction(() => !!document.querySelector('#tv-qr svg'), null, { timeout: 10000 }).catch(() => {});
     check(await tv.isVisible('#tv-qr svg'), 'the TV shows a QR code for the join link');
 
@@ -62,18 +57,20 @@ const ROUNDS = +(process.env.QA_ROUNDS || 2);
     const b = await phone(['Bob'], 'B');
     await tv.waitForFunction(() => document.querySelectorAll('#tv-seats .st-row').length === 3, null, { timeout: 15000 });
     check(true, 'TV sees 3 players from 2 phones');
-    await a.waitForFunction(() => !document.getElementById('room-captain').hidden, null, { timeout: 10000 });
-    check(await a.isVisible('#room-captain') && !(await b.isVisible('#room-captain')), 'the first phone in is the captain');
+    await a.waitForSelector('#cap-panel', { timeout: 10000 });
+    check(await a.isVisible('#cap-panel') && !(await b.isVisible('#cap-panel')), 'the first phone in is the captain');
+    const drink = async () => { await a.click('#btn-cap-room'); await a.click('#cap-sheet [data-op="drink"]'); await a.click('#cap-sheet [data-op="x"]'); await tv.waitForTimeout(400); };
+    const mode = () => tv.evaluate(() => import('/src/net/Room.js').then(R => R.mode()));
+    await drink(); check(await mode() === 'party', "the captain's phone switches the room to party mode");
+    await drink(); check(await mode() === 'drinking', 'and back to drinking');
 
     const phones = [a, b];
     for (let round = 1; round <= ROUNDS; round++) {
-        // The captain spins, then plays what the wheel lands on.
-        if (round === 1) await a.click('#btn-room-spin'); else await a.click('#btn-nr-next');
+        // The captain spins, and what the wheel lands on comes up.
+        await a.click('#btn-cap-wheel');
         await tv.waitForFunction(() => !document.getElementById('scr-wheel').hidden, null, { timeout: 10000 });
-        await tv.waitForFunction(() => !document.getElementById('wheel-result').hidden, null, { timeout: 15000 });
-        await a.click('#btn-room-spin');
-        await tv.waitForFunction(() => !document.getElementById('scr-tvround').hidden, null, { timeout: 10000 });
-        const game = await tv.textContent('#tvr-title');
+        await tv.waitForFunction(() => !document.getElementById('scr-tvround').hidden, null, { timeout: 20000 });
+        const game = await tv.textContent('#tvr-intro .in-title');
         await Promise.all(phones.map(p => p.waitForFunction(() => !document.getElementById('scr-netcard').hidden, null, { timeout: 10000 })));
         await Promise.all(phones.map(p => p.click('#btn-nc-ready')));
         const t0 = Date.now();
@@ -94,9 +91,11 @@ const ROUNDS = +(process.env.QA_ROUNDS || 2);
         check(await screen(tv) === 'tvresult', `round ${round} ${game} done in ${Math.round((Date.now() - t0) / 1000)}s`);
         check(handoffs === 2, `phone A was passed to both its players (${handoffs} handoffs)`);
         await Promise.all(phones.map(p => p.waitForFunction(() => !document.getElementById('scr-netresult').hidden && document.querySelectorAll('#nr-rows .st-row').length === 3, null, { timeout: 15000 })));
-        const tvPts = await tv.$$eval('#tvx-rows .st-pts', els => els.map(e => e.textContent));
+        // The TV lists them in order of points, the phones by seat.
+        const tvPts = await tv.$$eval('#tvx-rows .st-row', els => els.sort((x, y) => x.dataset.seat - y.dataset.seat).map(e => e.querySelector('.st-pts').textContent));
         const phPts = await Promise.all(phones.map(p => p.$$eval('#nr-rows .st-pts', els => els.map(e => e.textContent))));
-        check(phPts.every(x => JSON.stringify(x) === JSON.stringify(tvPts)), `TV and phones agree: ${JSON.stringify(tvPts)}`);
+        const nums = l => JSON.stringify(l.map(t => [parseInt(t, 10), /\+\d+.*$/.exec(t)?.[0]]));
+        check(phPts.every(x => nums(x.map(t => t.replace(/[\d.-]+ pts · /, ' '))) === nums(tvPts.map(t => t.replace('+', ' +')))), `TV and phones agree: ${JSON.stringify(tvPts)}`);
         const sips = tvPts.map(t => +(/🍺 (\d+)/.exec(t) || [0, -1])[1]);
         check(sips.every(x => x >= 0) && sips.reduce((s, x) => s + x, 0) >= 2, `sips shown for everyone: ${sips}`);
         const rules = await tv.$$eval('#scr-tvresult .rule-row', els => els.length);
@@ -105,12 +104,12 @@ const ROUNDS = +(process.env.QA_ROUNDS || 2);
         const me = await Promise.all(phones.map(p => p.evaluate(() => document.querySelector('.drink-me')?.textContent || '')));
         check(me.every(t => /YOU DRINK|SAFE|SIP/.test(t)), `every phone is told what to drink: ${me.join(' | ')}`);
         await Promise.all(phones.map(p => p.click('.drink-ok')));
-        check(await a.isVisible('#btn-nr-next') && !(await b.isVisible('#btn-nr-next')), 'only the captain gets NEXT');
+        check(await a.isVisible('#btn-cap-wheel') && !(await b.isVisible('#btn-cap-wheel')), 'only the captain can go on');
     }
 
-    await tv.click('.drink-ok');
-    check(!(await tv.isVisible('.drink-wrap')), 'CHEERS on the TV clears its DRINK card');
-    await tv.click('#btn-tvx-end');
+    await a.click('#btn-cap-cheers'); await tv.waitForTimeout(500);
+    check(!(await tv.isVisible('.drink-wrap')), "the captain's phone clears the TV's DRINK card");
+    await a.click('#btn-cap-room'); await a.click('#cap-sheet [data-op="final"]'); await tv.waitForTimeout(500);
     check((await tv.textContent('#tvx-game')) === 'FINAL SCORES', `final scores: ${await tv.textContent('#tvx-title')}`);
     await b.click('.screen:not([hidden]) [data-back]');
     await tv.click('.screen:not([hidden]) [data-back]');

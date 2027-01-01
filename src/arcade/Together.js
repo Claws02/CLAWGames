@@ -303,7 +303,7 @@ async function _join() {
 // mid-game still finds its way back. With a name on this phone it joins
 // straight away; otherwise it's the name, then one tap.
 const INVITE_KEY = 'claw.invite';
-const _forgetInvite = () => { try { sessionStorage.removeItem(INVITE_KEY); } catch (e) {} };
+const _forgetInvite = () => { $('scr-together')?.classList.remove('invited'); try { sessionStorage.removeItem(INVITE_KEY); } catch (e) {} };
 
 /** At boot: follow a join link. True when it took the phone to Play Together. */
 export function followInvite() {
@@ -320,6 +320,7 @@ export function followInvite() {
     }
     if (!Room.codeOk(code)) { _forgetInvite(); return false; }
     _show('together');
+    $('scr-together').classList.add('invited');   // scanned: your name, JOIN, and nothing in the way
     $('net-code').value = code;
     // A fresh scan stops for one tap: the name may be someone else's (a
     // borrowed phone), and pass-the-phone players are added before joining.

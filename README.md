@@ -83,8 +83,8 @@ There's no build step: the app is ES modules served as static files, with vendor
 ## On the TV (e.g. a Vizio with Chromecast built in)
 
 1. On a laptop, open the site in Chrome, then use ⋮ → Cast… → your TV → **Cast tab**.
-2. On the laptop tab, go to **Together → 📺 HOST ON A TV**. The TV shows the room code.
+2. On the laptop tab, go to **Together → 📺 MAKE THIS THE BIG SCREEN**. It shows the room code. (An iPad on its own works too: no laptop, no TV.)
 3. Each phone scans the QR code on the TV (or opens the site and goes to **Together**), adds everyone sharing that phone (**+ ANOTHER PLAYER ON THIS PHONE**) and JOINs (12 players max).
-4. The first phone in is the captain. Its **SPIN** button spins the wheel, plays what it lands on, and spins again after each round. The laptop mouse can do the same.
+4. The first phone in is the **captain** and runs everything from there: pick any game, SURPRISE US or the wheel, start, skip, end, start over, players, drinks, sound and closing the room. The big screen only shows things. How it works: [`docs/TOGETHER.md`](docs/TOGETHER.md).
 
 The site has to be served over HTTPS (or localhost) for the phones' peer-to-peer connection, e.g. GitHub Pages.

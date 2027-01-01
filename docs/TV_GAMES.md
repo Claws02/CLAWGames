@@ -4,7 +4,7 @@
 
 ## How Sumo Spheres works on the TV
 
-A TV room (`TvHost.js`, 📺 HOST ON A TV) hosts with no seat of its own. When the wheel lands on a game the TV runs, `TvLive.play()` starts it on the TV exactly as one shared phone would run it, one seat per player, with claw-core's screen mode on (`MinigameLayout.setScreen`: every seat upright, a zone grid past four). Each phone turns into a touchpad (`Pad.js`): its touches go to the TV as Room `PAD` messages (down and up at once, moves at most every 33 ms) and are replayed there as pointer events inside that player's zone. The game never knows the touches came from a phone. The round ends in the usual `RESULT`.
+A TV room (`TvHost.js`, 📺 MAKE THIS THE BIG SCREEN; who runs it and the card before each round: [`TOGETHER.md`](TOGETHER.md)) hosts with no seat of its own. When a game the TV runs comes up and everyone is ready, `TvLive.play()` starts it on the TV exactly as one shared phone would run it, one seat per player, with claw-core's screen mode on (`MinigameLayout.setScreen`: every seat upright, a zone grid past four). Each phone turns into a touchpad (`Pad.js`): its touches go to the TV as Room `PAD` messages (down and up at once, moves at most every 33 ms) and are replayed there as pointer events inside that player's zone. The game never knows the touches came from a phone. The round ends in the usual `RESULT`.
 
 Before this work, Sumo was the only game the TV ran. Every other TV round was a phone game: each phone played its own copy and the TV showed who was ready and the scores.
 
