@@ -1,11 +1,11 @@
 ready after 3 s
-0 s of it after 4 s {"at":[0.3,-5],"phase":"rise","caught":0}
-1 s of it after 7 s {"at":[-5.5,-7.6],"phase":"led","caught":0}
-2 s of it after 11 s {"at":[-1.8,-9],"phase":"led","caught":0}
-3 s of it after 15 s {"at":[3.6,-8.4],"phase":"led","caught":0}
-4 s of it after 18 s {"at":[8.3,-1.7],"phase":"led","caught":0}
-5 s of it after 21 s {"at":[5.1,2.3],"phase":"led","caught":0}
-6 s of it after 25 s null
-7 s of it after 28 s null
-loudest 0.637
-done after 42 s
+0 s of it after 4 s {"at":[0.4,-7],"phase":"rise","caught":0}
+1 s of it after 7 s {"at":[-6.1,-8],"phase":"led","caught":0}
+2 s of it after 12 s {"at":[-4.4,-9.4],"phase":"led","caught":0}
+3 s of it after 16 s {"at":[2.4,-11.4],"phase":"led","caught":0}
+4 s of it after 20 s {"at":[9.1,-9.2],"phase":"led","caught":0}
+5 s of it after 23 s {"at":[2.8,-5],"phase":"led","caught":0}
+6 s of it after 27 s null
+7 s of it after 30 s null
+loudest 0.466
+done after 47 s
