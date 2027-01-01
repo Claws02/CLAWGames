@@ -1,0 +1,104 @@
+# Play Together with a big screen: the captain's phone runs it, and every game has a film.
+#
+# - captain: an iPad, a captain and a full room, end to end (qa/captain.js): joining, picking, the intro
+#            with its film, playing, skipping, results, the captain dropping out, closing. Pictures at iPad
+#            and iPhone size go to the branch claude/qa-pictures (uploads can't be fetched from Claude's sessions).
+# - films:   by hand, or a push to a claude/ branch whose message says [films] or [films:tag,trivia:phones]:
+#            films every game with a full room (scripts/film-together.js) and commits them to that branch. Never on main.
+name: Play Together
+
+on:
+  push:
+    branches: ['claude/together*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  before:
+    if: contains(github.event.head_commit.message, '[before]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm install --no-save playwright@1.56
+          npx playwright install --with-deps chromium
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+          node qa/_before.js
+      - if: always()
+        run: bash scripts/keep-pictures.sh out before
+
+  films:
+    if: github.ref != 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[films'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright, Chromium, ffmpeg
+        run: |
+          npm install --no-save playwright@1.56
+          npx playwright install --with-deps chromium
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Static server
+        run: |
+          npx --yes http-server -p 8140 -c-1 . > /tmp/http.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8140/index.html > /dev/null && break; sleep 1; done
+      - name: Film them
+        env:
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          IDS=$(printf '%s' "$HEAD_MSG" | grep -o '\[films:[a-z0-9,:]*\]' | head -1 | sed 's/\[films:\(.*\)\]/\1/')
+          rm -rf assets/films
+          node scripts/film-together.js --shard=${{ matrix.shard }}/10 --only=$IDS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: films-${{ matrix.shard }}
+          path: assets/films
+          if-no-files-found: ignore
+
+  keep-films:
+    needs: films
+    if: ${{ !cancelled() && needs.films.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: films-*
+          merge-multiple: true
+          path: assets/films
+      - name: Commit them to this branch
+        run: |
+          node -e "
+            const fs=require('fs'),d='assets/films/',j=d+'players.json',m=fs.existsSync(j)?JSON.parse(fs.readFileSync(j)):{};
+            for(const f of fs.readdirSync(d))if(f.endsWith('.players')){m[f.slice(0,-8)]=+fs.readFileSync(d+f,'utf8');fs.unlinkSync(d+f);}
+            fs.writeFileSync(j,JSON.stringify(Object.fromEntries(Object.entries(m).sort())));"
+          node scripts/film-together.js --list
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/films src/arcade/Films.js
+          git diff --cached --quiet && exit 0
+          git commit -m 'Play Together films, from real play'
+          for i in 1 2 3; do git pull --rebase -X theirs && git push && break; sleep 3; done
