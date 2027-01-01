@@ -1,0 +1,7 @@
+ready after 65 s
+pictures 1080,1920, the game draws 540 960 2 1080x1920
+0 s of it after 69 s {"state":"choose","hp":0,"size":0.8}
+1 s of it after 124 s {"state":"choose","hp":0,"size":0.8}
+2 s of it after 181 s {"state":"choose","hp":0,"size":0.8}
+loudest 0.154
+done after 245 s
